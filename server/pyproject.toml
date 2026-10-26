@@ -1,0 +1,30 @@
+[project]
+name = "hujimoto"
+version = "0.1.0"
+description = "후지모토 시게루 방식으로 한국·미국 일봉을 보고 슬랙에 알린다"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.21.0",
+    "fastapi[standard]>=0.141.1",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.11.0",
+    "python-dotenv>=1.2.3",
+    "sqlalchemy[asyncio]>=2.0.44",
+    "taskiq>=0.12.0",
+]
+
+[project.scripts]
+hujimoto = "hujimoto.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

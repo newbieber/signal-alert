@@ -1,0 +1,93 @@
+body {
+  margin: 0;
+  background: #f4f1ea;
+  color: #1c1915;
+  font-family: "Iowan Old Style", "Apple SD Gothic Neo", serif;
+}
+
+main {
+  max-width: 36rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+}
+
+.where {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+h1 {
+  font-weight: 500;
+  font-size: 2.5rem;
+  margin: 0.2rem 0 1.5rem;
+}
+
+p {
+  line-height: 1.5;
+}
+
+.note,
+.region,
+.notice {
+  color: #5c564c;
+}
+
+.region {
+  font-size: 0.85rem;
+}
+
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 1.5rem 0 1rem;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.provider {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  background: #fffdf8;
+  border: 1px solid #1c1915;
+  cursor: pointer;
+}
+
+h2 {
+  font-weight: 500;
+  font-size: 1.15rem;
+  margin: 1.6rem 0 0.4rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 0.8rem 0;
+}
+
+.choice input {
+  margin-top: 0.35rem;
+}
+
+.fact {
+  margin: 0.25rem 0;
+}
+
+.links {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+
+.text-link {
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

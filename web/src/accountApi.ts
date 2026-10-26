@@ -1,0 +1,167 @@
+import { serverUrl } from "./health";
+
+const root = serverUrl.replace(/\/$/, "");
+const storageKey = "hujimoto.session";
+
+export type AccessItem = {
+  action: string;
+  at: string;
+};
+
+export type Member = {
+  provider: string;
+  subject: string;
+  email: string | null;
+  marketing_opt_in: boolean;
+  processing_suspended: boolean;
+  age_affirmed_at: string;
+  china_notice_at: string | null;
+  policy_version: string;
+  created_at: string;
+  access: AccessItem[];
+};
+
+export type Session = {
+  token: string;
+  member: Member;
+};
+
+export type SignupBody = {
+  credential: string;
+  redirectUri: string;
+  ageAffirmed: boolean;
+  marketingOptIn: boolean;
+  region: string;
+  chinaNoticeAccepted: boolean;
+};
+
+function detail(body: unknown, status: number): string {
+  if (typeof body === "object" && body !== null && "detail" in body) {
+    const value = (body as { detail: unknown }).detail;
+    if (typeof value === "string") {
+      return value;
+    }
+  }
+  return `요청을 처리하지 못했습니다. (${status})`;
+}
+
+async function read(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  return JSON.parse(text) as unknown;
+}
+
+function isMember(value: unknown): value is Member {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const body = value as Record<string, unknown>;
+  return typeof body.provider === "string" && typeof body.subject === "string" && Array.isArray(body.access);
+}
+
+async function send(path: string, init: RequestInit): Promise<unknown> {
+  const response = await fetch(`${root}${path}`, { ...init, cache: "no-store" });
+  const body = await read(response);
+  if (!response.ok) {
+    throw new Error(detail(body, response.status));
+  }
+  return body;
+}
+
+export function savedToken(): string {
+  return sessionStorage.getItem(storageKey) ?? "";
+}
+
+export function saveToken(token: string): void {
+  sessionStorage.setItem(storageKey, token);
+}
+
+export function clearToken(): void {
+  sessionStorage.removeItem(storageKey);
+}
+
+export async function signup(body: SignupBody): Promise<Session> {
+  const payload = await send("/v1/accounts/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      provider: "google",
+      credential: body.credential,
+      redirect_uri: body.redirectUri,
+      age_affirmed: body.ageAffirmed,
+      marketing_opt_in: body.marketingOptIn,
+      region: body.region,
+      china_notice_accepted: body.chinaNoticeAccepted,
+    }),
+  });
+  return sessionFrom(payload);
+}
+
+export async function login(credential: string, redirectUri: string): Promise<Session> {
+  const payload = await send("/v1/accounts/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      provider: "google",
+      credential,
+      redirect_uri: redirectUri,
+    }),
+  });
+  return sessionFrom(payload);
+}
+
+export async function viewMember(token: string): Promise<Member> {
+  const payload = await send("/v1/accounts/me", { headers: auth(token) });
+  if (!isMember(payload)) {
+    throw new Error("회원 정보 형식이 예상과 다릅니다.");
+  }
+  return payload;
+}
+
+export async function correctMarketing(token: string, marketingOptIn: boolean): Promise<Member> {
+  const payload = await send("/v1/accounts/me", {
+    method: "PATCH",
+    headers: { ...auth(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ marketing_opt_in: marketingOptIn }),
+  });
+  if (!isMember(payload)) {
+    throw new Error("회원 정보 형식이 예상과 다릅니다.");
+  }
+  return payload;
+}
+
+export async function setSuspended(token: string, suspended: boolean): Promise<Member> {
+  const payload = await send("/v1/accounts/me/suspension", {
+    method: suspended ? "POST" : "DELETE",
+    headers: auth(token),
+  });
+  if (!isMember(payload)) {
+    throw new Error("회원 정보 형식이 예상과 다릅니다.");
+  }
+  return payload;
+}
+
+export async function logout(token: string): Promise<void> {
+  await send("/v1/accounts/session", { method: "DELETE", headers: auth(token) });
+}
+
+export async function withdraw(token: string): Promise<void> {
+  await send("/v1/accounts/me", { method: "DELETE", headers: auth(token) });
+}
+
+function auth(token: string): HeadersInit {
+  return { Authorization: `Bearer ${token}` };
+}
+
+function sessionFrom(payload: unknown): Session {
+  if (typeof payload !== "object" || payload === null) {
+    throw new Error("로그인 응답 형식이 예상과 다릅니다.");
+  }
+  const body = payload as { token?: unknown; member?: unknown };
+  if (typeof body.token !== "string" || !isMember(body.member)) {
+    throw new Error("로그인 응답 형식이 예상과 다릅니다.");
+  }
+  return { token: body.token, member: body.member };
+}
