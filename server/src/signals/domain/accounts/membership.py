@@ -11,7 +11,6 @@ from typing import Protocol
 POLICY_VERSION = "2026-10-22"
 CONNECTED_PROVIDER = "google"
 WEB_REDIRECT = "postmessage"
-APP_REDIRECT = "http://127.0.0.1:53682/callback"
 
 UNDER_14 = "만 14세 미만은 가입할 수 없습니다."
 CHINA_NOTICE = "중국 지역은 처리 고지를 확인하고 별도로 동의해야 가입할 수 있습니다."
@@ -92,7 +91,7 @@ def alerts_allowed(member: Member) -> bool:
 
 
 def assert_redirect(redirect_uri: str) -> None:
-    if redirect_uri not in {WEB_REDIRECT, APP_REDIRECT}:
+    if redirect_uri != WEB_REDIRECT:
         raise SignupRejected(BAD_REDIRECT)
 
 

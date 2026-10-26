@@ -3,7 +3,7 @@
 from sqlalchemy import Boolean, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from hujimoto.core.database import Base
+from signals.core.database import Base
 
 
 class SymbolRow(Base):

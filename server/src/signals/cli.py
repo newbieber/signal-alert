@@ -7,17 +7,17 @@ import uvicorn
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
-from hujimoto.api.app import create_app
-from hujimoto.core.config import load_settings, project_root
-from hujimoto.core.database import make_engine, make_session_factory
-from hujimoto.repositories.symbol_repo import prepare_symbols
-from hujimoto.services.check_service import execute_check
-from hujimoto.services.schedule import log
+from signals.api.app import create_app
+from signals.core.config import load_settings, project_root
+from signals.core.database import make_engine, make_session_factory
+from signals.repositories.symbol_repo import prepare_symbols
+from signals.services.check_service import execute_check
+from signals.services.schedule import log
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="hujimoto",
+        prog="signal",
         description="일봉 매매법 알림 HTTP 서버",
     )
     parser.add_argument("--once", action="store_true", help="서버를 띄우지 않고 지금 한 번만 본다.")

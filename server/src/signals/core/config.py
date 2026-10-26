@@ -13,16 +13,16 @@ class Settings(BaseSettings):
     slack_webhook_url: str = Field(validation_alias="SLACK_WEBHOOK_URL")
     tossinvest_client_id: str = Field(validation_alias="TOSSINVEST_CLIENT_ID")
     tossinvest_client_secret: str = Field(validation_alias="TOSSINVEST_CLIENT_SECRET")
-    run_at: time = Field(default=time(7, 10), validation_alias="HUJIMOTO_RUN_AT")
-    port: int = Field(default=8010, validation_alias="HUJIMOTO_PORT")
+    run_at: time = Field(default=time(7, 10), validation_alias="SIGNAL_RUN_AT")
+    port: int = Field(default=8010, validation_alias="SIGNAL_PORT")
     database_url: str = Field(
-        default="sqlite+aiosqlite:///hujimoto.core.database",
-        validation_alias="HUJIMOTO_DATABASE_URL",
+        default="sqlite+aiosqlite:///signal.db",
+        validation_alias="SIGNAL_DATABASE_URL",
     )
-    symbols_file: Path = Field(default=Path("symbols.txt"), validation_alias="HUJIMOTO_SYMBOLS")
+    symbols_file: Path = Field(default=Path("symbols.txt"), validation_alias="SIGNAL_SYMBOLS")
     google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
     google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
-    privacy_contact: str = Field(default="", validation_alias="HUJIMOTO_PRIVACY_CONTACT")
+    privacy_contact: str = Field(default="", validation_alias="SIGNAL_PRIVACY_CONTACT")
 
 
 def project_root() -> Path:

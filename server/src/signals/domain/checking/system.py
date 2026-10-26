@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from hujimoto.domain.checking.market import Candle
+from signals.domain.checking.market import Candle
 
 
 @dataclass(frozen=True)

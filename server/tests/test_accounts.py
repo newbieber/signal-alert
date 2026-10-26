@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 import httpx
 from fastapi.testclient import TestClient
 
-from hujimoto.api.app import create_app
-from hujimoto.core.config import Settings
-from hujimoto.core.database import Base, make_engine, make_session_factory
-from hujimoto.domain.accounts.membership import (
+from signals.api.app import create_app
+from signals.core.config import Settings
+from signals.core.database import Base, make_engine, make_session_factory
+from signals.domain.accounts.membership import (
     ALREADY_JOINED,
     AUTH_REQUIRED,
     BAD_REDIRECT,
@@ -23,11 +23,11 @@ from hujimoto.domain.accounts.membership import (
     VerifiedIdentity,
     alerts_allowed,
 )
-from hujimoto.domain.accounts.membership import GoogleNotConfigured
-from hujimoto.repositories.account_repo import SqlAlchemyAccountRepository
-from hujimoto.repositories.google_identity import GoogleIdentity, identity_from_id_token
-from hujimoto.repositories.tables import MemberRow
-from hujimoto.services.account_service import AccountService, token_hash
+from signals.domain.accounts.membership import GoogleNotConfigured
+from signals.repositories.account_repo import SqlAlchemyAccountRepository
+from signals.repositories.google_identity import GoogleIdentity, identity_from_id_token
+from signals.repositories.tables import MemberRow
+from signals.services.account_service import AccountService, token_hash
 from tests.test_http import _settings, _skip_schedule
 
 
@@ -69,7 +69,7 @@ def _login(**overrides) -> dict:
 
 @contextmanager
 def _client(tmp_path, monkeypatch, google: FakeGoogle | None = None, **settings):
-    monkeypatch.setattr("hujimoto.api.app.schedule_loop", _skip_schedule)
+    monkeypatch.setattr("signals.api.app.schedule_loop", _skip_schedule)
     app = create_app(_settings(tmp_path).model_copy(update=settings), identity_source=google or FakeGoogle())
     with TestClient(app) as client:
         yield client

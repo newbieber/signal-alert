@@ -1,6 +1,6 @@
 """가입 전에 보여주는 개인정보 처리방침. 실제로 저장하는 항목과 같아야 한다."""
 
-from hujimoto.domain.accounts.membership import POLICY_VERSION
+from signals.domain.accounts.membership import POLICY_VERSION
 
 
 def privacy_document(contact: str) -> dict:
@@ -9,7 +9,7 @@ def privacy_document(contact: str) -> dict:
     else:
         officer = (
             "개인정보 보호책임자는 서비스 대표가 겸합니다. "
-            "연락 주소는 서버 환경 변수 HUJIMOTO_PRIVACY_CONTACT에 적습니다."
+            "연락 주소는 서버 환경 변수 SIGNAL_PRIVACY_CONTACT에 적습니다."
         )
     return {
         "version": POLICY_VERSION,

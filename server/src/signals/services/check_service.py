@@ -5,14 +5,14 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from hujimoto.core.config import Settings
-from hujimoto.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
-from hujimoto.domain.checking.signals import alerts_for
-from hujimoto.domain.checking.system import Alert
-from hujimoto.repositories.slack import SlackError, post_message
-from hujimoto.repositories.symbol_repo import SqlAlchemySymbolRepository
-from hujimoto.repositories.toss import TossError, fetch_daily, fetch_token
-from hujimoto.services.schedule import log
+from signals.core.config import Settings
+from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
+from signals.domain.checking.signals import alerts_for
+from signals.domain.checking.system import Alert
+from signals.repositories.slack import SlackError, post_message
+from signals.repositories.symbol_repo import SqlAlchemySymbolRepository
+from signals.repositories.toss import TossError, fetch_daily, fetch_token
+from signals.services.schedule import log
 
 
 def _price(value: float, currency: str) -> str:

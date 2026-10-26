@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hujimoto.domain.accounts.membership import (
+from signals.domain.accounts.membership import (
     ALREADY_JOINED,
     AUTH_REQUIRED,
     NOT_JOINED,
@@ -22,7 +22,7 @@ from hujimoto.domain.accounts.membership import (
     assert_can_login,
     assert_can_signup,
 )
-from hujimoto.repositories.account_repo import SqlAlchemyAccountRepository
+from signals.repositories.account_repo import SqlAlchemyAccountRepository
 
 
 def utcnow() -> datetime:

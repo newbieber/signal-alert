@@ -3,8 +3,8 @@
 import asyncio
 from datetime import datetime, time, timedelta
 
-from hujimoto.domain.checking.market import SEOUL
-from hujimoto.core.config import Settings
+from signals.domain.checking.market import SEOUL
+from signals.core.config import Settings
 
 
 def log(message: str) -> None:

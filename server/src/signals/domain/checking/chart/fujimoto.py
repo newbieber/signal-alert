@@ -1,8 +1,8 @@
 """그날 차트에서 켜진 조건만, RSI → MACD → 일목 순서로 고른다."""
 
-from hujimoto.domain.checking.indicators import ichimoku, macd, rsi
-from hujimoto.domain.checking.market import Candle, market_of
-from hujimoto.domain.checking.system import Alert, System
+from signals.domain.checking.indicators import ichimoku, macd, rsi
+from signals.domain.checking.market import Candle, market_of
+from signals.domain.checking.system import Alert, System
 
 
 def _price(value: float, currency: str) -> str:

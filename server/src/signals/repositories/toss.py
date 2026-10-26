@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
-from hujimoto.domain.checking.market import Candle
+from signals.domain.checking.market import Candle
 
 TOKEN_URL = "https://openapi.tossinvest.com/oauth2/token"
 CANDLE_URL = "https://openapi.tossinvest.com/api/v1/candles"

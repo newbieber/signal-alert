@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from hujimoto.domain.checking.market import Candle
-from hujimoto.domain.checking.signals import alerts_for
+from signals.domain.checking.market import Candle
+from signals.domain.checking.signals import alerts_for
 
 
 def _candle(close: float, high: float | None = None) -> Candle:
@@ -25,13 +25,13 @@ def test_no_alert_when_there_is_no_candle():
 def test_message_order_and_wording(monkeypatch):
     candles = [_candle(50)] * 80
 
-    monkeypatch.setattr("hujimoto.domain.checking.chart.fujimoto.rsi", lambda closes, period=14: 28.0)
+    monkeypatch.setattr("signals.domain.checking.chart.fujimoto.rsi", lambda closes, period=14: 28.0)
     monkeypatch.setattr(
-        "hujimoto.domain.checking.chart.fujimoto.macd",
+        "signals.domain.checking.chart.fujimoto.macd",
         lambda closes: type("Macd", (), {"dif": 2.0, "signal": 1.0, "dif_previous": 1.5, "buy": True, "sell": False})(),
     )
     monkeypatch.setattr(
-        "hujimoto.domain.checking.chart.fujimoto.ichimoku",
+        "signals.domain.checking.chart.fujimoto.ichimoku",
         lambda highs, lows, closes: type(
             "Cloud",
             (),
@@ -57,9 +57,9 @@ def test_message_order_and_wording(monkeypatch):
 
 def test_rsi_sell_and_no_ichimoku_sell(monkeypatch):
     candles = [_candle(50)] * 80
-    monkeypatch.setattr("hujimoto.domain.checking.chart.fujimoto.rsi", lambda closes, period=14: 71.0)
-    monkeypatch.setattr("hujimoto.domain.checking.chart.fujimoto.macd", lambda closes: None)
-    monkeypatch.setattr("hujimoto.domain.checking.chart.fujimoto.ichimoku", lambda highs, lows, closes: None)
+    monkeypatch.setattr("signals.domain.checking.chart.fujimoto.rsi", lambda closes, period=14: 71.0)
+    monkeypatch.setattr("signals.domain.checking.chart.fujimoto.macd", lambda closes: None)
+    monkeypatch.setattr("signals.domain.checking.chart.fujimoto.ichimoku", lambda highs, lows, closes: None)
     _, alerts = alerts_for("SOXL", candles)
     assert len(alerts) == 1
     assert alerts[0].text.startswith("[SOXL] RSI 매도")

@@ -1,13 +1,33 @@
-# hujimoto
+# signal
+
+시세가 정한 매매법과 맞으면 알림을 보낸다. 주문은 내지 않는다.
+
+쓰는 사람은 웹이나 앱에서 종목을 고르고, 매매법에 자기 수치를 넣는다. 그 조건이 켜지면 알림이 간다. 지금은 사람마다의 즐겨찾기와 수치가 없다. 서버가 한국·미국 종목의 끝난 일봉을 하루 한 번 보고, 후지모토 시게루 방식이 켜진 항목마다 슬랙 `#signal`에 글을 보낸다.
+
+매매법 목록은 일곱 묶음이다. 돌파, 차트, 가격 구조, 분할 매수, 퀀트, 파동, 거시다. 계산이 들어 있는 것은 차트 묶음의 후지모토 방식뿐이다. 나머지 사람은 이름과 자리만 있다.
+
+회원은 구글 계정으로 가입한다. 비밀번호는 받지 않는다. 열람, 정정, 처리정지, 탈퇴는 로그인한 화면에서 한다. 조건은 [accounts-privacy.md](accounts-privacy.md)에 있다.
+
+## 구성
 
 세 폴더가 한 서비스다. 웹과 앱은 서로 직접 붙지 않고, 둘 다 서버를 부른다.
 
-| 폴더 | 하는 일 | 주소 |
-| --- | --- | --- |
-| `server` | API, 검사, 알림 | http://127.0.0.1:8010 |
-| `web` | React·TypeScript 브라우저 첫 화면 | http://127.0.0.1:5173 |
-| `app` | macOS·Windows 앱 첫 화면 | 창 |
+| 폴더 | 하는 일 | 주소 | 실행 방법 |
+| --- | --- | --- | --- |
+| [server](server/README.md) | API, 일봉 검사, 슬랙 알림, 회원 | http://127.0.0.1:8010 | `server`에서 `uv run signal` |
+| [web](web/README.md) | 브라우저 로그인 화면 | http://127.0.0.1:5173 | `web`에서 `npm run dev` |
+| [app](app/README.md) | 아이폰·안드로이드 로그인 화면 | 기기 | `app`에서 `flutter run` |
 
 브라우저가 5173에서 8010을 부르면 출처가 다르다. 서버는 그 웹 주소만 읽기를 허용한다. 앱은 브라우저가 아니라서 그 허용이 필요 없다.
 
-실행은 서버를 먼저 켠다. 방법은 각 폴더 README에 있다. 명령은 Windows PowerShell과 Mac이 같다.
+실행은 서버를 먼저 켠다. 서버와 웹 명령은 Windows PowerShell과 Mac이 같다. 아이폰 앱은 Mac에서만 빌드한다.
+
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [server/README.md](server/README.md) | 지금 되는 검사, 후지모토 조건, 스택, 환경 변수 |
+| [server/docs/project.md](server/docs/project.md) | 패키지 역할, 매매법 그룹과 사람 순서 |
+| [accounts-privacy.md](accounts-privacy.md) | 회원 정보를 다룰 때 만족할 법적 조건 |
+| [docs/adr/](docs/adr/0001-market-data-source.md) | 고른 것과 그 이유. 0001은 시세 데이터 출처 |
+| [plan.md](plan.md) | 누가 쓰는지, 요구사항, 채점 규칙, 화면, 데이터와 API, 만드는 순서 |

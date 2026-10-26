@@ -18,6 +18,6 @@ def configure(settings, session_factory) -> None:
 async def run_daily_check() -> list[str]:
     if _settings is None or _session_factory is None:
         raise RuntimeError("작업에 설정이 없습니다.")
-    from hujimoto.services import check_service
+    from signals.services import check_service
 
     return await check_service.execute_check(_settings, _session_factory)

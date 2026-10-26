@@ -10,7 +10,7 @@ import time
 
 import httpx
 
-from hujimoto.domain.accounts.membership import (
+from signals.domain.accounts.membership import (
     GOOGLE_CONFIG,
     GOOGLE_REJECTED,
     GoogleNotConfigured,

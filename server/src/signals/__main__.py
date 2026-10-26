@@ -1,3 +1,3 @@
-from hujimoto.cli import main
+from signals.cli import main
 
 main()

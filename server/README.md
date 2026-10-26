@@ -1,4 +1,4 @@
-# hujimoto
+# signal
 
 여러 사람이 웹이나 앱에서 종목을 즐겨찾기하고, 그 종목이 정한 매매법에 맞으면 알람을 보내는 서버다. 주문은 내지 않는다.
 
@@ -6,7 +6,7 @@
 
 ## 지금 되는 것
 
-데이터베이스 `symbols` 테이블의 한국·미국 종목 **끝난 일봉**을 하루 한 번 본다. 테이블이 비어 있으면 `symbols.txt`를 한 번 넣는다. 지난 신호는 기억하지 않는다. 그날 차트에서 조건이 켜진 항목마다 `#hujimoto-signal`에 글을 따로 보낸다. 같은 조건이 다음 날에도 켜져 있으면 그날도 다시 보낸다.
+데이터베이스 `symbols` 테이블의 한국·미국 종목 **끝난 일봉**을 하루 한 번 본다. 테이블이 비어 있으면 `symbols.txt`를 한 번 넣는다. 지난 신호는 기억하지 않는다. 그날 차트에서 조건이 켜진 항목마다 `#signal`에 글을 따로 보낸다. 같은 조건이 다음 날에도 켜져 있으면 그날도 다시 보낸다.
 
 시세는 토스증권 Open API의 일봉이다. 수정주가를 쓴다. 한 번에 200개라서 RSI, MACD, 일목에 필요한 날이 들어간다. 주문 API는 호출하지 않는다.
 
@@ -54,7 +54,7 @@
 | --- | --- |
 | 프레임워크 | FastAPI. 비동기로 포트를 열고 `/docs`에 API 문서가 생긴다. |
 | 검증 | Pydantic v2. 환경 변수와 HTTP 응답을 검사한다. |
-| 저장 | SQLAlchemy 2.0 비동기. 파일은 `hujimoto.db`다. |
+| 저장 | SQLAlchemy 2.0 비동기. 파일은 `signal.db`다. |
 | 작업 | Taskiq. 매일 확인과 `POST /checks`가 같은 작업을 실행한다. 브로커는 프로세스 안 메모리다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
 
@@ -62,7 +62,7 @@
 
 패키지마다 맡는 일은 [`docs/project.md`](docs/project.md)에 있다. 근거는 각 `__init__.py`다.
 
-코드는 `src/hujimoto/` 아래에 있고, 테스트는 `tests/`에 있다. 테스트는 `uv sync`로 설치된 패키지를 불러온다. 한 폴더는 한 가지 일만 한다.
+코드는 `src/signals/` 아래에 있고, 테스트는 `tests/`에 있다. 테스트는 `uv sync`로 설치된 패키지를 불러온다. 한 폴더는 한 가지 일만 한다.
 
 | 층 | 폴더 | 하는 일 |
 | --- | --- | --- |
@@ -82,11 +82,11 @@
 
 ```
 uv sync
-uv run hujimoto
-uv run hujimoto --once
+uv run signal
+uv run signal --once
 ```
 
-인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. 켜자마자 슬랙을 보내지 않는다. 매일 `HUJIMOTO_RUN_AT`(기본 07:10, 한국 시간)에 확인하고, 그 시각은 미국 정규장이 끝난 뒤다. 끄려면 Ctrl+C.
+인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. 켜자마자 슬랙을 보내지 않는다. 매일 `SIGNAL_RUN_AT`(기본 07:10, 한국 시간)에 확인하고, 그 시각은 미국 정규장이 끝난 뒤다. 끄려면 Ctrl+C.
 
 지금 바로 보려면 다른 터미널에서 다음을 호출한다. 명령은 Windows PowerShell과 Mac이 같다.
 
@@ -95,7 +95,7 @@ curl http://127.0.0.1:8010/
 curl -X POST http://127.0.0.1:8010/checks
 ```
 
-`GET /`는 종목과 다음 확인 시각이다. `POST /checks`는 검사를 실행하고, 터미널에 찍히는 문장을 JSON으로 돌려준다. 조건이 켜지면 슬랙도 간다. `--once`는 서버 없이 그 검사만 한 번 한다. 포트는 `HUJIMOTO_PORT`(기본 8010)이다.
+`GET /`는 종목과 다음 확인 시각이다. `POST /checks`는 검사를 실행하고, 터미널에 찍히는 문장을 JSON으로 돌려준다. 조건이 켜지면 슬랙도 간다. `--once`는 서버 없이 그 검사만 한 번 한다. 포트는 `SIGNAL_PORT`(기본 8010)이다.
 
 키와 웹훅 주소는 `.env`에만 둔다. `.env.example`을 복사해 값을 채운다. `.env`는 깃에 올라가지 않는다.
 
@@ -103,11 +103,11 @@ curl -X POST http://127.0.0.1:8010/checks
 SLACK_WEBHOOK_URL=
 TOSSINVEST_CLIENT_ID=
 TOSSINVEST_CLIENT_SECRET=
-HUJIMOTO_RUN_AT=07:10
-HUJIMOTO_PORT=8010
+SIGNAL_RUN_AT=07:10
+SIGNAL_PORT=8010
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-HUJIMOTO_PRIVACY_CONTACT=
+SIGNAL_PRIVACY_CONTACT=
 ```
 
 토스증권 허용 IP에 이 컴퓨터를 실행하는 곳의 공인 IP가 있어야 한다. 컴퓨터를 바꾸면 IP를 다시 등록한다.

@@ -1,6 +1,6 @@
 import pytest
 
-from hujimoto.domain.checking.indicators import MacdReading, ema_series, ichimoku, macd, rsi
+from signals.domain.checking.indicators import MacdReading, ema_series, ichimoku, macd, rsi
 
 
 def test_rsi_wilder_period_3():

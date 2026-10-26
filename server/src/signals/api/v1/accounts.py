@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hujimoto.api.v1.schemas import (
+from signals.api.v1.schemas import (
     AccessItem,
     LoginRequest,
     MarketingRequest,
@@ -13,7 +13,7 @@ from hujimoto.api.v1.schemas import (
     SessionResponse,
     SignupRequest,
 )
-from hujimoto.domain.accounts.membership import (
+from signals.domain.accounts.membership import (
     AccessRecord,
     AccountError,
     AccountExists,
@@ -28,9 +28,9 @@ from hujimoto.domain.accounts.membership import (
     assert_can_signup,
     assert_redirect,
 )
-from hujimoto.domain.accounts.policy import privacy_document
-from hujimoto.repositories.account_repo import SqlAlchemyAccountRepository
-from hujimoto.services.account_service import AccountService
+from signals.domain.accounts.policy import privacy_document
+from signals.repositories.account_repo import SqlAlchemyAccountRepository
+from signals.services.account_service import AccountService
 
 
 def _member_body(member: Member, access: tuple[AccessRecord, ...]) -> MemberResponse:

@@ -1,7 +1,7 @@
 import { serverUrl } from "./health";
 
 const root = serverUrl.replace(/\/$/, "");
-const storageKey = "hujimoto.session";
+const storageKey = "signal.session";
 
 export type AccessItem = {
   action: string;

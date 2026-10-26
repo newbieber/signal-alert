@@ -1,4 +1,4 @@
-from hujimoto.domain.checking.catalog import GROUPS, ready_systems
+from signals.domain.checking.catalog import GROUPS, ready_systems
 
 
 def test_groups_and_only_fujimoto_runs():

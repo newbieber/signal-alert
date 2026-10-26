@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from hujimoto.domain.checking.market import (
+from signals.domain.checking.market import (
     NEW_YORK,
     SEOUL,
     Candle,

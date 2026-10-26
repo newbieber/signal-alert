@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from hujimoto.cli import build_parser
-from hujimoto.services import schedule as runner_main
-from hujimoto.core.config import Settings
+from signals.cli import build_parser
+from signals.services import schedule as runner_main
+from signals.core.config import Settings
 
 
 def test_once_flag():

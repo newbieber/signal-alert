@@ -8,17 +8,17 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hujimoto.api.deps import session_dependency
-from hujimoto.api.v1.accounts import account_router
-from hujimoto.api.v1.schemas import CheckResponse, HealthResponse
-from hujimoto.core.config import Settings
-from hujimoto.core.database import make_engine, make_session_factory
-from hujimoto.domain.accounts.membership import IdentitySource
-from hujimoto.repositories.google_identity import GoogleIdentity
-from hujimoto.domain.checking.market import SEOUL
-from hujimoto.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
-from hujimoto.services.schedule import log, next_run, schedule_loop
-from hujimoto.tasks import broker, configure, run_daily_check
+from signals.api.deps import session_dependency
+from signals.api.v1.accounts import account_router
+from signals.api.v1.schemas import CheckResponse, HealthResponse
+from signals.core.config import Settings
+from signals.core.database import make_engine, make_session_factory
+from signals.domain.accounts.membership import IdentitySource
+from signals.repositories.google_identity import GoogleIdentity
+from signals.domain.checking.market import SEOUL
+from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
+from signals.services.schedule import log, next_run, schedule_loop
+from signals.tasks import broker, configure, run_daily_check
 
 
 def create_app(settings: Settings, identity_source: IdentitySource | None = None) -> FastAPI:
@@ -53,7 +53,7 @@ def create_app(settings: Settings, identity_source: IdentitySource | None = None
                 await broker.shutdown()
             await engine.dispose()
 
-    app = FastAPI(title="hujimoto", lifespan=lifespan)
+    app = FastAPI(title="signal", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[

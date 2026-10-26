@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hujimoto.domain.accounts.membership import AccessRecord, Member
-from hujimoto.repositories.tables import AccessLogRow, MemberRow, SessionRow
+from signals.domain.accounts.membership import AccessRecord, Member
+from signals.repositories.tables import AccessLogRow, MemberRow, SessionRow
 
 
 def stamp(value: datetime) -> str:

@@ -1,4 +1,4 @@
-from hujimoto.domain.accounts.login_providers import login_providers
+from signals.domain.accounts.login_providers import login_providers
 
 
 def test_korea_puts_google_before_kakao():

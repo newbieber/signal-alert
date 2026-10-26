@@ -927,7 +927,7 @@ wheels = [
 ]
 
 [[package]]
-name = "hujimoto"
+name = "signal"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
