@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from signals.domain.checking.market import Candle
-from signals.domain.checking.signals import alerts_for
+from signals.domain.checking.fujimoto import alerts_for
 
 
 def _candle(close: float, high: float | None = None) -> Candle:

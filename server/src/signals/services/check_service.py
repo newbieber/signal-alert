@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.core.config import Settings
 from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
-from signals.domain.checking.signals import alerts_for
+from signals.domain.checking.fujimoto import alerts_for
 from signals.domain.checking.system import Alert
 from signals.repositories.slack import SlackError, post_message
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository
