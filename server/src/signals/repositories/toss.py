@@ -1,10 +1,8 @@
 """토스증권 일봉 조회. MarketDataSource 구현이다. 주문 API는 호출하지 않는다."""
 
-import json
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import datetime
+
+import httpx
 
 from signals.domain.checking.market import Candle
 from signals.repositories.base import MarketDataError
@@ -19,11 +17,7 @@ class TossError(MarketDataError):
         self.status = status
 
 
-def _detail(status: int, raw: bytes) -> str:
-    try:
-        body = json.loads(raw.decode())
-    except json.JSONDecodeError:
-        return f"HTTP {status}"
+def _detail(status: int, body: object) -> str:
     if isinstance(body, dict):
         error = body.get("error")
         if isinstance(error, dict):
@@ -36,29 +30,26 @@ def _detail(status: int, raw: bytes) -> str:
     return f"HTTP {status}"
 
 
-def _request(url: str, data: bytes | None, headers: dict[str, str]) -> dict:
-    request = urllib.request.Request(url, data=data, headers=headers)
+async def _request(client: httpx.AsyncClient, method: str, url: str, **kwargs) -> dict:
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return json.loads(response.read().decode())
-    except urllib.error.HTTPError as error:
-        raise TossError(_detail(error.code, error.read()), status=error.code) from None
-    except urllib.error.URLError as error:
-        raise TossError(f"토스 연결 실패: {error.reason}") from None
+        response = await client.request(method, url, **kwargs)
+    except httpx.HTTPError as error:
+        raise TossError(f"토스 연결 실패: {error}") from None
+    if response.status_code >= 400:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        raise TossError(_detail(response.status_code, body), status=response.status_code)
+    return response.json()
 
 
-def fetch_token(client_id: str, client_secret: str) -> str:
-    form = urllib.parse.urlencode(
-        {
-            "grant_type": "client_credentials",
-            "client_id": client_id,
-            "client_secret": client_secret,
-        }
-    ).encode()
-    payload = _request(
+async def fetch_token(client: httpx.AsyncClient, client_id: str, client_secret: str) -> str:
+    payload = await _request(
+        client,
+        "POST",
         TOKEN_URL,
-        form,
-        {"Content-Type": "application/x-www-form-urlencoded"},
+        data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret},
     )
     token = payload.get("access_token")
     if not isinstance(token, str) or not token:
@@ -88,19 +79,13 @@ def parse_candles(payload: dict) -> list[Candle]:
     return candles
 
 
-def fetch_daily(token: str, symbol: str, count: int = 200) -> list[Candle]:
-    query = urllib.parse.urlencode(
-        {
-            "symbol": symbol,
-            "interval": "1d",
-            "count": str(count),
-            "adjusted": "true",
-        }
-    )
-    payload = _request(
-        f"{CANDLE_URL}?{query}",
-        None,
-        {"Authorization": f"Bearer {token}"},
+async def fetch_daily(client: httpx.AsyncClient, token: str, symbol: str, count: int = 200) -> list[Candle]:
+    payload = await _request(
+        client,
+        "GET",
+        CANDLE_URL,
+        params={"symbol": symbol, "interval": "1d", "count": str(count), "adjusted": "true"},
+        headers={"Authorization": f"Bearer {token}"},
     )
     return parse_candles(payload)
 
@@ -108,21 +93,28 @@ def fetch_daily(token: str, symbol: str, count: int = 200) -> list[Candle]:
 class TossMarketData:
     """토큰은 처음 쓸 때 받고 들고 있는다. 401이 오면 한 번 새로 받아 다시 부른다."""
 
-    def __init__(self, client_id: str, client_secret: str) -> None:
+    def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None) -> None:
         self._client_id = client_id
         self._client_secret = client_secret
+        self._http = http
         self._token: str | None = None
 
-    def _current_token(self) -> str:
+    async def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+        if self._http is not None:
+            return await self._fetch_with(self._http, symbol, count)
+        async with httpx.AsyncClient(timeout=20) as client:
+            return await self._fetch_with(client, symbol, count)
+
+    async def _current_token(self, client: httpx.AsyncClient) -> str:
         if self._token is None:
-            self._token = fetch_token(self._client_id, self._client_secret)
+            self._token = await fetch_token(client, self._client_id, self._client_secret)
         return self._token
 
-    def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+    async def _fetch_with(self, client: httpx.AsyncClient, symbol: str, count: int) -> list[Candle]:
         try:
-            return fetch_daily(self._current_token(), symbol, count)
+            return await fetch_daily(client, await self._current_token(client), symbol, count)
         except TossError as error:
             if error.status != 401:
                 raise
             self._token = None
-            return fetch_daily(self._current_token(), symbol, count)
+            return await fetch_daily(client, await self._current_token(client), symbol, count)

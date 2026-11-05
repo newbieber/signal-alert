@@ -9,7 +9,7 @@
 - 폴더, 매매법 이름: [server/docs/project.md](server/docs/project.md)
 - 후지모토 조건, 서버 스택: [server/README.md](server/README.md)
 - 회원 정보 조건: [accounts-privacy.md](accounts-privacy.md)
-- 고른 것과 그 이유: [docs/adr/](docs/adr/0001-market-data-source.md)
+- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조
 
 ## 1. 누가, 어떤 불편 때문에 쓰나
 

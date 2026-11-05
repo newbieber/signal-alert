@@ -20,7 +20,6 @@ from signals.domain.accounts.membership import (
     AccountNotFound,
     AuthRequired,
     GoogleNotConfigured,
-    IdentitySource,
     Member,
     ProviderNotConnected,
     SignupRejected,
@@ -30,6 +29,7 @@ from signals.domain.accounts.membership import (
 )
 from signals.domain.accounts.policy import privacy_document
 from signals.repositories.account_repo import SqlAlchemyAccountRepository
+from signals.repositories.base import IdentitySource
 from signals.services.account_service import AccountService
 
 
@@ -77,7 +77,7 @@ def account_router(get_session, source: IdentitySource, privacy_contact: str) ->
     router = APIRouter()
 
     def service(session: AsyncSession) -> AccountService:
-        return AccountService(SqlAlchemyAccountRepository(session), session)
+        return AccountService(SqlAlchemyAccountRepository(session))
 
     async def open_member(
         authorization: Annotated[str | None, Header()] = None,

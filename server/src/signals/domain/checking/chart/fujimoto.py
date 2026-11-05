@@ -1,85 +1,90 @@
-"""그날 차트에서 켜진 조건만, RSI → MACD → 일목 순서로 고른다."""
+"""후지모토 시게루. RSI → MACD → 일목 순서로 그날 봉을 본다. 글은 만들지 않는다."""
 
 from signals.domain.checking.indicators import ichimoku, macd, rsi
 from signals.domain.checking.market import Candle, market_of
-from signals.domain.checking.system import Alert, System
+from signals.domain.checking.system import Condition, ConditionResult, Evaluation, Parameter, Params, System
+
+PARAMETERS = (
+    Parameter("rsi_period", "RSI 기간", 14, minimum=1),
+    Parameter("rsi_buy", "RSI 매수, 이 값 이하", 30, minimum=0),
+    Parameter("rsi_sell", "RSI 매도, 이 값 이상", 70, minimum=0),
+    Parameter("macd_fast", "MACD 빠른 선", 12, minimum=1),
+    Parameter("macd_slow", "MACD 느린 선", 26, minimum=1),
+    Parameter("macd_signal", "MACD 시그널", 9, minimum=1),
+    Parameter("tenkan", "일목 전환선", 9, minimum=1),
+    Parameter("kijun", "일목 기준선", 26, minimum=1),
+    Parameter("span_b", "일목 선행스팬 B", 52, minimum=1),
+)
+
+CONDITIONS = (
+    Condition("rsi_buy", "buy", "RSI 매수"),
+    Condition("rsi_sell", "sell", "RSI 매도"),
+    Condition("macd_buy", "buy", "MACD 매수"),
+    Condition("macd_sell", "sell", "MACD 매도"),
+    Condition("ichimoku_buy", "buy", "일목 매수"),
+)
+
+TOO_FEW = "일봉 부족"
 
 
-def _price(value: float, currency: str) -> str:
-    if currency == "KRW":
-        return f"{value:,.0f}원"
-    return f"{value:,.2f} {currency}"
+def _unavailable(*keys: tuple[str, str]) -> list[ConditionResult]:
+    return [ConditionResult(key, side, False, reason=TOO_FEW) for key, side in keys]
 
 
-def _num(value: float) -> str:
-    return f"{value:.2f}"
-
-
-def alerts_for(symbol: str, candles: list[Candle]) -> tuple[list[str], list[Alert]]:
-    """로그 줄과 슬랙으로 보낼 알림. candles는 끝난 봉만, 오래된 순."""
+def evaluate(symbol: str, candles: list[Candle], overrides: Params | None = None) -> Evaluation:
+    """candles는 끝난 봉만, 오래된 순. overrides는 사용자가 바꾼 수치만."""
     if not candles:
-        return [f"{symbol} 끝난 일봉이 없습니다."], []
+        return Evaluation(symbol, None, None, None, ())
+    p = SYSTEM.resolve(overrides)
     latest = candles[-1]
-    market = market_of(symbol)
-    market_name = "한국" if market == "KR" else "미국"
-    session = latest.session_date(market)
-    lines = [
-        f"{symbol} {market_name} 일봉 {session.isoformat()} 종가 {_price(latest.close, latest.currency)}",
-    ]
-    fired: list[Alert] = []
-    header = f"[{symbol}] "
+    session = latest.session_date(market_of(symbol))
+    closes = [candle.close for candle in candles]
+    results: list[ConditionResult] = []
 
-    rsi_value = rsi([candle.close for candle in candles])
+    rsi_value = rsi(closes, period=int(p["rsi_period"]))
     if rsi_value is None:
-        lines.append("RSI 계산 불가 (일봉 부족)")
+        results += _unavailable(("rsi_buy", "buy"), ("rsi_sell", "sell"))
     else:
-        lines.append(f"RSI {_num(rsi_value)}")
-        if rsi_value <= 30:
-            fired.append(Alert(f"{header}RSI 매수\nRSI {_num(rsi_value)} (30 이하)\n일봉 {session.isoformat()} 종가 {_price(latest.close, latest.currency)}"))
-        elif rsi_value >= 70:
-            fired.append(Alert(f"{header}RSI 매도\nRSI {_num(rsi_value)} (70 이상)\n일봉 {session.isoformat()} 종가 {_price(latest.close, latest.currency)}"))
+        values = {"rsi": rsi_value}
+        results.append(ConditionResult("rsi_buy", "buy", rsi_value <= p["rsi_buy"], values))
+        results.append(ConditionResult("rsi_sell", "sell", rsi_value >= p["rsi_sell"], values))
 
-    macd_value = macd([candle.close for candle in candles])
-    if macd_value is None:
-        lines.append("MACD 계산 불가 (일봉 부족)")
+    reading = macd(closes, int(p["macd_fast"]), int(p["macd_slow"]), int(p["macd_signal"]))
+    if reading is None:
+        results += _unavailable(("macd_buy", "buy"), ("macd_sell", "sell"))
     else:
-        lines.append(
-            f"MACD 선 {_num(macd_value.dif)} 시그널 {_num(macd_value.signal)} 어제 선 {_num(macd_value.dif_previous)}"
-        )
-        detail = (
-            f"MACD선 {_num(macd_value.dif)}, 시그널선 {_num(macd_value.signal)}, "
-            f"어제 MACD선 {_num(macd_value.dif_previous)}"
-        )
-        foot = f"일봉 {session.isoformat()} 종가 {_price(latest.close, latest.currency)}"
-        if macd_value.buy:
-            fired.append(Alert(f"{header}MACD 매수\n{detail}\n선이 시그널 위에 있고 어제보다 높음\n{foot}"))
-        elif macd_value.sell:
-            fired.append(Alert(f"{header}MACD 매도\n{detail}\n선이 어제보다 낮고 시그널이 선 위에 있음\n{foot}"))
+        values = {"dif": reading.dif, "signal": reading.signal, "dif_previous": reading.dif_previous}
+        results.append(ConditionResult("macd_buy", "buy", reading.buy, values))
+        results.append(ConditionResult("macd_sell", "sell", reading.sell, values))
 
     cloud = ichimoku(
         [candle.high for candle in candles],
         [candle.low for candle in candles],
-        [candle.close for candle in candles],
+        closes,
+        int(p["tenkan"]),
+        int(p["kijun"]),
+        int(p["span_b"]),
     )
     if cloud is None:
-        lines.append("일목 계산 불가 (일봉 부족)")
+        results += _unavailable(("ichimoku_buy", "buy"))
     else:
-        state = "삼역호전" if cloud.buy else "삼역호전 아님"
-        lines.append(
-            f"일목 전환선 {_num(cloud.tenkan)} 기준선 {_num(cloud.kijun)} "
-            f"구름상단 {_num(cloud.cloud_top)} 26일전고가 {_num(cloud.high_26_ago)} → {state}"
-        )
-        if cloud.buy:
-            fired.append(
-                Alert(
-                    f"{header}일목 매수\n"
-                    f"전환선 {_num(cloud.tenkan)} > 기준선 {_num(cloud.kijun)}, "
-                    f"종가 {_num(cloud.close)} > 구름상단 {_num(cloud.cloud_top)}, "
-                    f"종가 > 26일 전 고가 {_num(cloud.high_26_ago)}\n"
-                    f"일봉 {session.isoformat()} 종가 {_price(latest.close, latest.currency)}"
-                )
-            )
-    return lines, fired
+        values = {
+            "tenkan": cloud.tenkan,
+            "kijun": cloud.kijun,
+            "close": cloud.close,
+            "cloud_top": cloud.cloud_top,
+            "high_26_ago": cloud.high_26_ago,
+        }
+        results.append(ConditionResult("ichimoku_buy", "buy", cloud.buy, values))
+
+    return Evaluation(symbol, session, latest.close, latest.currency, tuple(results))
 
 
-SYSTEM = System(group="chart", key="fujimoto", name="후지모토 시게루", check=alerts_for)
+SYSTEM = System(
+    group="chart",
+    key="fujimoto",
+    name="후지모토 시게루",
+    parameters=PARAMETERS,
+    conditions=CONDITIONS,
+    evaluate=evaluate,
+)

@@ -3,9 +3,11 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from signals.domain.accounts.membership import AccessRecord, Member
+from signals.repositories.base import RepositoryConflict
 from signals.repositories.tables import AccessLogRow, MemberRow, SessionRow
 
 
@@ -34,8 +36,20 @@ def _member(row: MemberRow) -> Member:
 
 
 class SqlAlchemyAccountRepository:
+    """AccountRepository 구현. 트랜잭션도 여기서 끝낸다. 서비스는 SQLAlchemy를 모른다."""
+
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def commit(self) -> None:
+        try:
+            await self._session.commit()
+        except IntegrityError:
+            await self._session.rollback()
+            raise RepositoryConflict() from None
+
+    async def rollback(self) -> None:
+        await self._session.rollback()
 
     async def find(self, provider: str, subject: str) -> Member | None:
         row = await self._session.scalar(

@@ -233,7 +233,7 @@ async def _hash_and_delete() -> None:
     factory = make_session_factory(engine)
     async with factory() as session:
         repo = SqlAlchemyAccountRepository(session)
-        service = AccountService(repo, session)
+        service = AccountService(repo)
         member, token, _access = await service.signup(
             VerifiedIdentity("google", "sub-1", "a@example.com"),
             age_affirmed=True,

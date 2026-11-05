@@ -10,16 +10,17 @@
 
 | 패키지 | `__init__.py`에 적힌 역할 |
 | --- | --- |
-| `core` | 환경 변수, DB 엔진 같은 설정. |
-| `domain` | 비즈니스 엔티티와 순수 도메인 로직. 프레임워크에 기대지 않는다. 모델은 dataclass 또는 Pydantic. 도메인 전용 예외를 둔다. |
-| `domain/accounts` | 고객 정보. 로그인, 회원 관리. 회원 관리는 국제 표준 개인정보 법에 맞춘다. 조건은 [accounts-privacy.md](../../accounts-privacy.md). |
-| `domain/checking` | 그룹별 기술적·수학적 도표로 매매 판단을 돕는다. 그룹은 아래 순서. |
-| `repositories` | DB와 외부 API에 접근하는 층. 인터페이스는 프로토콜 또는 ABC. 구현은 SQLAlchemy. |
-| `services` | 설명 없음. |
-| `api` | 설명 없음. |
-| `api/v1` | 설명 없음. |
+| `signals` | 서버 전체. 매매법에 자기 수치를 넣고 조건에 닿으면 알린다. 주문·추천·수익 약속은 하지 않는다. 의존 방향 그림. |
+| `core` | 설정. 환경 변수와 DB 엔진. 다른 층을 import하지 않는다. |
+| `domain` | 봉, 지표, 매매법 판정, 회원 규칙. 순수 파이썬. FastAPI·SQLAlchemy·httpx를 모른다. 모델은 frozen dataclass, 예외는 하위 패키지가 둔다. |
+| `domain/accounts` | 회원 정보. 소셜 계정만, 비밀번호 없음. 조건은 [accounts-privacy.md](../../accounts-privacy.md). membership·policy·login_providers 세 파일. |
+| `domain/checking` | 매매 판단. market·indicators·system·report·catalog. 판정 결과는 글이 아니라 구조(`Evaluation`)다. 그룹은 아래 순서. |
+| `repositories` | DB와 외부 API에 닿는 코드는 여기만. `base.py`의 모양 다섯 개와 그 구현, 예외 셋. 바깥 HTTP는 httpx 비동기. |
+| `services` | 유스케이스. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. HTTP를 모른다. import 줄을 테스트가 검사한다. |
+| `api` | HTTP 진입점과 조립. `create_app`이 바깥 구현을 한 번 고르고, 테스트는 그 인자로 가짜를 넣는다. |
+| `api/v1` | v1 경로와 요청·응답 형식. 도메인 예외를 상태 코드로 바꾼다. |
 
-`services`, `api`, `api/v1`의 `__init__.py`는 비어 있다. 코드 파일은 있어도, 패키지가 맡는 일은 아직 그 파일에 적히지 않았다.
+구조를 이렇게 정한 이유는 [ADR-0002](../../docs/adr/0002-server-architecture.md)에 있다.
 
 ## 매매 판단 그룹
 

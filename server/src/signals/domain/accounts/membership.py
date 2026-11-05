@@ -6,7 +6,6 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
 
 POLICY_VERSION = "2026-10-22"
 CONNECTED_PROVIDER = "google"
@@ -78,11 +77,6 @@ class Member:
 class AccessRecord:
     action: str
     at: datetime
-
-
-class IdentitySource(Protocol):
-    async def exchange(self, code: str, redirect_uri: str) -> VerifiedIdentity:
-        """공급자가 확인한 식별. 브라우저가 적어 준 이메일은 받지 않는다."""
 
 
 def alerts_allowed(member: Member) -> bool:

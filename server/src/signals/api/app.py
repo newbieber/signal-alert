@@ -16,10 +16,10 @@ from signals.api.v1.accounts import account_router
 from signals.api.v1.schemas import CheckResponse, HealthResponse
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
-from signals.domain.accounts.membership import IdentitySource
-from signals.repositories.google_identity import GoogleIdentity
 from signals.domain.checking.market import SEOUL
-from signals.repositories.base import MarketDataSource
+from signals.repositories.base import IdentitySource, MarketDataSource, Notifier
+from signals.repositories.google_identity import GoogleIdentity
+from signals.repositories.slack import SlackNotifier
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
 from signals.repositories.toss import TossMarketData
 from signals.services.schedule import log, next_run, schedule_loop
@@ -30,12 +30,14 @@ def create_app(
     settings: Settings,
     identity_source: IdentitySource | None = None,
     market_data: MarketDataSource | None = None,
+    notifier: Notifier | None = None,
 ) -> FastAPI:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     get_session = session_dependency(session_factory)
     source = identity_source or GoogleIdentity(settings.google_client_id, settings.google_client_secret)
     candles_from = market_data or TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
+    notify_to = notifier or SlackNotifier(settings.slack_webhook_url)
     lock = asyncio.Lock()
 
     async def enqueue() -> None:
@@ -47,7 +49,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await prepare_symbols(engine, settings.symbols_file)
-        configure(settings, session_factory, candles_from)
+        configure(session_factory, candles_from, notify_to)
         if not broker.is_worker_process:
             await broker.startup()
         stop = asyncio.Event()

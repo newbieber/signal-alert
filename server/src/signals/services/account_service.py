@@ -5,9 +5,6 @@ import secrets
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from signals.domain.accounts.membership import (
     ALREADY_JOINED,
     AUTH_REQUIRED,
@@ -22,7 +19,7 @@ from signals.domain.accounts.membership import (
     assert_can_login,
     assert_can_signup,
 )
-from signals.repositories.account_repo import SqlAlchemyAccountRepository
+from signals.repositories.base import AccountRepository, RepositoryConflict
 
 
 def utcnow() -> datetime:
@@ -34,9 +31,10 @@ def token_hash(token: str) -> str:
 
 
 class AccountService:
-    def __init__(self, repo: SqlAlchemyAccountRepository, session: AsyncSession) -> None:
+    """저장소는 AccountRepository 모양으로만 안다. 어느 DB인지는 모른다."""
+
+    def __init__(self, repo: AccountRepository) -> None:
         self._repo = repo
-        self._session = session
 
     async def signup(
         self,
@@ -100,7 +98,7 @@ class AccountService:
         await self._repo.add_log(member.id, "login", now)
         token = secrets.token_urlsafe(32)
         await self._repo.save_session(member.id, token_hash(token), now)
-        await self._session.commit()
+        await self._repo.commit()
         return member, token, await self._repo.list_access(member.id)
 
     async def authenticate(self, token: str) -> Member:
@@ -111,14 +109,14 @@ class AccountService:
 
     async def record_view(self, member: Member) -> tuple[AccessRecord, ...]:
         await self._repo.add_log(member.id, "view", utcnow())
-        await self._session.commit()
+        await self._repo.commit()
         return await self._repo.list_access(member.id)
 
     async def correct_marketing(self, member: Member, opt_in: bool) -> tuple[Member, tuple[AccessRecord, ...]]:
         now = utcnow()
         await self._repo.update_marketing(member.id, opt_in)
         await self._repo.add_log(member.id, "correct", now)
-        await self._session.commit()
+        await self._repo.commit()
         updated = Member(
             id=member.id,
             provider=member.provider,
@@ -137,7 +135,7 @@ class AccountService:
         now = utcnow()
         await self._repo.set_suspended(member.id, suspended)
         await self._repo.add_log(member.id, "suspend" if suspended else "resume", now)
-        await self._session.commit()
+        await self._repo.commit()
         updated = Member(
             id=member.id,
             provider=member.provider,
@@ -154,15 +152,14 @@ class AccountService:
 
     async def logout(self, token: str) -> None:
         await self._repo.delete_session(token_hash(token))
-        await self._session.commit()
+        await self._repo.commit()
 
     async def withdraw(self, member: Member) -> None:
         await self._repo.erase(member.id, utcnow())
-        await self._session.commit()
+        await self._repo.commit()
 
     async def _commit_or_exists(self) -> None:
         try:
-            await self._session.commit()
-        except IntegrityError:
-            await self._session.rollback()
+            await self._repo.commit()
+        except RepositoryConflict:
             raise AccountExists(ALREADY_JOINED) from None

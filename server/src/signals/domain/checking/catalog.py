@@ -93,4 +93,4 @@ GROUPS: tuple[Group, ...] = (
 
 
 def ready_systems() -> tuple[System, ...]:
-    return tuple(system for group in GROUPS for system in group.systems if system.check is not None)
+    return tuple(system for group in GROUPS for system in group.systems if system.evaluate is not None)

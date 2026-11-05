@@ -1,23 +1,14 @@
-"""서비스는 MarketDataSource 모양만 안다. 가짜 출처를 넣어 토스 없이 검사한다."""
+"""서비스는 MarketDataSource와 Notifier 모양만 안다. 가짜를 넣어 토스·슬랙 없이 검사한다."""
 
-from datetime import datetime, time, timezone
+import asyncio
+from datetime import datetime, timezone
 from pathlib import Path
 
-from signals.core.config import Settings
 from signals.domain.checking.market import Candle
-from signals.repositories.base import MarketDataError
+from signals.repositories.base import MarketDataError, NotifyError
 from signals.services.check_service import run_once
 
-
-def _settings() -> Settings:
-    return Settings(
-        slack_webhook_url="https://example.invalid",
-        tossinvest_client_id="id",
-        tossinvest_client_secret="secret",
-        run_at=time(7, 10),
-        symbols_file=Path("symbols.txt"),
-        database_url="sqlite+aiosqlite:///:memory:",
-    )
+NOW = datetime(2026, 10, 26, 12, tzinfo=timezone.utc)
 
 
 def _candle(day: int) -> Candle:
@@ -33,35 +24,85 @@ def _candle(day: int) -> Candle:
     )
 
 
+def _falling(day: int) -> Candle:
+    close = 100.0 - day  # 매일 내려가면 RSI 0 → RSI 매수가 켜진다
+    return Candle(
+        timestamp=datetime(2026, 9, day, tzinfo=timezone.utc),
+        open=close,
+        high=close,
+        low=close,
+        close=close,
+        volume=1,
+        currency="USD",
+    )
+
+
 class FakeMarketData:
-    def __init__(self, failing: set[str] = frozenset()) -> None:
+    def __init__(self, failing: set[str] = frozenset(), falling: bool = False) -> None:
         self.asked: list[str] = []
         self._failing = failing
+        self._falling = falling
 
-    def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+    async def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
         self.asked.append(symbol)
         if symbol in self._failing:
             raise MarketDataError("연결 실패")
+        if self._falling:
+            return [_falling(day) for day in range(1, 21)]
         return [_candle(day) for day in range(1, 21)]
 
 
-def test_asks_the_source_once_per_symbol(monkeypatch):
-    monkeypatch.setattr("signals.services.check_service.post_message", lambda url, text: None)
+class FakeNotifier:
+    def __init__(self, failing: bool = False) -> None:
+        self.sent: list[str] = []
+        self._failing = failing
+
+    async def send(self, text: str) -> None:
+        if self._failing:
+            raise NotifyError("웹훅 거절")
+        self.sent.append(text)
+
+
+def _run(source, notifier, symbols=("SOXL", "005930")) -> list[str]:
+    return asyncio.run(run_once(symbols, NOW, lambda _: None, source, notifier))
+
+
+def test_asks_the_source_once_per_symbol():
     source = FakeMarketData()
-    lines = run_once(_settings(), ("SOXL", "005930"), datetime(2026, 10, 26, 12, tzinfo=timezone.utc), lambda _: None, source)
+    lines = _run(source, FakeNotifier())
     assert source.asked == ["SOXL", "005930"]
     assert any("SOXL 켜진 조건 없음" in line for line in lines)
 
 
-def test_one_failing_symbol_does_not_stop_the_rest(monkeypatch):
-    monkeypatch.setattr("signals.services.check_service.post_message", lambda url, text: None)
+def test_one_failing_symbol_does_not_stop_the_rest():
     source = FakeMarketData(failing={"SOXL"})
-    lines = run_once(_settings(), ("SOXL", "005930"), datetime(2026, 10, 26, 12, tzinfo=timezone.utc), lambda _: None, source)
+    lines = _run(source, FakeNotifier())
     assert lines[0] == "SOXL 시세 실패: 연결 실패"
     assert source.asked == ["SOXL", "005930"]
 
 
-def test_service_does_not_import_toss():
-    import signals.services.check_service as module
+def test_fired_condition_goes_to_the_notifier():
+    notifier = FakeNotifier()
+    lines = _run(FakeMarketData(falling=True), notifier, symbols=("SOXL",))
+    assert len(notifier.sent) == 1
+    assert notifier.sent[0].startswith("[SOXL] RSI 매수")
+    assert "SOXL 알림 전송" in lines
 
-    assert "toss" not in Path(module.__file__).read_text(encoding="utf-8").lower()
+
+def test_notifier_failure_is_reported_and_does_not_stop():
+    lines = _run(FakeMarketData(falling=True), FakeNotifier(failing=True), symbols=("SOXL", "005930"))
+    assert any(line == "SOXL 알림 실패: 웹훅 거절" for line in lines)
+    assert any("005930" in line for line in lines)
+
+
+def test_services_import_shapes_not_implementations():
+    """services의 import 줄에 구체 구현 이름이 없어야 한다. 설명 글은 보지 않는다."""
+    folder = Path(__file__).resolve().parents[1] / "src" / "signals" / "services"
+    for file in folder.glob("*.py"):
+        imports = [
+            line
+            for line in file.read_text(encoding="utf-8").splitlines()
+            if line.startswith(("from ", "import "))
+        ]
+        for name in ("toss", "slack", "kis", "google_identity", "account_repo", "sqlalchemy.exc"):
+            assert not any(name in line for line in imports), f"{file.name}이 {name}를 import"

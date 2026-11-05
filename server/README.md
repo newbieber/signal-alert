@@ -55,24 +55,25 @@
 | 프레임워크 | FastAPI. 비동기로 포트를 열고 `/docs`에 API 문서가 생긴다. |
 | 검증 | Pydantic v2. 환경 변수와 HTTP 응답을 검사한다. |
 | 저장 | SQLAlchemy 2.0 비동기. 파일은 `signal.db`다. |
-| 작업 | Taskiq. 매일 확인과 `POST /checks`가 같은 작업을 실행한다. 브로커는 프로세스 안 메모리다. |
+| 작업 | Taskiq. 매일 확인과 `POST /checks`가 같은 작업을 실행한다. 브로커는 프로세스 안 메모리라 지금은 함수 호출과 같다 ([ADR-0002](../docs/adr/0002-server-architecture.md) "다시 볼 때"). |
+| 바깥 HTTP | httpx 비동기. 토스, 슬랙, 구글 모두 같다. 구현은 `http` 인자로 클라이언트를 받아 테스트가 가짜를 넣는다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
 
 ## 폴더
 
-패키지마다 맡는 일은 [`docs/project.md`](docs/project.md)에 있다. 근거는 각 `__init__.py`다.
+패키지마다 맡는 일은 [`docs/project.md`](docs/project.md)에 있다. 근거는 각 `__init__.py`다. 그림과 흐름은 [`docs/architecture.md`](docs/architecture.md), 결정 기록은 [ADR-0002](../docs/adr/0002-server-architecture.md)다.
 
 코드는 `src/signals/` 아래에 있고, 테스트는 `tests/`에 있다. 테스트는 `uv sync`로 설치된 패키지를 불러온다. 한 폴더는 한 가지 일만 한다.
 
 | 층 | 폴더 | 하는 일 |
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
-| 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. |
-| 저장소 | `repositories` | `base.py`에 모양(Protocol)을 두고, 토스·슬랙·`symbols` 테이블이 그 모양을 구현한다. 시세는 `MarketDataSource`이고 토스는 그 구현 하나다. |
-| 서비스 | `services` | 종목을 읽어 검사하고, 매일 시각에 작업을 넣는다. 시세 출처는 `MarketDataSource` 모양으로만 안다. 어느 출처를 쓸지는 `create_app`과 `cli`가 정한다. |
+| 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고 판정 결과를 구조(`Evaluation`)로 돌려준다. 글은 `checking/report.py`가 만든다. |
+| 저장소 | `repositories` | `base.py`에 모양(Protocol) 다섯 개를 둔다. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. 토스·슬랙·구글·SQLAlchemy 테이블이 그 모양을 구현한다. |
+| 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내고, 매일 시각에 작업을 넣는다. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. 어느 구현을 쓸지는 `create_app`과 `cli`가 정한다. 테스트가 import 줄을 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
-`domain/checking` 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`다. 사람마다 파일이 하나다. 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이다. 실적·자산으로 고르는 가치 공식은 여기 없다. `tasks.py`는 Taskiq 작업이고, `cli.py`가 서버를 띄운다.
+`domain/checking` 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`다. 사람마다 파일이 하나다. 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이고, 수치 기본값(RSI 14·30·70, MACD 12·26·9, 일목 9·26·52)과 조건 다섯 개를 그 파일이 선언한다. 지금 검사는 모두 기본값으로 돈다. 실적·자산으로 고르는 가치 공식은 여기 없다. `tasks.py`는 Taskiq 작업이고, `cli.py`가 서버를 띄운다.
 
 로그인·회원가입 화면은 웹과 앱에 있다. 구글 인증 코드를 서버가 확인하고, 세션 토큰은 해시만 저장한다. 열람·정정·처리정지·탈퇴는 로그인한 뒤 `/v1/accounts/me`에서 한다. 처리방침은 `GET /v1/privacy`다. 조건은 [`../accounts-privacy.md`](../accounts-privacy.md)다. 즐겨찾기 화면은 없다. 사람별 알림이 생기면 `alerts_allowed`가 처리정지를 따른다. 그 화면이 생겨도 시세와 판정은 지금 폴더를 부른다.
 
