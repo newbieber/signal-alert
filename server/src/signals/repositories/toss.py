@@ -1,4 +1,4 @@
-"""토스증권 일봉 조회. 주문 API는 호출하지 않는다."""
+"""토스증권 일봉 조회. MarketDataSource 구현이다. 주문 API는 호출하지 않는다."""
 
 import json
 import urllib.error
@@ -7,13 +7,16 @@ import urllib.request
 from datetime import datetime
 
 from signals.domain.checking.market import Candle
+from signals.repositories.base import MarketDataError
 
 TOKEN_URL = "https://openapi.tossinvest.com/oauth2/token"
 CANDLE_URL = "https://openapi.tossinvest.com/api/v1/candles"
 
 
-class TossError(Exception):
-    pass
+class TossError(MarketDataError):
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _detail(status: int, raw: bytes) -> str:
@@ -39,7 +42,7 @@ def _request(url: str, data: bytes | None, headers: dict[str, str]) -> dict:
         with urllib.request.urlopen(request, timeout=20) as response:
             return json.loads(response.read().decode())
     except urllib.error.HTTPError as error:
-        raise TossError(_detail(error.code, error.read())) from None
+        raise TossError(_detail(error.code, error.read()), status=error.code) from None
     except urllib.error.URLError as error:
         raise TossError(f"토스 연결 실패: {error.reason}") from None
 
@@ -85,12 +88,12 @@ def parse_candles(payload: dict) -> list[Candle]:
     return candles
 
 
-def fetch_daily(token: str, symbol: str) -> list[Candle]:
+def fetch_daily(token: str, symbol: str, count: int = 200) -> list[Candle]:
     query = urllib.parse.urlencode(
         {
             "symbol": symbol,
             "interval": "1d",
-            "count": "200",
+            "count": str(count),
             "adjusted": "true",
         }
     )
@@ -100,3 +103,26 @@ def fetch_daily(token: str, symbol: str) -> list[Candle]:
         {"Authorization": f"Bearer {token}"},
     )
     return parse_candles(payload)
+
+
+class TossMarketData:
+    """토큰은 처음 쓸 때 받고 들고 있는다. 401이 오면 한 번 새로 받아 다시 부른다."""
+
+    def __init__(self, client_id: str, client_secret: str) -> None:
+        self._client_id = client_id
+        self._client_secret = client_secret
+        self._token: str | None = None
+
+    def _current_token(self) -> str:
+        if self._token is None:
+            self._token = fetch_token(self._client_id, self._client_secret)
+        return self._token
+
+    def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+        try:
+            return fetch_daily(self._current_token(), symbol, count)
+        except TossError as error:
+            if error.status != 401:
+                raise
+            self._token = None
+            return fetch_daily(self._current_token(), symbol, count)

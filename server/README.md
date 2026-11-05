@@ -68,8 +68,8 @@
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
 | 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. |
-| 저장소 | `repositories` | 토스, 슬랙, `symbols` 테이블. |
-| 서비스 | `services` | 종목을 읽어 검사하고, 매일 시각에 작업을 넣는다. |
+| 저장소 | `repositories` | `base.py`에 모양(Protocol)을 두고, 토스·슬랙·`symbols` 테이블이 그 모양을 구현한다. 시세는 `MarketDataSource`이고 토스는 그 구현 하나다. |
+| 서비스 | `services` | 종목을 읽어 검사하고, 매일 시각에 작업을 넣는다. 시세 출처는 `MarketDataSource` 모양으로만 안다. 어느 출처를 쓸지는 `create_app`과 `cli`가 정한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
 `domain/checking` 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`다. 사람마다 파일이 하나다. 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이다. 실적·자산으로 고르는 가치 공식은 여기 없다. `tasks.py`는 Taskiq 작업이고, `cli.py`가 서버를 띄운다.

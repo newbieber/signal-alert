@@ -1,4 +1,7 @@
-"""FastAPI. 유스케이스는 services에 맡긴다."""
+"""FastAPI. 유스케이스는 services에 맡긴다.
+
+바깥 출처(구글 인증, 시세)는 여기서 한 번 고른다. 테스트는 가짜를 넣는다.
+"""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -16,16 +19,23 @@ from signals.core.database import make_engine, make_session_factory
 from signals.domain.accounts.membership import IdentitySource
 from signals.repositories.google_identity import GoogleIdentity
 from signals.domain.checking.market import SEOUL
+from signals.repositories.base import MarketDataSource
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
+from signals.repositories.toss import TossMarketData
 from signals.services.schedule import log, next_run, schedule_loop
 from signals.tasks import broker, configure, run_daily_check
 
 
-def create_app(settings: Settings, identity_source: IdentitySource | None = None) -> FastAPI:
+def create_app(
+    settings: Settings,
+    identity_source: IdentitySource | None = None,
+    market_data: MarketDataSource | None = None,
+) -> FastAPI:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     get_session = session_dependency(session_factory)
     source = identity_source or GoogleIdentity(settings.google_client_id, settings.google_client_secret)
+    candles_from = market_data or TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
     lock = asyncio.Lock()
 
     async def enqueue() -> None:
@@ -37,7 +47,7 @@ def create_app(settings: Settings, identity_source: IdentitySource | None = None
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         await prepare_symbols(engine, settings.symbols_file)
-        configure(settings, session_factory)
+        configure(settings, session_factory, candles_from)
         if not broker.is_worker_process:
             await broker.startup()
         stop = asyncio.Event()

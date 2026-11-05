@@ -11,6 +11,7 @@ from signals.api.app import create_app
 from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.repositories.symbol_repo import prepare_symbols
+from signals.repositories.toss import TossMarketData
 from signals.services.check_service import execute_check
 from signals.services.schedule import log
 
@@ -28,8 +29,9 @@ async def run_once_from_db(settings) -> None:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     await prepare_symbols(engine, settings.symbols_file)
+    source = TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
     try:
-        await execute_check(settings, session_factory)
+        await execute_check(settings, session_factory, source)
     finally:
         await engine.dispose()
 

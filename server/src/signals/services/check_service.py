@@ -1,4 +1,7 @@
-"""종목을 읽어 시세를 보고, 켜진 조건을 알림으로 보낸다."""
+"""종목을 읽어 시세를 보고, 켜진 조건을 알림으로 보낸다.
+
+시세 출처는 MarketDataSource 모양으로만 안다. 토스인지 KIS인지는 create_app이 정한다.
+"""
 
 import asyncio
 from datetime import datetime
@@ -9,9 +12,9 @@ from signals.core.config import Settings
 from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
 from signals.domain.checking.fujimoto import alerts_for
 from signals.domain.checking.system import Alert
+from signals.repositories.base import MarketDataError, MarketDataSource
 from signals.repositories.slack import SlackError, post_message
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository
-from signals.repositories.toss import TossError, fetch_daily, fetch_token
 from signals.services.schedule import log
 
 
@@ -21,23 +24,24 @@ def _price(value: float, currency: str) -> str:
     return f"{value:,.2f} {currency}"
 
 
-def run_once(settings: Settings, symbols: tuple[str, ...], now: datetime, write) -> list[str]:
+def run_once(
+    settings: Settings,
+    symbols: tuple[str, ...],
+    now: datetime,
+    write,
+    source: MarketDataSource,
+) -> list[str]:
     recorded: list[str] = []
 
     def emit(message: str) -> None:
         recorded.append(message)
         write(message)
 
-    try:
-        token = fetch_token(settings.tossinvest_client_id, settings.tossinvest_client_secret)
-    except TossError as error:
-        emit(f"토스 토큰 실패: {error}")
-        return recorded
     for symbol in symbols:
         market = market_of(symbol)
         try:
-            candles = fetch_daily(token, symbol)
-        except TossError as error:
+            candles = source.fetch_daily(symbol)
+        except MarketDataError as error:
             emit(f"{symbol} 시세 실패: {error}")
             continue
         finished = completed_candles(candles, market, now)
@@ -63,11 +67,15 @@ def run_once(settings: Settings, symbols: tuple[str, ...], now: datetime, write)
     return recorded
 
 
-async def execute_check(settings: Settings, session_factory: async_sessionmaker) -> list[str]:
+async def execute_check(
+    settings: Settings,
+    session_factory: async_sessionmaker,
+    source: MarketDataSource,
+) -> list[str]:
     async with session_factory() as session:
         symbols = await SqlAlchemySymbolRepository(session).list_codes()
     if not symbols:
         message = "종목이 없습니다."
         log(message)
         return [message]
-    return await asyncio.to_thread(run_once, settings, symbols, datetime.now(SEOUL), log)
+    return await asyncio.to_thread(run_once, settings, symbols, datetime.now(SEOUL), log, source)
