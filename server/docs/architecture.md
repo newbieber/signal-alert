@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     subgraph entry["진입점 · 조립"]
-        CLI["cli.py<br/>uv run signal / --once"]
+        CLI["cli.py<br/>uv run signal / --once [--no-notify]"]
         APP["api/app.py<br/>create_app()"]
     end
 
@@ -19,7 +19,8 @@ flowchart TD
     end
 
     subgraph services["services — 유스케이스"]
-        CHECK["check_service.py<br/>종목 읽기 → 판정 → 알림"]
+        CHECK["check_service.py<br/>종목 읽기 → 판정 → 처음 켜진 것만 알림"]
+        MEASURE["measure_service.py<br/>종목 읽기 → 과거 판정 → 표"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10"]
     end
@@ -37,11 +38,11 @@ flowchart TD
         R2["account_repo.py<br/>SQLAlchemy"]
         R3["google_identity.py<br/>httpx"]
         R4["toss.py (다음 kis.py)<br/>httpx"]
-        R5["slack.py (다음 fcm.py)<br/>httpx"]
+        R5["slack.py · console.py (다음 fcm.py)<br/>httpx"]
     end
 
     subgraph domain["domain — 순수 파이썬"]
-        CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report"]
+        CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure"]
         ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침"]
     end
 
@@ -56,6 +57,9 @@ flowchart TD
     ROUTER --> ACCOUNT
     ROUTER --> R2
     CHECK --> P4 & P5
+    MEASURE --> P4
+    MEASURE --> CHECKING
+    CLI --> MEASURE
     ACCOUNT --> P2
     CHECK --> CHECKING
     ACCOUNT --> ACCOUNTS
@@ -130,11 +134,14 @@ sequenceDiagram
     loop 종목마다
         Svc->>Src: await fetch_daily(symbol)
         Src-->>Svc: Candle[] 또는 MarketDataError
-        Svc->>Dom: completed_candles → evaluate(symbol, candles, 수치)
-        Dom-->>Svc: Evaluation (조건별 켜짐·값)
-        Svc->>Dom: report.log_lines / alert_text
-        loop 켜진 조건마다
+        loop 판정 규칙이 있는 매매법마다 (catalog.ready_systems)
+        Svc->>Dom: completed_candles → System.check(symbol, candles, 수치)
+        Dom->>Dom: evaluate(오늘까지) + evaluate(어제까지)
+        Dom-->>Svc: Evaluation (조건별 켜짐·어제 켜짐·값)
+        Svc->>Dom: report.log_lines / alert_text (틀은 매매법이 선언)
+        loop 처음 켜진 조건마다 (newly_fired)
             Svc->>Ntf: await send(글)
+        end
         end
     end
     Svc-->>Task: 로그 줄 목록
@@ -161,7 +168,7 @@ sequenceDiagram
 
 여섯 단계 모두 domain과 services의 모양이 바뀌지 않는다. 바뀌는 것은 구현 파일 추가와 경로 추가다. C(기능별 모듈)는 폴더가 요구사항과 1:1이라 보기 좋지만, 4단계 하나가 candles·settings·watchlist·devices·alerts 다섯 저장소를 다 읽는다. 다섯 모듈에 걸치는 유스케이스가 있으면 세로 경계가 종이 위에서만 산다.
 
-**셋째, 가짜를 넣기 쉽다.** `create_app(settings, identity_source=, market_data=, notifier=)` 인자 세 개로 바깥을 모두 바꿀 수 있다. 테스트 57개 중 네트워크나 실제 DB 파일을 쓰는 것은 없다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증이 모두 `httpx.MockTransport`나 가짜 클래스로 돈다. 면접에서 "외부 API를 어떻게 테스트했나"에 코드로 답할 수 있다.
+**셋째, 가짜를 넣기 쉽다.** `create_app(settings, identity_source=, market_data=, notifier=)` 인자 세 개로 바깥을 모두 바꿀 수 있다. 테스트 63개 중 네트워크나 실제 DB 파일을 쓰는 것은 없다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증이 모두 `httpx.MockTransport`나 가짜 클래스로 돈다. 면접에서 "외부 API를 어떻게 테스트했나"에 코드로 답할 수 있다.
 
 **넷째, 혼자 쓰는 첫 버전이다.** 이력서에 남는 것은 "일봉 5년치 저장, 회원별 조건 검사, 푸시 알림, 테스트 N개"라는 숫자다. 폴더 이름을 바꾸는 일은 숫자가 되지 않는다. 구조는 기능을 막지 않을 만큼만 정하고 시간을 기능에 쓴다.
 

@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import signals.domain.checking as checking
 from signals.domain.checking.catalog import GROUPS, ready_systems
 
 
@@ -56,3 +59,21 @@ def test_groups_and_only_fujimoto_runs():
         "마틴 츠바이크",
         "빅터 스페란데오",
     ]
+
+
+def test_every_system_file_is_in_groups():
+    """그룹 폴더에 파일만 만들고 GROUPS에 안 넣으면 매일 검사에서 조용히 빠진다. 그걸 막는다."""
+    root = Path(checking.__file__).parent
+
+    on_disk = set()
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.name.startswith("__"):
+            continue
+        for file in folder.glob("*.py"):
+            if file.name.startswith("__"):
+                continue
+            on_disk.add((folder.name, file.stem))
+
+    registered = {(system.group, system.key) for group in GROUPS for system in group.systems}
+
+    assert on_disk == registered

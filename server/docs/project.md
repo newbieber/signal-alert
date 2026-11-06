@@ -14,7 +14,7 @@
 | `core` | 설정. 환경 변수와 DB 엔진. 다른 층을 import하지 않는다. |
 | `domain` | 봉, 지표, 매매법 판정, 회원 규칙. 순수 파이썬. FastAPI·SQLAlchemy·httpx를 모른다. 모델은 frozen dataclass, 예외는 하위 패키지가 둔다. |
 | `domain/accounts` | 회원 정보. 소셜 계정만, 비밀번호 없음. 조건은 [accounts-privacy.md](../../accounts-privacy.md). membership·policy·login_providers 세 파일. |
-| `domain/checking` | 매매 판단. market·indicators·system·report·catalog. 판정 결과는 글이 아니라 구조(`Evaluation`)다. 그룹은 아래 순서. |
+| `domain/checking` | 매매 판단. market·indicators·system·report·catalog·measure(개발용 측정). 판정 결과는 글이 아니라 구조(`Evaluation`)다. 그룹은 아래 순서. |
 | `repositories` | DB와 외부 API에 닿는 코드는 여기만. `base.py`의 모양 다섯 개와 그 구현, 예외 셋. 바깥 HTTP는 httpx 비동기. |
 | `services` | 유스케이스. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. HTTP를 모른다. import 줄을 테스트가 검사한다. |
 | `api` | HTTP 진입점과 조립. `create_app`이 바깥 구현을 한 번 고르고, 테스트는 그 인자로 가짜를 넣는다. |

@@ -6,7 +6,7 @@
 
 ## 지금 되는 것
 
-데이터베이스 `symbols` 테이블의 한국·미국 종목 **끝난 일봉**을 하루 한 번 본다. 테이블이 비어 있으면 `symbols.txt`를 한 번 넣는다. 지난 신호는 기억하지 않는다. 그날 차트에서 조건이 켜진 항목마다 `#signal`에 글을 따로 보낸다. 같은 조건이 다음 날에도 켜져 있으면 그날도 다시 보낸다.
+데이터베이스 `symbols` 테이블의 한국·미국 종목 **끝난 일봉**을 하루 한 번 본다. 테이블이 비어 있으면 `symbols.txt`를 한 번 넣는다. 조건마다 어제 봉까지로 한 번 더 판정해, **어제는 꺼져 있다가 오늘 켜진** 조건만 `#signal`에 글을 따로 보낸다. 어제도 켜져 있던 조건은 터미널에 "계속 켜짐"으로만 남긴다. 그래서 과거 알림을 DB에 기억하지 않아도 같은 알림이 매일 반복되지 않는다.
 
 시세는 토스증권 Open API의 일봉이다. 수정주가를 쓴다. 한 번에 200개라서 RSI, MACD, 일목에 필요한 날이 들어간다. 주문 API는 호출하지 않는다.
 
@@ -68,7 +68,7 @@
 | 층 | 폴더 | 하는 일 |
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
-| 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고 판정 결과를 구조(`Evaluation`)로 돌려준다. 글은 `checking/report.py`가 만든다. |
+| 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고 판정 결과를 구조(`Evaluation`)로 돌려준다. 글의 틀(지표 읽기 `Indicator.reading`, 조건 설명 `Condition.detail`)도 매매법이 선언하고, `checking/report.py`는 그 틀에 숫자를 넣고 종목·날짜·종가만 붙인다. 매매법이 늘어도 report.py는 그대로다. |
 | 저장소 | `repositories` | `base.py`에 모양(Protocol) 다섯 개를 둔다. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. 토스·슬랙·구글·SQLAlchemy 테이블이 그 모양을 구현한다. |
 | 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내고, 매일 시각에 작업을 넣는다. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. 어느 구현을 쓸지는 `create_app`과 `cli`가 정한다. 테스트가 import 줄을 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
@@ -85,6 +85,9 @@
 uv sync
 uv run signal
 uv run signal --once
+uv run signal --once --no-notify   # 슬랙에 보내지 않고 터미널에만
+uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 뒤 5·10·20일 수익률·적중률 표
+uv run signal --measure --horizons 3,7
 ```
 
 인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. 켜자마자 슬랙을 보내지 않는다. 매일 `SIGNAL_RUN_AT`(기본 07:10, 한국 시간)에 확인하고, 그 시각은 미국 정규장이 끝난 뒤다. 끄려면 Ctrl+C.
@@ -96,7 +99,7 @@ curl http://127.0.0.1:8010/
 curl -X POST http://127.0.0.1:8010/checks
 ```
 
-`GET /`는 종목과 다음 확인 시각이다. `POST /checks`는 검사를 실행하고, 터미널에 찍히는 문장을 JSON으로 돌려준다. 조건이 켜지면 슬랙도 간다. `--once`는 서버 없이 그 검사만 한 번 한다. 포트는 `SIGNAL_PORT`(기본 8010)이다.
+`GET /`는 종목과 다음 확인 시각이다. `POST /checks`는 검사를 실행하고, 터미널에 찍히는 문장을 JSON으로 돌려준다. 조건이 켜지면 슬랙도 간다. `--once`는 서버 없이 그 검사만 한 번 한다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 적는다 (조건을 고치면서 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 찍는다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하는 개발용이다. 포트는 `SIGNAL_PORT`(기본 8010)이다.
 
 키와 웹훅 주소는 `.env`에만 둔다. `.env.example`을 복사해 값을 채운다. `.env`는 깃에 올라가지 않는다.
 

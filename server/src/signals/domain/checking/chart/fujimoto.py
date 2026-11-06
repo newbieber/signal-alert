@@ -1,8 +1,25 @@
-"""후지모토 시게루. RSI → MACD → 일목 순서로 그날 봉을 본다. 글은 만들지 않는다."""
+"""후지모토 시게루. RSI → MACD → 일목 순서로 그날 봉을 본다.
+
+조건 다섯 개(RSI 매수·매도, MACD 매수·매도, 일목 매수)는 지표 하나씩 따로 본다.
+여기에 "종합 매수"(fujimoto_buy)가 하나 더 있다. 후지모토는 RSI → MACD → 일목 순서로 나눠 사므로,
+최근 N일(sequence_window, 기본 20) 안에 RSI 매수가 켜진 날이 있고, 그 날 이후에 MACD 매수가 켜진 날이 있고,
+오늘 일목 매수가 켜져 있으면 종합 매수다. 셋이 같은 날이어도 순서로 친다. N은 사용자가 바꾼다.
+
+계산만 하고 문장은 만들지 않는다. 다만 문장의 틀(지표 읽기, 조건 설명)은 아래 INDICATORS·CONDITIONS에
+선언한다. 숫자를 틀에 넣는 일은 report.py가 한다.
+"""
 
 from signals.domain.checking.indicators import ichimoku, macd, rsi
 from signals.domain.checking.market import Candle, market_of
-from signals.domain.checking.system import Condition, ConditionResult, Evaluation, Parameter, Params, System
+from signals.domain.checking.system import (
+    Condition,
+    ConditionResult,
+    Evaluation,
+    Indicator,
+    Parameter,
+    Params,
+    System,
+)
 
 PARAMETERS = (
     Parameter("rsi_period", "RSI 기간", 14, minimum=1),
@@ -14,14 +31,47 @@ PARAMETERS = (
     Parameter("tenkan", "일목 전환선", 9, minimum=1),
     Parameter("kijun", "일목 기준선", 26, minimum=1),
     Parameter("span_b", "일목 선행스팬 B", 52, minimum=1),
+    Parameter("sequence_window", "종합 매수 창(일), RSI → MACD → 일목이 이 안에", 20, minimum=1),
 )
 
+INDICATORS = (
+    Indicator("rsi", "RSI", "{rsi:.2f}"),
+    Indicator("macd", "MACD", "선 {dif:.2f} 시그널 {signal:.2f} 어제 선 {dif_previous:.2f}"),
+    Indicator(
+        "ichimoku",
+        "일목",
+        "전환선 {tenkan:.2f} 기준선 {kijun:.2f} 구름상단 {cloud_top:.2f} 26일전고가 {high_26_ago:.2f}",
+    ),
+    Indicator(
+        "sequence",
+        "순서",
+        "최근 {window:.0f}일 RSI 매수 {rsi_days:.0f}일, 그 뒤 MACD 매수 {macd_days_after:.0f}일, 오늘 일목 {ichimoku_today:.0f}",
+    ),
+)
+
+_MACD_DETAIL = "MACD선 {dif:.2f}, 시그널선 {signal:.2f}, 어제 MACD선 {dif_previous:.2f}"
+
 CONDITIONS = (
-    Condition("rsi_buy", "buy", "RSI 매수"),
-    Condition("rsi_sell", "sell", "RSI 매도"),
-    Condition("macd_buy", "buy", "MACD 매수"),
-    Condition("macd_sell", "sell", "MACD 매도"),
-    Condition("ichimoku_buy", "buy", "일목 매수"),
+    Condition("rsi_buy", "buy", "RSI 매수", "rsi", "RSI {rsi:.2f} ({rsi_buy:g} 이하)"),
+    Condition("rsi_sell", "sell", "RSI 매도", "rsi", "RSI {rsi:.2f} ({rsi_sell:g} 이상)"),
+    Condition("macd_buy", "buy", "MACD 매수", "macd", f"{_MACD_DETAIL}\n선이 시그널 위에 있고 어제보다 높음"),
+    Condition("macd_sell", "sell", "MACD 매도", "macd", f"{_MACD_DETAIL}\n선이 어제보다 낮고 시그널이 선 위에 있음"),
+    Condition(
+        "ichimoku_buy",
+        "buy",
+        "일목 매수",
+        "ichimoku",
+        "전환선 {tenkan:.2f} > 기준선 {kijun:.2f}, 종가 {close:.2f} > 구름상단 {cloud_top:.2f}, "
+        "종가 > 26일 전 고가 {high_26_ago:.2f}",
+    ),
+    Condition(
+        "fujimoto_buy",
+        "buy",
+        "종합 매수",
+        "sequence",
+        "최근 {sequence_window:g}일 안에 RSI 매수 {rsi_days:.0f}일 → 그 뒤 MACD 매수 {macd_days_after:.0f}일 → 오늘 일목 매수\n"
+        "RSI, MACD, 일목이 순서대로 켜졌음",
+    ),
 )
 
 TOO_FEW = "일봉 부족"
@@ -29,6 +79,40 @@ TOO_FEW = "일봉 부족"
 
 def _unavailable(*keys: tuple[str, str]) -> list[ConditionResult]:
     return [ConditionResult(key, side, False, reason=TOO_FEW) for key, side in keys]
+
+
+def _stage_days(closes: list[float], p: Params, window: int) -> tuple[list[bool], list[bool]]:
+    """최근 window일 각각에 RSI 매수·MACD 매수가 켜져 있었는지. 오래된 날이 앞, 마지막이 오늘.
+
+    날마다 그날까지의 종가로 다시 계산한다. 계산할 수 없는 날은 False.
+    """
+    rsi_days: list[bool] = []
+    macd_days: list[bool] = []
+    for days_ago in range(window - 1, -1, -1):
+        end = len(closes) - days_ago
+        if end <= 0:
+            rsi_days.append(False)
+            macd_days.append(False)
+            continue
+        part = closes[:end]
+        rsi_value = rsi(part, period=int(p["rsi_period"]))
+        rsi_days.append(rsi_value is not None and rsi_value <= p["rsi_buy"])
+        reading = macd(part, int(p["macd_fast"]), int(p["macd_slow"]), int(p["macd_signal"]))
+        macd_days.append(reading is not None and reading.buy)
+    return rsi_days, macd_days
+
+
+def in_sequence(rsi_days: list[bool], macd_days: list[bool], ichimoku_today: bool) -> tuple[bool, int, int]:
+    """RSI → MACD → 일목 순서가 맞는지와, RSI 켜진 날 수, 첫 RSI 날 이후 MACD 켜진 날 수.
+
+    첫 RSI 매수 날과 같은 날의 MACD도 "그 뒤"로 친다. 셋이 같은 날이어도 순서다.
+    """
+    rsi_count = sum(rsi_days)
+    if rsi_count == 0:
+        return False, 0, 0
+    first_rsi = rsi_days.index(True)
+    macd_after = sum(macd_days[first_rsi:])
+    return ichimoku_today and macd_after > 0, rsi_count, macd_after
 
 
 def evaluate(symbol: str, candles: list[Candle], overrides: Params | None = None) -> Evaluation:
@@ -66,16 +150,28 @@ def evaluate(symbol: str, candles: list[Candle], overrides: Params | None = None
         int(p["span_b"]),
     )
     if cloud is None:
-        results += _unavailable(("ichimoku_buy", "buy"))
-    else:
-        values = {
-            "tenkan": cloud.tenkan,
-            "kijun": cloud.kijun,
-            "close": cloud.close,
-            "cloud_top": cloud.cloud_top,
-            "high_26_ago": cloud.high_26_ago,
-        }
-        results.append(ConditionResult("ichimoku_buy", "buy", cloud.buy, values))
+        results += _unavailable(("ichimoku_buy", "buy"), ("fujimoto_buy", "buy"))
+        return Evaluation(symbol, session, latest.close, latest.currency, tuple(results))
+
+    values = {
+        "tenkan": cloud.tenkan,
+        "kijun": cloud.kijun,
+        "close": cloud.close,
+        "cloud_top": cloud.cloud_top,
+        "high_26_ago": cloud.high_26_ago,
+    }
+    results.append(ConditionResult("ichimoku_buy", "buy", cloud.buy, values))
+
+    window = int(p["sequence_window"])
+    rsi_days, macd_days = _stage_days(closes, p, window)
+    fired, rsi_count, macd_after = in_sequence(rsi_days, macd_days, cloud.buy)
+    sequence_values = {
+        "window": float(window),
+        "rsi_days": float(rsi_count),
+        "macd_days_after": float(macd_after),
+        "ichimoku_today": 1.0 if cloud.buy else 0.0,
+    }
+    results.append(ConditionResult("fujimoto_buy", "buy", fired, sequence_values))
 
     return Evaluation(symbol, session, latest.close, latest.currency, tuple(results))
 
@@ -85,6 +181,7 @@ SYSTEM = System(
     key="fujimoto",
     name="후지모토 시게루",
     parameters=PARAMETERS,
+    indicators=INDICATORS,
     conditions=CONDITIONS,
     evaluate=evaluate,
 )
