@@ -2,7 +2,7 @@
 
 > (선택) English one-liner:
 
-- 상태: 결정됨
+- 상태: 결정됨. [ADR-0019](0019-batch-outbox-kafka.md)로 배치를 서버 밖 스케줄러가 부르게 되면, 검사 시각은 스케줄러 설정으로 옮기고 `CHECK_AT`은 로컬 스케줄러 기본값으로만 남는다
 - 날짜: 2026-11-10
 - 관련: [conventions.md](../conventions.md) 7-1 시각 주고받기·12-3 UTC로 바꾸지 않는 것, [ADR-0013](0013-client-time-rules.md) 앱·웹 시각, [ADR-0015](0015-realtime-readiness.md) 검사 흐름 단계, `server/src/signals/services/schedule.py`
 

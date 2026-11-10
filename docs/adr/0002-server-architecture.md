@@ -55,7 +55,7 @@ A. 다섯 층을 유지하고, 다음 네 가지를 한다. 1~3은 2026-11-05에
 
 ## 다시 볼 때
 
-- **작업 실행(Taskiq).** 지금은 함수 호출과 같다. 상황형 질문: 07:10 검사가 KIS 타임아웃으로 종목마다 30초씩 걸릴 때 `GET /v1/accounts/me`가 같이 늦어지는가? 그 답이 "실제 브로커 + 워커 분리", "Taskiq 제거", "OS 스케줄러가 `--once` 호출" 중 하나를 고르는 근거다. plan.md 12번 4단계(사람별 검사) 전에 정한다.
+- **작업 실행(Taskiq).** 지금은 함수 호출과 같다. 상황형 질문: 07:10 검사가 KIS 타임아웃으로 종목마다 30초씩 걸릴 때 `GET /v1/accounts/me`가 같이 늦어지는가? 그 답이 "실제 브로커 + 워커 분리", "Taskiq 제거", "OS 스케줄러가 `--once` 호출" 중 하나를 고르는 근거다. plan.md 12번 4단계(사람별 검사) 전에 정한다. → 2026-11-10 정함: 배치 분리 + `check_runs` + Outbox + Kafka ([ADR-0019](0019-batch-outbox-kafka.md)).
 - **저장.** SQLite 유지 + compose의 MySQL 제거, 또는 MySQL로 맞춤. Alembic을 넣을 때(12번 1단계) 같이 정한다. → 2026-11-10 개발 DB는 MySQL로 정함 ([ADR-0017](0017-mysql-for-development.md)).
 - **C로 갈 때.** 기능이 쌓여 "이 폴더만 보면 이 기능이 다 보인다"가 필요해질 때. 그때 이 ADR을 대체하는 새 ADR을 쓴다.
 - `check_service.execute_check`는 아직 `SqlAlchemySymbolRepository`를 직접 만든다. 세션을 요청마다 열어야 해서다. 사람별 검사로 바꿀 때 같이 본다.

@@ -9,7 +9,7 @@
 - 폴더, 매매법 이름: [server/docs/project.md](server/docs/project.md)
 - 후지모토 조건, 서버 스택: [server/README.md](server/README.md)
 - 회원 정보 조건: [accounts-privacy.md](accounts-privacy.md)
-- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙, 0014 UI 컨셉, 0015 실시간 대비, 0016 시세 어댑터, 0017 개발 DB MySQL, 0018 검사 시각은 코드 상수
+- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙, 0014 UI 컨셉, 0015 실시간 대비, 0016 시세 어댑터, 0017 개발 DB MySQL, 0018 검사 시각은 코드 상수, 0019 배치·Outbox·Kafka
 - 이름·포맷·커밋·API 규칙: [docs/conventions.md](docs/conventions.md)
 - UI 컨셉·색·아이콘: [docs/design/ui-concept.md](docs/design/ui-concept.md), 시안 [docs/design/concept-board.html](docs/design/concept-board.html)
 
@@ -162,6 +162,7 @@ signal이 하는 일은 두 가지다. 가르치지 않는다. 채점도 첫 버
 
 1. 앱 틀: 하단 탭 세 개, 홈 자리, 설정 탭, 첫 실행 안내.
 2. 종목 검색 (`GET /v1/symbols?q=`, `symbols.txt` 범위).
+   - 2-1. 배치·알림 기반 ([ADR-0019](docs/adr/0019-batch-outbox-kafka.md)): Alembic → 매일 검사를 API 서버에서 떼어 낸 배치로(`check_runs`로 한 번만 시작) → `alerts` outbox → 릴레이 → Kafka → 소비자(지금은 슬랙). 3단계 `daily_candles` 전에 끝낸다.
 3. 종목 상세와 차트 (요구사항 1). 받은 일봉을 `daily_candles`에 5년치 저장한다. 토스 일봉은 한 번에 200봉까지, 최신순으로 오고 `nextBefore` 커서로 앞 구간을 받는다 (5년 ≈ 종목당 7번).
 4. 매매법 수치와 알림 조건 저장 (요구사항 2).
 5. 즐겨찾기와 매매법 적용 (요구사항 3). 종목 상세의 ☆와 홈 목록.
