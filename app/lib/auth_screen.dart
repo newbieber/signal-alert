@@ -2,13 +2,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:signal_app/account_api.dart';
-import 'package:signal_app/account_home.dart';
 import 'package:signal_app/login_providers.dart';
 import 'package:signal_app/privacy_policy.dart';
 
 enum AuthMode { login, signup }
 
 typedef GoogleCodeRequest = Future<({String code, String redirectUri})> Function(String clientId);
+
+/// 로그인·가입이 끝나면 부른다. 가입이면 [firstTime]이 켜진다.
+typedef SignedIn = void Function(String token, Member member, {required bool firstTime});
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -18,6 +20,8 @@ class AuthScreen extends StatefulWidget {
     this.googleClientId = '',
     this.requestGoogleCode,
     this.api,
+    this.onSignedIn,
+    this.onPreview,
   });
 
   final String? locale;
@@ -25,6 +29,10 @@ class AuthScreen extends StatefulWidget {
   final String googleClientId;
   final GoogleCodeRequest? requestGoogleCode;
   final AccountApi? api;
+  final SignedIn? onSignedIn;
+
+  /// 있을 때만 "로그인 없이 틀 보기 (개발용)"가 보인다. main.dart가 SIGNAL_DEV_SHELL일 때만 넘긴다.
+  final VoidCallback? onPreview;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -37,8 +45,6 @@ class _AuthScreenState extends State<AuthScreen> {
   bool marketing = false;
   bool chinaAccepted = false;
   bool busy = false;
-  String token = '';
-  Member? member;
 
   String get _locale => widget.locale ?? Platform.localeName;
   bool get _iphone => widget.iphone ?? Platform.isIOS;
@@ -83,11 +89,8 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) {
         return;
       }
-      setState(() {
-        token = session.token;
-        member = session.member;
-        busy = false;
-      });
+      setState(() => busy = false);
+      widget.onSignedIn?.call(session.token, session.member, firstTime: mode == AuthMode.signup);
     } catch (error) {
       if (!mounted) {
         return;
@@ -99,33 +102,12 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _leave() {
-    setState(() {
-      token = '';
-      member = null;
-      notice = '';
-      mode = AuthMode.login;
-    });
-  }
-
   void _openPolicy() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => const PrivacyPolicy()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final current = member;
-    if (token.isNotEmpty && current != null) {
-      return AccountHome(
-        api: _api,
-        token: token,
-        member: current,
-        onMember: (next) => setState(() => member = next),
-        onLeave: _leave,
-        onPolicy: _openPolicy,
-      );
-    }
-
     final login = mode == AuthMode.login;
     final verb = login ? '로그인' : '가입';
     final region = regionFromLocale(_locale);
@@ -201,6 +183,11 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: Text(login ? '회원가입' : '로그인'),
               ),
             ),
+            if (widget.onPreview != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(onPressed: widget.onPreview, child: const Text('로그인 없이 틀 보기 (개발용)')),
+              ),
           ],
         ),
       ),

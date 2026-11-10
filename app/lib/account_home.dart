@@ -52,14 +52,11 @@ class _AccountHomeState extends State<AccountHome> {
   Widget build(BuildContext context) {
     final member = widget.member;
     return Scaffold(
+      appBar: AppBar(title: const Text('내 정보')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Text('앱'),
-            const SizedBox(height: 8),
-            Text('내 정보', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 12),
             const Text('열람입니다. 비밀번호 칸은 없습니다.'),
             const SizedBox(height: 12),
             Text('공급자 ${member.provider}'),
