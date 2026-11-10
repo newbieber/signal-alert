@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from signals.api.deps import session_dependency
 from signals.api.v1.accounts import account_router
-from signals.api.v1.schemas import CheckResponse, HealthResponse
+from signals.api.v1.schemas import CheckResponse, HealthResponse, LocalSchedule
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.market import SEOUL
@@ -84,7 +84,7 @@ def create_app(
         return HealthResponse(
             status="ok",
             symbols=list(symbols),
-            run_at=settings.run_at.strftime("%H:%M"),
+            run_at=LocalSchedule(local_time=settings.run_at.strftime("%H:%M"), time_zone=SEOUL.key),
             next_run=upcoming,
         )
 

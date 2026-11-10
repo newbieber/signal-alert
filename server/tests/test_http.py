@@ -31,8 +31,8 @@ def test_health_lists_symbols_from_the_database(tmp_path, monkeypatch):
         body = client.get("/").json()
     assert body["status"] == "ok"
     assert body["symbols"] == ["SOXL"]
-    assert body["run_at"] == "07:10"
-    assert body["next_run"].endswith("07:10:00+09:00")
+    assert body["run_at"] == {"local_time": "07:10", "time_zone": "Asia/Seoul"}
+    assert body["next_run"].endswith("22:10:00Z")  # 한국 07:10 = 전날 22:10 UTC
 
 
 def test_browser_on_5173_may_read_health(tmp_path, monkeypatch):

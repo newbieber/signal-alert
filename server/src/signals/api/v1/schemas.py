@@ -1,18 +1,31 @@
 """HTTP 요청과 응답. 도메인 객체를 그대로 내보내지 않는다."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+from signals.core.clock import to_utc
+
+# 응답의 순간은 UTC로 내보낸다 (conventions 7번, ADR-0013). 만들 때 UTC로 바꾸고, 시간대가 없으면 오류.
+# Pydantic은 UTC datetime을 "2026-11-10T22:10:00Z"처럼 Z로 적는다.
+UtcInstant = Annotated[datetime, AfterValidator(to_utc)]
 
 ProviderName = Literal["google", "apple", "kakao", "naver", "line", "yahoo_japan", "wechat"]
+
+
+class LocalSchedule(BaseModel):
+    """반복되는 현지 시각. UTC로 바꾸지 않고 시각과 IANA 시간대 이름으로 보낸다 (conventions 7-1, ADR-0013)."""
+
+    local_time: str = Field(pattern=r"^\d{2}:\d{2}$")
+    time_zone: str
 
 
 class HealthResponse(BaseModel):
     status: str
     symbols: list[str]
-    run_at: str
-    next_run: datetime
+    run_at: LocalSchedule
+    next_run: UtcInstant
 
 
 class CheckResponse(BaseModel):

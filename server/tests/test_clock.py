@@ -111,3 +111,22 @@ def test_utc_datetime_column_keeps_microseconds_on_mysql():
     table = Table("moments", MetaData(), Column("id", Integer, primary_key=True), Column("at", UtcDateTime))
     assert "DATETIME(6)" in str(CreateTable(table).compile(dialect=mysql.dialect()))
     assert "DATETIME(6)" not in str(CreateTable(table).compile(dialect=sqlite.dialect()))
+
+
+def test_response_instants_are_sent_in_utc_and_naive_is_rejected():
+    from pydantic import ValidationError
+
+    from signals.api.v1.schemas import HealthResponse, LocalSchedule
+
+    seoul = datetime(2026, 11, 11, 7, 10, tzinfo=ZoneInfo("Asia/Seoul"))
+    body = HealthResponse(
+        status="ok", symbols=[], run_at=LocalSchedule(local_time="07:10", time_zone="Asia/Seoul"), next_run=seoul
+    ).model_dump(mode="json")
+    assert body["next_run"] == "2026-11-10T22:10:00Z"
+    with pytest.raises(ValidationError):
+        HealthResponse(
+            status="ok",
+            symbols=[],
+            run_at=LocalSchedule(local_time="07:10", time_zone="Asia/Seoul"),
+            next_run=datetime(2026, 11, 11, 7, 10),  # noqa: DTZ001
+        )
