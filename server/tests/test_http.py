@@ -1,4 +1,3 @@
-from datetime import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -14,13 +13,12 @@ def _settings(tmp_path: Path) -> Settings:
         slack_webhook_url="https://example.invalid",
         tossinvest_client_id="id",
         tossinvest_client_secret="secret",
-        run_at=time(7, 10),
         symbols_file=symbols,
         database_url="sqlite+aiosqlite:///:memory:",
     )
 
 
-async def _skip_schedule(settings, stop, run):
+async def _skip_schedule(stop, run):
     return None
 
 

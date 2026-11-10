@@ -3,8 +3,12 @@
 import asyncio
 from datetime import datetime, time, timedelta
 
-from signals.core.config import Settings
 from signals.domain.checking.market import SEOUL
+
+# 서버가 매일 일봉을 검사하는 시각 (한국 시간). 미국 정규장 마감(서머타임 06:00, 겨울 07:00 직전) 뒤.
+# 시장 규칙이라 설정 값이 아니라 코드에 둔다 (ADR-0018). 회원마다 알림을 받을 시각은 이것과 다른 것으로,
+# 나중에 앱이 보낸 local_time + IANA 시간대로 회원 설정에 저장한다 (conventions 7-1).
+CHECK_AT = time(7, 10)
 
 
 def log(message: str) -> None:
@@ -20,10 +24,10 @@ def next_run(run_at: time, now: datetime) -> datetime:
     return target
 
 
-async def schedule_loop(settings: Settings, stop: asyncio.Event, run) -> None:
+async def schedule_loop(stop: asyncio.Event, run, check_at: time = CHECK_AT) -> None:
     """다음 시각까지 기다린 뒤에 작업을 넣는다. 켜자마자 슬랙을 보내지 않는다."""
     while not stop.is_set():
-        upcoming = next_run(settings.run_at, datetime.now(SEOUL))
+        upcoming = next_run(check_at, datetime.now(SEOUL))
         log(f"다음 확인 {upcoming:%Y-%m-%d %H:%M} 한국시간")
         wait = max(0.0, (upcoming - datetime.now(SEOUL)).total_seconds())
         try:

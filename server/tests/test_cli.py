@@ -1,10 +1,6 @@
-from datetime import time
-from pathlib import Path
-
 import pytest
 
 from signals.cli import build_parser, parse_horizons
-from signals.core.config import Settings
 from signals.services import schedule as runner_main
 
 
@@ -38,14 +34,6 @@ def test_unknown_flag_stops():
 def test_schedule_waits_before_checking(monkeypatch):
     import asyncio
 
-    settings = Settings(
-        slack_webhook_url="https://example.invalid",
-        tossinvest_client_id="id",
-        tossinvest_client_secret="secret",
-        run_at=time(7, 10),
-        symbols_file=Path("symbols.txt"),
-        database_url="sqlite+aiosqlite:///:memory:",
-    )
     runs: list[str] = []
     waited: list[float] = []
 
@@ -60,7 +48,7 @@ def test_schedule_waits_before_checking(monkeypatch):
     monkeypatch.setattr(runner_main.asyncio, "wait_for", fake_wait_for)
     monkeypatch.setattr(runner_main, "log", lambda message: None)
 
-    asyncio.run(runner_main.schedule_loop(settings, asyncio.Event(), run))
+    asyncio.run(runner_main.schedule_loop(asyncio.Event(), run))
 
     assert runs == []
     assert len(waited) == 1

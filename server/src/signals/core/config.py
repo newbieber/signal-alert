@@ -1,6 +1,5 @@
 """환경 변수. 검증은 Pydantic v2가 한다."""
 
-from datetime import time
 from pathlib import Path
 from typing import Literal
 
@@ -16,7 +15,6 @@ class Settings(BaseSettings):
     slack_webhook_url: str = Field(validation_alias="SLACK_WEBHOOK_URL")
     tossinvest_client_id: str = Field(validation_alias="TOSSINVEST_CLIENT_ID")
     tossinvest_client_secret: str = Field(validation_alias="TOSSINVEST_CLIENT_SECRET")
-    run_at: time = Field(default=time(7, 10), validation_alias="SIGNAL_RUN_AT")
     port: int = Field(default=8010, validation_alias="SIGNAL_PORT")
     database_url: str = Field(
         default="sqlite+aiosqlite:///signal.db",

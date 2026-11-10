@@ -101,7 +101,7 @@ uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 �
 uv run signal --measure --horizons 3,7
 ```
 
-인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. 켜자마자 슬랙을 보내지 않는다. 매일 `SIGNAL_RUN_AT`(기본 07:10, 한국 시간)에 확인하고, 그 시각은 미국 정규장이 끝난 뒤다. 끄려면 Ctrl+C.
+인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. 켜자마자 슬랙을 보내지 않는다. 매일 07:10(한국 시간)에 확인하고, 그 시각은 미국 정규장이 끝난 뒤다. 이 시각은 시장 규칙이라 설정이 아니라 `services/schedule.py`의 `CHECK_AT` 상수다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C.
 
 지금 바로 보려면 다른 터미널에서 다음을 호출한다. 명령은 Windows PowerShell과 Mac이 같다.
 
@@ -119,7 +119,6 @@ SIGNAL_MARKET_DATA=toss
 SLACK_WEBHOOK_URL=
 TOSSINVEST_CLIENT_ID=
 TOSSINVEST_CLIENT_SECRET=
-SIGNAL_RUN_AT=07:10
 SIGNAL_PORT=8010
 SIGNAL_DATABASE_URL=mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal?charset=utf8mb4
 GOOGLE_CLIENT_ID=

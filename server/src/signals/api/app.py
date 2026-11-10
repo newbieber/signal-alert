@@ -22,7 +22,7 @@ from signals.repositories.google_identity import GoogleIdentity
 from signals.repositories.market_data import build_market_data
 from signals.repositories.slack import SlackNotifier
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
-from signals.services.schedule import log, next_run, schedule_loop
+from signals.services.schedule import CHECK_AT, log, next_run, schedule_loop
 from signals.tasks import broker, configure, run_daily_check
 
 
@@ -53,8 +53,8 @@ def create_app(
         if not broker.is_worker_process:
             await broker.startup()
         stop = asyncio.Event()
-        task = asyncio.create_task(schedule_loop(settings, stop, enqueue))
-        log(f"HTTP 서버 시작. 매일 {settings.run_at:%H:%M} 한국시간.")
+        task = asyncio.create_task(schedule_loop(stop, enqueue))
+        log(f"HTTP 서버 시작. 매일 {CHECK_AT:%H:%M} 한국시간.")
         try:
             yield
         finally:
@@ -80,11 +80,11 @@ def create_app(
     @app.get("/", response_model=HealthResponse)
     async def health(session: AsyncSession = Depends(get_session)) -> HealthResponse:
         symbols = await SqlAlchemySymbolRepository(session).list_codes()
-        upcoming = next_run(settings.run_at, datetime.now(SEOUL))
+        upcoming = next_run(CHECK_AT, datetime.now(SEOUL))
         return HealthResponse(
             status="ok",
             symbols=list(symbols),
-            run_at=LocalSchedule(local_time=settings.run_at.strftime("%H:%M"), time_zone=SEOUL.key),
+            run_at=LocalSchedule(local_time=CHECK_AT.strftime("%H:%M"), time_zone=SEOUL.key),
             next_run=upcoming,
         )
 
