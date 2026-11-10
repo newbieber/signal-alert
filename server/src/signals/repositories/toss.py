@@ -4,6 +4,7 @@ from datetime import datetime
 
 import httpx
 
+from signals.core.clock import NaiveDatetimeError, to_utc
 from signals.domain.checking.market import Candle
 from signals.repositories.base import MarketDataError
 
@@ -64,9 +65,14 @@ def parse_candles(payload: dict) -> list[Candle]:
         raise TossError("캔들 응답 형식이 예상과 다릅니다.")
     candles: list[Candle] = []
     for row in rows:
+        try:
+            # 시각은 받는 자리에서 UTC로 바꾼다. 거래일은 Candle.session_date가 시장 시간대로 다시 계산한다.
+            timestamp = to_utc(datetime.fromisoformat(row["timestamp"]))
+        except NaiveDatetimeError as error:
+            raise TossError(f"캔들 시각에 시간대가 없습니다: {row['timestamp']}") from error
         candles.append(
             Candle(
-                timestamp=datetime.fromisoformat(row["timestamp"]),
+                timestamp=timestamp,
                 open=float(row["openPrice"]),
                 high=float(row["highPrice"]),
                 low=float(row["lowPrice"]),
