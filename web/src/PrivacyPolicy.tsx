@@ -43,9 +43,7 @@ const sections: { title: string; paragraphs: string[] }[] = [
   },
   {
     title: "만 14세 미만",
-    paragraphs: [
-      "만 14세 미만은 가입할 수 없습니다. 법정대리인 동의 절차를 두지 않고, 가입 자체를 받지 않습니다.",
-    ],
+    paragraphs: ["만 14세 미만은 가입할 수 없습니다. 법정대리인 동의 절차를 두지 않고, 가입 자체를 받지 않습니다."],
   },
   {
     title: "자동으로 보는 것",

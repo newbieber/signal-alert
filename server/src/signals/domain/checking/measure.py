@@ -130,7 +130,11 @@ def table_lines(measurement: Measurement) -> list[str]:
         f"{measurement.symbol} {measurement.system_name} "
         f"{measurement.first_session.isoformat()}~{measurement.last_session.isoformat()} {measurement.days}일"
     )
-    lines = [head, "조건 | 켜진 날 | 처음 켜진 날 | " + " | ".join(f"{h.horizon}일 뒤" for h in measurement.conditions[0].horizons)]
+    lines = [
+        head,
+        "조건 | 켜진 날 | 처음 켜진 날 | "
+        + " | ".join(f"{h.horizon}일 뒤" for h in measurement.conditions[0].horizons),
+    ]
     for condition in measurement.conditions:
         cells = [condition.name, str(condition.fired_days), str(condition.new_days)]
         for stat in condition.horizons:

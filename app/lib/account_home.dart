@@ -77,10 +77,10 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                        final next = await widget.api.correctMarketing(widget.token, marketing);
-                        widget.onMember(next);
-                        setState(() => notice = '홍보 수신을 저장했습니다.');
-                      }),
+                      final next = await widget.api.correctMarketing(widget.token, marketing);
+                      widget.onMember(next);
+                      setState(() => notice = '홍보 수신을 저장했습니다.');
+                    }),
               child: const Align(alignment: Alignment.centerLeft, child: Text('홍보 수신 저장')),
             ),
             const SizedBox(height: 8),
@@ -88,32 +88,29 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                        final next = await widget.api.setSuspended(widget.token, !member.processingSuspended);
-                        widget.onMember(next);
-                        setState(() {
-                          notice = next.processingSuspended ? '처리를 정지했습니다.' : '처리를 다시 시작했습니다.';
-                        });
-                      }),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(member.processingSuspended ? '처리 재개' : '처리정지'),
-              ),
+                      final next = await widget.api.setSuspended(widget.token, !member.processingSuspended);
+                      widget.onMember(next);
+                      setState(() {
+                        notice = next.processingSuspended ? '처리를 정지했습니다.' : '처리를 다시 시작했습니다.';
+                      });
+                    }),
+              child: Align(alignment: Alignment.centerLeft, child: Text(member.processingSuspended ? '처리 재개' : '처리정지')),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                        if (!confirmDelete) {
-                          setState(() {
-                            confirmDelete = true;
-                            notice = '탈퇴하면 계정 정보를 바로 지웁니다. 한 번 더 누르면 탈퇴합니다.';
-                          });
-                          return;
-                        }
-                        await widget.api.withdraw(widget.token);
-                        widget.onLeave();
-                      }),
+                      if (!confirmDelete) {
+                        setState(() {
+                          confirmDelete = true;
+                          notice = '탈퇴하면 계정 정보를 바로 지웁니다. 한 번 더 누르면 탈퇴합니다.';
+                        });
+                        return;
+                      }
+                      await widget.api.withdraw(widget.token);
+                      widget.onLeave();
+                    }),
               child: const Align(alignment: Alignment.centerLeft, child: Text('탈퇴')),
             ),
             const SizedBox(height: 8),
@@ -121,9 +118,9 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                        await widget.api.logout(widget.token);
-                        widget.onLeave();
-                      }),
+                      await widget.api.logout(widget.token);
+                      widget.onLeave();
+                    }),
               child: const Align(alignment: Alignment.centerLeft, child: Text('로그아웃')),
             ),
             const SizedBox(height: 12),

@@ -17,9 +17,7 @@ void main() {
   });
 
   testWidgets('로그인 화면에 비밀번호 칸이 없다', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)));
     expect(find.text('로그인'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('구글로 로그인'), findsOneWidget);
@@ -27,9 +25,7 @@ void main() {
   });
 
   testWidgets('회원가입으로 넘어가면 가입 버튼이 보인다', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)));
     await tester.tap(find.text('회원가입'));
     await tester.pump();
     expect(find.text('회원가입'), findsOneWidget);
@@ -38,9 +34,7 @@ void main() {
   });
 
   testWidgets('가입 전에 처리방침을 연다', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)));
     await tester.tap(find.text('개인정보 처리방침'));
     await tester.pumpAndSettle();
     expect(find.text('수집 항목과 목적'), findsOneWidget);
@@ -49,9 +43,7 @@ void main() {
   });
 
   testWidgets('회원가입은 홍보 거절을 막지 않는다고 적는다', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen(locale: 'ko-KR', iphone: false)));
     await tester.tap(find.text('회원가입'));
     await tester.pump();
     expect(find.text('만 14세 이상입니다.'), findsOneWidget);
@@ -60,9 +52,7 @@ void main() {
   });
 
   testWidgets('중국 화면은 처리 전 고지를 보여 준다', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: AuthScreen(locale: 'zh-CN', iphone: false)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen(locale: 'zh-CN', iphone: false)));
     expect(find.textContaining('처리 전 고지'), findsOneWidget);
     expect(find.text('위챗으로 로그인'), findsOneWidget);
   });

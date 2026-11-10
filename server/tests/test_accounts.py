@@ -2,13 +2,12 @@ import asyncio
 import base64
 import json
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from fastapi.testclient import TestClient
 
 from signals.api.app import create_app
-from signals.core.config import Settings
 from signals.core.database import Base, make_engine, make_session_factory
 from signals.domain.accounts.membership import (
     ALREADY_JOINED,
@@ -18,12 +17,12 @@ from signals.domain.accounts.membership import (
     NOT_JOINED,
     PROVIDER_LATER,
     UNDER_14,
+    GoogleNotConfigured,
     Member,
     SignupRejected,
     VerifiedIdentity,
     alerts_allowed,
 )
-from signals.domain.accounts.membership import GoogleNotConfigured
 from signals.repositories.account_repo import SqlAlchemyAccountRepository
 from signals.repositories.google_identity import GoogleIdentity, identity_from_id_token
 from signals.repositories.tables import MemberRow
@@ -182,7 +181,10 @@ def test_login_rights_withdrawal_and_rejoin(tmp_path, monkeypatch):
         assert missing.json()["detail"] == NOT_JOINED
         rejoined = client.post("/v1/accounts/signup", json=_signup())
         assert rejoined.status_code == 200
-        assert client.get("/v1/accounts/me", headers={"Authorization": "Bearer no-token"}).json()["detail"] == AUTH_REQUIRED
+        assert (
+            client.get("/v1/accounts/me", headers={"Authorization": "Bearer no-token"}).json()["detail"]
+            == AUTH_REQUIRED
+        )
 
 
 def test_logout_drops_only_that_session(tmp_path, monkeypatch):
@@ -206,7 +208,7 @@ def test_privacy_document_matches_what_signup_stores(tmp_path, monkeypatch):
 
 
 def test_alerts_skip_suspended_members():
-    moment = datetime(2026, 10, 22, tzinfo=timezone.utc)
+    moment = datetime(2026, 10, 22, tzinfo=UTC)
     member = Member(
         id="1",
         provider="google",

@@ -41,11 +41,21 @@ def test_forming_us_bar_is_dropped():
     now = datetime(2026, 10, 22, 10, 50, tzinfo=SEOUL)
     older = Candle(
         timestamp=datetime.fromisoformat("2026-10-21T13:00:00+09:00"),
-        open=1, high=2, low=1, close=1, volume=100, currency="USD",
+        open=1,
+        high=2,
+        low=1,
+        close=1,
+        volume=100,
+        currency="USD",
     )
     forming = Candle(
         timestamp=datetime.fromisoformat("2026-10-22T13:00:00+09:00"),
-        open=1, high=2, low=1, close=1, volume=1, currency="USD",
+        open=1,
+        high=2,
+        low=1,
+        close=1,
+        volume=1,
+        currency="USD",
     )
     kept = completed_candles([forming, older], "US", now)
     assert [candle.timestamp for candle in kept] == [older.timestamp]

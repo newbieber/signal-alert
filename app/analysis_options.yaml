@@ -9,6 +9,10 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+# 컨벤션: ../docs/conventions.md, 고른 이유: ../docs/adr/0008-conventions.md
+formatter:
+  page_width: 120
+
 analyzer:
   exclude:
     - build/**

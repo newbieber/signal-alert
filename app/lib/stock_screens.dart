@@ -26,10 +26,7 @@ class StockScreen extends StatelessWidget {
       appBar: AppBar(title: Text(symbol)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: const [
-          NotYet('종목 상세와 차트는 3단계에서 붙입니다.'),
-          Disclaimer(),
-        ],
+        children: const [NotYet('종목 상세와 차트는 3단계에서 붙입니다.'), Disclaimer()],
       ),
     );
   }

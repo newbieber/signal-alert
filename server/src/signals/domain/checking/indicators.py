@@ -9,13 +9,13 @@ def rsi(closes: list[float], period: int = 14) -> float | None:
         return None
     gains: list[float] = []
     losses: list[float] = []
-    for prev, close in zip(closes, closes[1:]):
+    for prev, close in zip(closes, closes[1:], strict=False):
         change = close - prev
         gains.append(max(change, 0.0))
         losses.append(max(-change, 0.0))
     avg_gain = sum(gains[:period]) / period
     avg_loss = sum(losses[:period]) / period
-    for gain, loss in zip(gains[period:], losses[period:]):
+    for gain, loss in zip(gains[period:], losses[period:], strict=True):
         avg_gain = (avg_gain * (period - 1) + gain) / period
         avg_loss = (avg_loss * (period - 1) + loss) / period
     if avg_loss == 0:
@@ -62,7 +62,7 @@ def macd(closes: list[float], fast: int = 12, slow: int = 26, signal_period: int
     slow_ema = ema_series(closes, slow)
     dif_values = [
         fast_value - slow_value
-        for fast_value, slow_value in zip(fast_ema, slow_ema)
+        for fast_value, slow_value in zip(fast_ema, slow_ema, strict=True)
         if fast_value is not None and slow_value is not None
     ]
     if len(dif_values) < signal_period + 1:
@@ -96,11 +96,7 @@ class IchimokuReading:
     @property
     def buy(self) -> bool:
         """삼역호전. 후행선이 캔들 위 = 오늘 종가가 26일 전 고가보다 위."""
-        return (
-            self.tenkan > self.kijun
-            and self.close > self.cloud_top
-            and self.close > self.high_26_ago
-        )
+        return self.tenkan > self.kijun and self.close > self.cloud_top and self.close > self.high_26_ago
 
 
 def ichimoku(

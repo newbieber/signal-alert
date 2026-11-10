@@ -14,11 +14,7 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
         children: [
-          const ListTile(
-            enabled: false,
-            title: Text('알림'),
-            subtitle: Text('푸시 알림을 붙일 때 켜고 끌 수 있습니다.'),
-          ),
+          const ListTile(enabled: false, title: Text('알림'), subtitle: Text('푸시 알림을 붙일 때 켜고 끌 수 있습니다.')),
           ListTile(
             title: const Text('내 정보'),
             subtitle: const Text('열람, 정정, 처리정지, 탈퇴'),
@@ -31,11 +27,7 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => context.go('/settings/policy'),
           ),
           if (session.preview)
-            ListTile(
-              title: const Text('미리보기 나가기'),
-              subtitle: const Text('개발용 입구로 들어온 상태입니다.'),
-              onTap: session.signOut,
-            ),
+            ListTile(title: const Text('미리보기 나가기'), subtitle: const Text('개발용 입구로 들어온 상태입니다.'), onTap: session.signOut),
         ],
       ),
     );

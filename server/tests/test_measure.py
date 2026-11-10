@@ -1,7 +1,7 @@
 """개발용 측정. 처음 켜진 날만 세고, 산 값은 다음 날 시가, N일 뒤 종가로 수익률을 낸다."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from signals.domain.checking.chart.fujimoto import SYSTEM
 from signals.domain.checking.market import Candle
@@ -9,7 +9,7 @@ from signals.domain.checking.measure import measure, table_lines
 from signals.repositories.base import MarketDataError
 from signals.services.measure_service import run_measure
 
-START = datetime(2026, 1, 5, tzinfo=timezone.utc)
+START = datetime(2026, 1, 5, tzinfo=UTC)
 
 
 def _candles(closes: list[float], opens: list[float] | None = None) -> list[Candle]:
@@ -103,7 +103,7 @@ class FakeMarketData:
 
 
 def test_measure_service_prints_a_table_per_symbol_and_skips_failures():
-    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 1, tzinfo=UTC)
     lines = asyncio.run(run_measure(("SOXL", "005930"), now, lambda _: None, FakeMarketData(failing={"005930"})))
     assert lines[0].startswith("SOXL 후지모토 시게루 ")
     assert "005930 시세 실패: 연결 실패" in lines

@@ -122,11 +122,7 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 8),
             Text(login ? '로그인' : '회원가입', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
-            Text(
-              login
-                  ? '가입할 때 쓴 소셜 계정으로 들어옵니다. 비밀번호 칸은 없습니다.'
-                  : '비밀번호는 만들지 않습니다. 공급자 이름과 그 공급자가 준 번호로 사람을 구분합니다.',
-            ),
+            Text(login ? '가입할 때 쓴 소셜 계정으로 들어옵니다. 비밀번호 칸은 없습니다.' : '비밀번호는 만들지 않습니다. 공급자 이름과 그 공급자가 준 번호로 사람을 구분합니다.'),
             const SizedBox(height: 8),
             const Text('만 14세 미만은 가입할 수 없습니다.'),
             if (region == 'CN') ...[

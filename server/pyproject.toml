@@ -20,6 +20,7 @@ signal = "signals.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "ruff>=0.17.4",
 ]
 
 [build-system]
@@ -31,3 +32,18 @@ packages = ["src/signals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# 컨벤션: ../docs/conventions.md, 고른 이유: ../docs/adr/0008-conventions.md
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E·F 기본 오류, I import 정렬, B 흔한 버그, UP 최신 문법, DTZ 시간대 없는 datetime 금지 (ADR-0012)
+select = ["E", "F", "I", "B", "UP", "DTZ"]
+# 긴 줄은 포매터가 코드만 줄인다. 한국어 독스트링·문자열은 줄이지 않는다.
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI의 Depends·Header는 기본값 자리에 쓰는 것이 그 프레임워크의 관례다.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]

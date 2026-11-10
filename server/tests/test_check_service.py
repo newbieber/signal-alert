@@ -1,20 +1,20 @@
 """서비스는 MarketDataSource와 Notifier 모양만 안다. 가짜를 넣어 토스·슬랙 없이 검사한다."""
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from signals.domain.checking.market import Candle
 from signals.repositories.base import MarketDataError, NotifyError
 from signals.services.check_service import run_once
 
-NOW = datetime(2026, 10, 26, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
 
 
 def _candle(day: int) -> Candle:
     close = 50.0 + (day % 2)  # 오르내려야 RSI가 50 근처라 아무 조건도 켜지지 않는다
     return Candle(
-        timestamp=datetime(2026, 10, day, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 10, day, tzinfo=UTC),
         open=close,
         high=close,
         low=close,
@@ -26,7 +26,7 @@ def _candle(day: int) -> Candle:
 
 def _flat(close: float, day: int) -> Candle:
     return Candle(
-        timestamp=datetime(2026, 9, day, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, tzinfo=UTC),
         open=close,
         high=close,
         low=close,
@@ -128,9 +128,7 @@ def test_services_import_shapes_not_implementations():
     folder = Path(__file__).resolve().parents[1] / "src" / "signals" / "services"
     for file in folder.glob("*.py"):
         imports = [
-            line
-            for line in file.read_text(encoding="utf-8").splitlines()
-            if line.startswith(("from ", "import "))
+            line for line in file.read_text(encoding="utf-8").splitlines() if line.startswith(("from ", "import "))
         ]
         for name in ("toss", "slack", "kis", "google_identity", "account_repo", "sqlalchemy.exc"):
             assert not any(name in line for line in imports), f"{file.name}이 {name}를 import"

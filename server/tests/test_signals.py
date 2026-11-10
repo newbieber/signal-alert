@@ -1,6 +1,6 @@
 """후지모토 판정은 구조를 돌려주고, 글은 report가 만든다."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from signals.domain.checking.chart import fujimoto
 from signals.domain.checking.chart.fujimoto import SYSTEM, evaluate
@@ -10,7 +10,7 @@ from signals.domain.checking.report import alert_text, log_lines
 
 def _candle(close: float, high: float | None = None) -> Candle:
     return Candle(
-        timestamp=datetime(2026, 10, 21, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 10, 21, tzinfo=UTC),
         open=close,
         high=close if high is None else high,
         low=close,
@@ -25,20 +25,24 @@ def _fake_indicators(monkeypatch, rsi_value: float, macd_buy: bool = True, cloud
     monkeypatch.setattr(
         fujimoto,
         "macd",
-        lambda closes, fast=12, slow=26, signal_period=9: None
-        if not macd_buy
-        else type("Macd", (), {"dif": 2.0, "signal": 1.0, "dif_previous": 1.5, "buy": True, "sell": False})(),
+        lambda closes, fast=12, slow=26, signal_period=9: (
+            None
+            if not macd_buy
+            else type("Macd", (), {"dif": 2.0, "signal": 1.0, "dif_previous": 1.5, "buy": True, "sell": False})()
+        ),
     )
     monkeypatch.setattr(
         fujimoto,
         "ichimoku",
-        lambda highs, lows, closes, *periods: None
-        if not cloud
-        else type(
-            "Cloud",
-            (),
-            {"tenkan": 12.0, "kijun": 10.0, "close": 50.0, "cloud_top": 40.0, "high_26_ago": 30.0, "buy": True},
-        )(),
+        lambda highs, lows, closes, *periods: (
+            None
+            if not cloud
+            else type(
+                "Cloud",
+                (),
+                {"tenkan": 12.0, "kijun": 10.0, "close": 50.0, "cloud_top": 40.0, "high_26_ago": 30.0, "buy": True},
+            )()
+        ),
     )
 
 
@@ -130,7 +134,12 @@ def test_system_declares_parameters_and_conditions():
         "fujimoto_buy",
     ]
     assert [item.key for item in SYSTEM.indicators] == ["rsi", "macd", "ichimoku", "sequence"]
-    assert {SYSTEM.condition(item.key).indicator for item in SYSTEM.conditions} == {"rsi", "macd", "ichimoku", "sequence"}
+    assert {SYSTEM.condition(item.key).indicator for item in SYSTEM.conditions} == {
+        "rsi",
+        "macd",
+        "ichimoku",
+        "sequence",
+    }
     assert SYSTEM.defaults()["sequence_window"] == 20
 
 

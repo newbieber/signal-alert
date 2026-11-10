@@ -87,11 +87,7 @@ class AccountApi {
       _client.post(
         Uri.parse('$base/v1/accounts/login'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'provider': 'google',
-          'credential': credential,
-          'redirect_uri': redirectUri,
-        }),
+        body: jsonEncode({'provider': 'google', 'credential': credential, 'redirect_uri': redirectUri}),
       ),
     );
   }
@@ -114,9 +110,7 @@ class AccountApi {
 
   Future<Member> setSuspended(String token, bool suspended) async {
     final uri = Uri.parse('$base/v1/accounts/me/suspension');
-    final sent = suspended
-        ? _client.post(uri, headers: _auth(token))
-        : _client.delete(uri, headers: _auth(token));
+    final sent = suspended ? _client.post(uri, headers: _auth(token)) : _client.delete(uri, headers: _auth(token));
     return _member(await _ok(sent));
   }
 

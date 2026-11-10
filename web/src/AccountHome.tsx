@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { correctMarketing, logout, setSuspended, withdraw, type Member } from "./accountApi";
+import { correctMarketing, logout, type Member, setSuspended, withdraw } from "./accountApi";
 
 type Props = {
   token: string;
@@ -40,11 +40,7 @@ export default function AccountHome({ token, member, onMember, onLeave, onPolicy
       <p className="fact">처리방침 버전 {member.policy_version}</p>
       <p className="fact">가입 {member.created_at}</p>
       <label className="choice">
-        <input
-          type="checkbox"
-          checked={marketing}
-          onChange={(event) => setMarketing(event.target.checked)}
-        />
+        <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
         <span>이벤트·홍보 안내를 받겠습니다. 끄면 동의를 철회합니다.</span>
       </label>
       <div className="auth-actions">
@@ -108,13 +104,13 @@ export default function AccountHome({ token, member, onMember, onLeave, onPolicy
         </button>
       </div>
       <p className="note">
-        처리정지는 이 계정의 정보를 알림에 쓰지 않게 합니다. 사람별 알림은 아직 없고, 그때 이 값을 따릅니다.
-        정지 중에도 열람, 정정, 삭제, 재개는 됩니다.
+        처리정지는 이 계정의 정보를 알림에 쓰지 않게 합니다. 사람별 알림은 아직 없고, 그때 이 값을 따릅니다. 정지 중에도
+        열람, 정정, 삭제, 재개는 됩니다.
       </p>
       <h2>접속기록</h2>
       {member.access.length === 0 ? <p className="note">기록이 없습니다.</p> : null}
-      {member.access.map((item, index) => (
-        <p key={`${index}-${item.action}-${item.at}`} className="fact">
+      {member.access.map((item) => (
+        <p key={`${item.at}-${item.action}`} className="fact">
           {item.action} {item.at}
         </p>
       ))}

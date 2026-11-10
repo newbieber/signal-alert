@@ -25,7 +25,9 @@ def log_lines(system: System, result: Evaluation) -> list[str]:
     if result.session is None or result.close is None or result.currency is None:
         return [f"{result.symbol} 끝난 일봉이 없습니다."]
     market_name = "한국" if market_of(result.symbol) == "KR" else "미국"
-    lines = [f"{result.symbol} {market_name} 일봉 {result.session.isoformat()} 종가 {price(result.close, result.currency)}"]
+    lines = [
+        f"{result.symbol} {market_name} 일봉 {result.session.isoformat()} 종가 {price(result.close, result.currency)}"
+    ]
     first_by_indicator: dict[str, ConditionResult] = {}
     for item in result.conditions:
         first_by_indicator.setdefault(system.condition(item.key).indicator, item)

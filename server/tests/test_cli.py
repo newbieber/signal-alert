@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from signals.cli import build_parser, parse_horizons
-from signals.services import schedule as runner_main
 from signals.core.config import Settings
+from signals.services import schedule as runner_main
 
 
 def test_once_flag():

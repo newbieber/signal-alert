@@ -62,7 +62,21 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "chart",
         "차트 지표 및 수급·스캘핑",
-        (fujimoto, bollinger, kotegawa, granville, appel, wilder, elder, hosoda, lane, connors, raschke, chaikin, ehlers),
+        (
+            fujimoto,
+            bollinger,
+            kotegawa,
+            granville,
+            appel,
+            wilder,
+            elder,
+            hosoda,
+            lane,
+            connors,
+            raschke,
+            chaikin,
+            ehlers,
+        ),
     ),
     Group(
         "structure",

@@ -1,17 +1,9 @@
 import { useEffect, useState } from "react";
 import AccountHome from "./AccountHome";
-import {
-  clearToken,
-  login,
-  saveToken,
-  savedToken,
-  signup,
-  viewMember,
-  type Member,
-} from "./accountApi";
+import { clearToken, login, type Member, savedToken, saveToken, signup, viewMember } from "./accountApi";
 import { requestGoogleCode, webRedirectUri } from "./googleAuth";
-import PrivacyPolicy from "./PrivacyPolicy";
 import { buttonLabel, deviceLocale, labels, loginProviders, regionFromLocale } from "./loginProviders";
+import PrivacyPolicy from "./PrivacyPolicy";
 
 type Mode = "login" | "signup";
 
@@ -152,34 +144,23 @@ export default function AuthScreen({
       {mode === "login" ? (
         <p className="note">가입할 때 쓴 소셜 계정으로 들어옵니다. 비밀번호 칸은 없습니다.</p>
       ) : (
-        <p className="note">
-          비밀번호는 만들지 않습니다. 공급자 이름과 그 공급자가 준 번호로 사람을 구분합니다.
-        </p>
+        <p className="note">비밀번호는 만들지 않습니다. 공급자 이름과 그 공급자가 준 번호로 사람을 구분합니다.</p>
       )}
       <p className="note">만 14세 미만은 가입할 수 없습니다.</p>
       {region === "CN" ? (
         <p className="note">
-          처리 전 고지: 로그인 식별을 위해 공급자가 준 번호와 확인된 이메일을 이 서버의 데이터베이스에
-          저장합니다. 민감정보는 받지 않습니다. 서버를 실행하는 컴퓨터가 중국 밖에 있으면 정보가 중국 밖에
-          저장됩니다.
+          처리 전 고지: 로그인 식별을 위해 공급자가 준 번호와 확인된 이메일을 이 서버의 데이터베이스에 저장합니다.
+          민감정보는 받지 않습니다. 서버를 실행하는 컴퓨터가 중국 밖에 있으면 정보가 중국 밖에 저장됩니다.
         </p>
       ) : null}
       {mode === "signup" ? (
         <>
           <label className="choice">
-            <input
-              type="checkbox"
-              checked={ageAffirmed}
-              onChange={(event) => setAgeAffirmed(event.target.checked)}
-            />
+            <input type="checkbox" checked={ageAffirmed} onChange={(event) => setAgeAffirmed(event.target.checked)} />
             <span>만 14세 이상입니다.</span>
           </label>
           <label className="choice">
-            <input
-              type="checkbox"
-              checked={marketing}
-              onChange={(event) => setMarketing(event.target.checked)}
-            />
+            <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
             <span>이벤트·홍보 안내를 받겠습니다. 거절해도 가입할 수 있습니다.</span>
           </label>
           {region === "CN" ? (
@@ -202,13 +183,7 @@ export default function AuthScreen({
       </div>
       <div className="auth-actions">
         {buttons.map((provider) => (
-          <button
-            key={provider}
-            type="button"
-            className="provider"
-            disabled={busy}
-            onClick={() => choose(provider)}
-          >
+          <button key={provider} type="button" className="provider" disabled={busy} onClick={() => choose(provider)}>
             {buttonLabel(provider, verb)}
           </button>
         ))}

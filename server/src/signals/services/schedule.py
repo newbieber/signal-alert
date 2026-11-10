@@ -3,8 +3,8 @@
 import asyncio
 from datetime import datetime, time, timedelta
 
-from signals.domain.checking.market import SEOUL
 from signals.core.config import Settings
+from signals.domain.checking.market import SEOUL
 
 
 def log(message: str) -> None:

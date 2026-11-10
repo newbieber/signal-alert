@@ -62,4 +62,3 @@ def test_ichimoku_is_not_buy_when_price_is_flat():
     reading = ichimoku(flat, flat, flat)
     assert reading is not None
     assert not reading.buy
-
