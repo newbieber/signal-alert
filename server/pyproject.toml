@@ -5,7 +5,9 @@ description = "후지모토 시게루 방식으로 한국·미국 일봉을 보�
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "aiomysql>=0.3.2",
     "aiosqlite>=0.21.0",
+    "cryptography>=50.0.2",
     "fastapi[standard]>=0.141.1",
     "httpx>=0.28.1",
     "pydantic-settings>=2.11.0",

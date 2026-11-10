@@ -54,7 +54,7 @@
 | --- | --- |
 | 프레임워크 | FastAPI. 비동기로 포트를 열고 `/docs`에 API 문서가 생긴다. |
 | 검증 | Pydantic v2. 환경 변수와 HTTP 응답을 검사한다. |
-| 저장 | SQLAlchemy 2.0 비동기. 파일은 `signal.db`다. |
+| 저장 | SQLAlchemy 2.0 비동기. 개발 DB는 Docker MySQL 8.4(`aiomysql`), 테스트는 SQLite 메모리 DB ([ADR-0017](../docs/adr/0017-mysql-for-development.md)). |
 | 작업 | Taskiq. 매일 확인과 `POST /checks`가 같은 작업을 실행한다. 브로커는 프로세스 안 메모리라 지금은 함수 호출과 같다 ([ADR-0002](../docs/adr/0002-server-architecture.md) "다시 볼 때"). |
 | 바깥 HTTP | httpx 비동기. 토스, 슬랙, 구글 모두 같다. 구현은 `http` 인자로 클라이언트를 받아 테스트가 가짜를 넣는다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
@@ -81,6 +81,16 @@
 ## 실행
 
 명령은 Windows PowerShell과 Mac이 같다. `server` 폴더에서 실행한다.
+
+먼저 개발 DB(MySQL)를 띄운다. Docker Desktop이 켜져 있어야 한다.
+
+```
+docker compose up -d     # MySQL 8.4, 127.0.0.1:3307. 처음 한 번은 준비에 30초쯤 걸린다
+docker compose ps        # STATUS가 healthy면 준비됨
+docker compose down      # 끌 때. 데이터는 볼륨 mysql-data에 남는다
+```
+
+테이블은 서버가 처음 뜰 때 만든다. Docker 없이 돌리려면 `.env`의 `SIGNAL_DATABASE_URL`을 `sqlite+aiosqlite:///signal.db`로 바꾼다.
 
 ```
 uv sync
@@ -111,6 +121,7 @@ TOSSINVEST_CLIENT_ID=
 TOSSINVEST_CLIENT_SECRET=
 SIGNAL_RUN_AT=07:10
 SIGNAL_PORT=8010
+SIGNAL_DATABASE_URL=mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal?charset=utf8mb4
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=

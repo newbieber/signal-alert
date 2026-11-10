@@ -66,6 +66,6 @@ B와 D. 규칙 전체는 [conventions.md 12번](../conventions.md#12-db)이 원�
 
 ## 다시 볼 때
 
-- **SQLite냐 MySQL이냐.** ADR-0002 "다시 볼 때"대로 Alembic을 넣을 때(3단계) 정한다. 이 컨벤션은 둘 다에서 되는 것만 골랐다 (ENUM 대신 CHECK, JSON).
+- **SQLite냐 MySQL이냐.** ~~ADR-0002 "다시 볼 때"대로 Alembic을 넣을 때(3단계) 정한다.~~ 2026-11-10 개발 DB는 MySQL, 테스트는 SQLite 메모리 DB로 정함 ([ADR-0017](0017-mysql-for-development.md)). 이 컨벤션은 둘 다에서 되는 것만 골랐다 (ENUM 대신 CHECK, JSON).
 - **SQLite 외래키.** SQLite는 연결마다 `PRAGMA foreign_keys=ON`을 켜야 외래키를 지킨다. 외래키를 선언하는 첫 마이그레이션 때 엔진 설정에 같이 넣는다.
 - **`candles`가 커질 때.** 종목 수 × 5년 × 하루 1행이라 혼자 쓰는 동안은 작다. 공개 뒤 종목이 수천 개가 되면 인덱스와 보관 기간을 다시 본다.

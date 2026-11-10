@@ -11,10 +11,12 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-      TZ: Asia/Seoul
+      # 서버 시각도 UTC. NOW()·CURRENT_TIMESTAMP·로그가 한국 시간으로 찍히지 않게 (ADR-0012, ADR-0017).
+      TZ: UTC
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:

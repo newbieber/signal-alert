@@ -101,3 +101,13 @@ def test_toss_candle_time_is_stored_in_utc_but_keeps_the_korean_session_date():
 def test_toss_candle_without_timezone_is_rejected():
     with pytest.raises(TossError):
         toss.parse_candles(_payload("2026-11-10T00:00:00"))
+
+
+def test_utc_datetime_column_keeps_microseconds_on_mysql():
+    """MySQL의 DATETIME은 기본이 초 단위다. UtcDateTime은 MySQL에서 DATETIME(6)으로 만든다."""
+    from sqlalchemy.dialects import mysql, sqlite
+    from sqlalchemy.schema import CreateTable
+
+    table = Table("moments", MetaData(), Column("id", Integer, primary_key=True), Column("at", UtcDateTime))
+    assert "DATETIME(6)" in str(CreateTable(table).compile(dialect=mysql.dialect()))
+    assert "DATETIME(6)" not in str(CreateTable(table).compile(dialect=sqlite.dialect()))

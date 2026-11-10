@@ -102,7 +102,7 @@ sequenceDiagram
     participant API as api/v1/accounts.py
     participant Svc as AccountService
     participant Repo as SqlAlchemyAccountRepository
-    participant DB as signal.db
+    participant DB as MySQL
 
     App->>API: Authorization: Bearer 토큰
     API->>API: 세션 열기 (Depends)
@@ -180,4 +180,4 @@ sequenceDiagram
 
 ## 6. 아직 정하지 않은 것
 
-ADR-0002 "다시 볼 때"와 같다. 작업 실행(Taskiq를 어떻게 할지), 저장(SQLite인지 MySQL인지, Alembic 도입 시점). 둘 다 plan.md 12번 1단계와 4단계 전에 정한다.
+ADR-0002 "다시 볼 때"와 같다. 작업 실행(Taskiq를 어떻게 할지), 저장(개발 DB는 MySQL로 정함, [ADR-0017](../../docs/adr/0017-mysql-for-development.md). 남은 것은 Alembic 도입 시점). 둘 다 plan.md 12번 1단계와 4단계 전에 정한다.

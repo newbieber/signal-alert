@@ -290,7 +290,7 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 | 정수 개수 | `Integer` | 기록이 쌓이는 테이블의 `id`도 `Integer` 자동 증가 |
 | 긴 글 | `Text` | 길이 제한이 없는 것만. 나머지는 길이를 정한 `String` |
 
-**`UtcDateTime`** (`core/database.py`): SQLAlchemy `TypeDecorator`로 만든 컬럼 타입이다. 쓸 때 시간대 없는 값(naive datetime)이 오면 오류를 내고, 시간대가 있으면 UTC로 바꿔 저장한다. 읽을 때 UTC 시간대를 붙여 돌려준다. SQLite·MySQL의 날짜 타입은 시간대를 버리기 때문에 이 타입 하나로 막는다. 2026-11-10에 만들었고 새 테이블부터 쓴다.
+**`UtcDateTime`** (`core/database.py`): SQLAlchemy `TypeDecorator`로 만든 컬럼 타입이다. 쓸 때 시간대 없는 값(naive datetime)이 오면 오류를 내고, 시간대가 있으면 UTC로 바꿔 저장한다. 읽을 때 UTC 시간대를 붙여 돌려준다. SQLite·MySQL의 날짜 타입은 시간대를 버리기 때문에 이 타입 하나로 막는다. MySQL에서는 `DATETIME(6)`(마이크로초까지)으로 만든다. 2026-11-10에 만들었고 새 테이블부터 쓴다.
 
 시간 다루기 규칙: **들어오는 순간(시각)은 모두 들어오는 자리에서 UTC로 바꾸고, UTC로 저장한다** ([ADR-0012](adr/0012-utc-everywhere.md)).
 
@@ -349,5 +349,5 @@ UTC로 바꾸지 않는 것 두 가지. 둘 다 "순간"이 아니라서다.
 | --- | --- | --- |
 | 순간 컬럼 | `VARCHAR(40)` 문자열, UTC `...Z` 형식 (`created_at`, `age_affirmed_at`, `access_logs.at`) | `UtcDateTime`. `access_logs.at`은 `logged_at`으로 |
 | 외래키 | `sessions.member_id`, `access_logs.member_id`에 선언 없음 | `sessions`는 외래키 선언. `access_logs`는 탈퇴 뒤에도 남기는 기록이라 `member_id`를 `nullable`로 바꾸고 빈 문자열 대신 `NULL` |
-| 제약 이름 | 이름 없음 (`signal.db`) | `NAMING_CONVENTION` 이름. 코드에는 2026-11-10에 넣었고, 기존 DB 파일은 마이그레이션 때 맞춘다 |
+| 제약 이름 | 옛 `signal.db`는 이름 없음 | `NAMING_CONVENTION` 이름. 2026-11-10 MySQL로 옮기며 새로 만든 개발 DB는 이미 이 이름이다 (ADR-0017) |
 

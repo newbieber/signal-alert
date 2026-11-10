@@ -6,6 +6,7 @@ DB 컨벤션은 docs/conventions.md 12번, 고른 이유는 docs/adr/0011-db-con
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, MetaData
+from sqlalchemy.dialects import mysql
 from sqlalchemy.engine import Dialect
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -34,10 +35,16 @@ class UtcDateTime(TypeDecorator[datetime]):
     SQLite·MySQL의 날짜 타입은 `DateTime(timezone=True)`를 줘도 시간대를 버린다.
     그래서 쓸 때 UTC로 바꾼 뒤 시간대를 떼어 저장하고, 읽을 때 UTC를 다시 붙인다.
     시간대가 없는 값을 쓰려 하면 NaiveDatetimeError가 난다.
+    MySQL의 DATETIME은 기본이 초 단위라 마이크로초를 버린다. MySQL에서는 DATETIME(6)으로 만든다.
     """
 
     impl = DateTime
     cache_ok = True
+
+    def load_dialect_impl(self, dialect: Dialect):
+        if dialect.name == "mysql":
+            return dialect.type_descriptor(mysql.DATETIME(fsp=6))
+        return dialect.type_descriptor(DateTime())
 
     def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
         if value is None:
@@ -58,6 +65,10 @@ def make_engine(url: str) -> AsyncEngine:
         kwargs["connect_args"] = {"check_same_thread": False}
         if url.endswith(":memory:") or url.endswith("sqlite+aiosqlite://"):
             kwargs["poolclass"] = StaticPool
+    if url.startswith("mysql"):
+        # MySQL은 오래 쉰 연결을 끊는다(wait_timeout). 꺼내기 전에 살아 있는지 보고, 1시간마다 새로 연다.
+        kwargs["pool_pre_ping"] = True
+        kwargs["pool_recycle"] = 3600
     return create_async_engine(url, **kwargs)
 
 
