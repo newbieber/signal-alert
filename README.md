@@ -87,4 +87,6 @@ flutter run
 | [server/README.md](server/README.md) | 지금 되는 검사, 후지모토 조건, 스택, 환경 변수 |
 | [server/docs/project.md](server/docs/project.md) | 패키지 역할, 매매법 묶음과 사람 순서 |
 | [accounts-privacy.md](accounts-privacy.md) | 회원 정보를 다룰 때 만족할 법적 조건 |
-| [docs/adr/](docs/adr/0001-market-data-source.md) | 고른 것과 그 이유. 0001은 시세 데이터 출처 |
+| [docs/adr/](docs/adr/0001-market-data-source.md) | 고른 것과 그 이유. 0001 시세 출처부터 0010 용어까지 |
+| [docs/conventions.md](docs/conventions.md) | 이름, 포맷, 주석, 커밋, API 계약, 용어집, 커밋 전 확인 명령 |
+| [docs/screens/](docs/screens/home.md) | 화면별 기획. 홈, 검색·종목 상세 |

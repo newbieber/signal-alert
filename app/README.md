@@ -40,7 +40,9 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | `intro_screen.dart` | 첫 실행 안내 세 장 |
 | `auth_screen.dart`, `account_home.dart`, `privacy_policy.dart` | 로그인·가입, 내 정보, 처리방침 |
 
-테스트는 공통으로 `flutter test`다.
+서버로 시각을 보내거나 받는 기능을 만들 때는 [컨벤션 7-1](../docs/conventions.md#7-1-시각-주고받기-앱웹--서버)을 따른다. 순간은 `toUtc().toIso8601String()`으로 보내고, 화면에 보일 때만 `toLocal()`한다.
+
+테스트는 공통으로 `flutter test`다. 커밋 전에는 `dart format lib test`, `flutter analyze`, `flutter test`를 돌린다 ([컨벤션 11번](../docs/conventions.md#11-커밋-전-확인)).
 
 이 프로젝트는 (../server)와 통신하여 사용자가 등록한 종목(코드)와 정의한 매수 시그널을 푸시 알림을 보내주는 기능과 차트기능을 제공한다.
 /ios 디렉토리는 아이폰을 대상으로 개발을 진행

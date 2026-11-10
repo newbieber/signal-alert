@@ -58,6 +58,7 @@
 | 작업 | Taskiq. 매일 확인과 `POST /checks`가 같은 작업을 실행한다. 브로커는 프로세스 안 메모리라 지금은 함수 호출과 같다 ([ADR-0002](../docs/adr/0002-server-architecture.md) "다시 볼 때"). |
 | 바깥 HTTP | httpx 비동기. 토스, 슬랙, 구글 모두 같다. 구현은 `http` 인자로 클라이언트를 받아 테스트가 가짜를 넣는다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
+| 포맷·린트 | ruff. 설정은 `pyproject.toml`의 `[tool.ruff]`, 규칙은 [컨벤션](../docs/conventions.md) ([ADR-0008](../docs/adr/0008-conventions.md)). |
 
 ## 폴더
 
@@ -122,6 +123,10 @@ SIGNAL_PRIVACY_CONTACT=
 
 ## 테스트
 
-```
+명령은 공통이다. 커밋 전에는 포맷·린트까지 돌린다 ([컨벤션 11번](../docs/conventions.md#11-커밋-전-확인)).
+
+```text
+uv run ruff format src tests
+uv run ruff check --fix src tests
 uv run pytest
 ```

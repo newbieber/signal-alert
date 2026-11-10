@@ -9,7 +9,8 @@
 - 폴더, 매매법 이름: [server/docs/project.md](server/docs/project.md)
 - 후지모토 조건, 서버 스택: [server/README.md](server/README.md)
 - 회원 정보 조건: [accounts-privacy.md](accounts-privacy.md)
-- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동
+- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙
+- 이름·포맷·커밋·API 규칙: [docs/conventions.md](docs/conventions.md)
 
 ## 1. 누가, 어떤 불편 때문에 쓰나
 
@@ -122,7 +123,7 @@ signal이 하는 일은 두 가지다. 가르치지 않는다. 채점도 첫 버
 
 ## 9. 그래서 바뀌는 데이터와 API
 
-새로 기억할 것과 새로 열 주소만 적는다. 이미 있는 회원 가입(`/v1/accounts/*`)과 일봉 검사(`POST /checks`)는 다시 쓰지 않는다. 표의 이름은 초안이고, 만들 때 바뀔 수 있다.
+새로 기억할 것과 새로 열 주소만 적는다. 테이블 이름·키·타입은 [conventions.md 12번](docs/conventions.md#12-db)을 따른다 (`settings` → `method_settings`, `watchlist` → `watchlist_items`). 이미 있는 회원 가입(`/v1/accounts/*`)과 일봉 검사(`POST /checks`)는 다시 쓰지 않는다. 표의 이름은 초안이고, 만들 때 바뀔 수 있다.
 
 | 요구사항 | 기억할 것 | 주소 | 누가 부르나 |
 | --- | --- | --- | --- |
@@ -155,7 +156,7 @@ signal이 하는 일은 두 가지다. 가르치지 않는다. 채점도 첫 버
 
 앞 단계가 끝나야 뒤 단계를 시작할 수 있는 순서다. 단계마다 앱 화면과 그 서버 API를 같이 끝낸다 (세로 조각). 화면 쪽 일은 [docs/screens/home.md](docs/screens/home.md) 9번에 있다.
 
-2026-11-10에 순서를 바꿨다. 들어와서 종목을 찾고 보는 길(검색 → 종목 상세)이 먼저 있어야 차트·담기·적용이 어디에 붙는지 정해진다. KIS 키가 아직 없어서 시세 출처는 토스 그대로 간다.
+2026-11-10에 순서를 바꿨다 ([ADR-0004](docs/adr/0004-build-order-screens-first.md)). 들어와서 종목을 찾고 보는 길(검색 → 종목 상세)이 먼저 있어야 차트·담기·적용이 어디에 붙는지 정해진다. KIS 키가 아직 없어서 시세 출처는 토스 그대로 간다.
 
 1. 앱 틀: 하단 탭 세 개, 홈 자리, 설정 탭, 첫 실행 안내.
 2. 종목 검색 (`GET /v1/symbols?q=`, `symbols.txt` 범위).
