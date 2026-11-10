@@ -32,7 +32,7 @@
 A. 다섯 층을 유지하고, 다음 네 가지를 한다. 1~3은 2026-11-05에 했다.
 
 1. **판정 결과는 구조다.** `domain/checking/system.py`의 `System`이 바꿀 수 있는 수치(`Parameter`)와 조건(`Condition`)을 선언하고, `evaluate(symbol, candles, overrides)`가 `Evaluation`(조건별 `ConditionResult`: 키, 매수·매도, 켜짐, 값, 계산 불가 이유)을 돌려준다. 글은 `domain/checking/report.py`가 만든다. 사용자가 바꾼 수치는 `overrides`로 들어가고 기본값 위에 덮인다.
-2. **바깥 것의 모양은 `repositories/base.py` 한 곳에 둔다.** `SymbolRepository`, `AccountRepository`(commit·rollback 포함), `IdentitySource`, `MarketDataSource`, `Notifier`. 예외도 `RepositoryConflict`, `MarketDataError`, `NotifyError` 셋으로 올라온다. services는 이 모양만 import한다. 어느 구현을 쓸지는 `create_app`과 `cli`에서 한 번 고른다. 테스트가 services의 import 줄을 검사한다.
+2. **바깥 것의 모양은 `repositories/base.py` 한 곳에 둔다.** (2026-11-10 위치 변경: `services/ports.py`, 구현은 `adapters/` — [ADR-0020](0020-adapters-and-ports.md)) `SymbolRepository`, `AccountRepository`(commit·rollback 포함), `IdentitySource`, `MarketDataSource`, `Notifier`. 예외도 `RepositoryConflict`, `MarketDataError`, `NotifyError` 셋으로 올라온다. services는 이 모양만 import한다. 어느 구현을 쓸지는 `create_app`과 `cli`에서 한 번 고른다. 테스트가 services의 import 줄을 검사한다.
 3. **바깥 HTTP 호출은 httpx 비동기로 통일한다.** 토스·슬랙을 바꿨다. 스레드로 감싸던 코드가 사라져 `run_once`가 async다. 구현 클래스는 `http: httpx.AsyncClient | None`을 받아 테스트가 `MockTransport`를 넣는다.
 4. **candles 테이블을 만들기 전에 Alembic을 넣는다.** plan.md 12번 1단계의 첫 일로 한다. 그때 `create_all`을 걷어내고, 기존 `signal.db`는 `stamp head`로 맞춘다.
 
