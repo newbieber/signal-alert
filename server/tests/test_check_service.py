@@ -1,6 +1,8 @@
 """서비스는 MarketDataSource와 Notifier 모양만 안다. 가짜를 넣어 토스·슬랙 없이 검사한다."""
 
+import ast
 import asyncio
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -123,12 +125,26 @@ def test_notifier_failure_is_reported_and_does_not_stop():
     assert any("005930" in line for line in lines)
 
 
-def test_services_import_shapes_not_implementations():
-    """services의 import 줄에 구체 구현 이름이 없어야 한다. 설명 글은 보지 않는다."""
+def test_services_import_only_allowed_modules():
+    """허용 목록: services는 표준 라이브러리와 signals.core·domain·services(ports 포함)만 import한다 (ADR-0020).
+
+    금지 목록은 새 구현이 생길 때마다 이름을 더해야 해서 symbol_repo를 놓쳤다.
+    허용 목록은 어댑터가 늘어도 고치지 않는다. SQLAlchemy·httpx·FastAPI 같은 바깥 라이브러리도 막는다.
+    """
+    allowed = ("signals.core", "signals.domain", "signals.services")
     folder = Path(__file__).resolve().parents[1] / "src" / "signals" / "services"
-    for file in folder.glob("*.py"):
-        imports = [
-            line for line in file.read_text(encoding="utf-8").splitlines() if line.startswith(("from ", "import "))
-        ]
-        for name in ("toss", "slack", "kis", "google_identity", "account_repo", "sqlalchemy.exc"):
-            assert not any(name in line for line in imports), f"{file.name}이 {name}를 import"
+    found: list[str] = []
+    for file in sorted(folder.glob("*.py")):
+        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                if name.split(".")[0] in sys.stdlib_module_names:
+                    continue
+                if name == "signals" or not name.startswith(allowed):
+                    found.append(f"{file.name}: {name}")
+    assert found == [], f"services가 허용 목록 밖을 import한다: {found}"

@@ -5,5 +5,6 @@
 - schedule.py: 매일 정한 시각까지 기다렸다가 작업을 넣는다.
 
 HTTP와 FastAPI를 모른다. 토스, 슬랙, 구글, SQLAlchemy 구현 이름을 import하지 않는다.
-tests/test_check_service.py가 이 폴더의 import 줄을 검사한다.
+tests/test_check_service.py가 이 폴더의 import를 허용 목록으로 검사한다: 표준 라이브러리와
+signals.core·domain·services만 (ADR-0020). 구현이 필요하면 바깥(create_app·cli·tasks)이 만들어 넘긴다.
 """

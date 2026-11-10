@@ -4,6 +4,8 @@ services는 이 파일의 모양만 안다. 토스, KIS, 슬랙, FCM, 구글 같
 구현 파일과 create_app·cli에만 나온다. 테스트는 가짜를 넣는다.
 """
 
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from typing import Protocol
 
@@ -18,6 +20,11 @@ class RepositoryConflict(Exception):
 class SymbolRepository(Protocol):
     async def list_codes(self) -> tuple[str, ...]:
         """저장된 종목 코드."""
+
+
+# 열 때마다 새 DB 세션으로 저장소를 주는 함수. `async with symbols() as repo:`로 쓴다.
+# 시세를 받는 동안 DB 연결을 붙잡지 않으려고, 종목을 읽는 짧은 동안만 연다 (ADR-0020).
+SymbolRepositoryFactory = Callable[[], AbstractAsyncContextManager[SymbolRepository]]
 
 
 class AccountRepository(Protocol):

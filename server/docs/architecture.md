@@ -77,7 +77,7 @@ flowchart TD
 읽는 법 세 가지.
 
 - **domain은 아무것도 모른다.** FastAPI, SQLAlchemy, httpx를 import하지 않는다. 지표 계산과 가입 규칙은 파이썬만으로 테스트한다.
-- **services는 모양만 안다.** `check_service`는 `MarketDataSource`와 `Notifier`를 받지, 토스나 슬랙을 받지 않는다. 테스트 `test_services_import_shapes_not_implementations`가 import 줄을 검사한다.
+- **services는 모양만 안다.** `check_service`는 `MarketDataSource`와 `Notifier`를 받지, 토스나 슬랙을 받지 않는다. 테스트 `test_services_import_only_allowed_modules`가 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. 2026-11-10 전에는 금지 목록이라 `symbol_repo` 직접 import 두 곳을 놓쳤다 (ADR-0020).
 - **어느 구현을 쓸지는 두 곳에서만 고른다.** `create_app`과 `cli`. 그래서 시세 출처를 KIS로 바꾸는 일은 "구현 파일 하나 추가 + 고르는 줄 한 곳 변경"이다 ([ADR-0001](../../docs/adr/0001-market-data-source.md)).
 
 ## 2. 모양과 구현의 짝

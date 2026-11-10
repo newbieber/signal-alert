@@ -1,12 +1,15 @@
 """종목 테이블. 비어 있으면 symbols.txt를 한 번 넣는다."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from signals.adapters.db.tables import SymbolRow
 from signals.core.database import make_session_factory
+from signals.services.ports import SymbolRepositoryFactory
 
 
 class SqlAlchemySymbolRepository:
@@ -16,6 +19,17 @@ class SqlAlchemySymbolRepository:
     async def list_codes(self) -> tuple[str, ...]:
         rows = await self._session.scalars(select(SymbolRow.code))
         return tuple(rows.all())
+
+
+def symbol_repositories(session_factory: async_sessionmaker) -> SymbolRepositoryFactory:
+    """services에 넘길 SymbolRepositoryFactory. 열 때마다 새 세션, 닫을 때 세션도 닫는다."""
+
+    @asynccontextmanager
+    async def open_repository() -> AsyncIterator[SqlAlchemySymbolRepository]:
+        async with session_factory() as session:
+            yield SqlAlchemySymbolRepository(session)
+
+    return open_repository
 
 
 async def prepare_symbols(engine: AsyncEngine, symbols_file: Path) -> None:

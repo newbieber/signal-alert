@@ -72,7 +72,7 @@
 | 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고 판정 결과를 구조(`Evaluation`)로 돌려준다. 글의 틀(지표 읽기 `Indicator.reading`, 조건 설명 `Condition.detail`)도 매매법이 선언하고, `checking/report.py`는 그 틀에 숫자를 넣고 종목·날짜·종가만 붙인다. 매매법이 늘어도 report.py는 그대로다. |
 | 모양 | `services/ports.py` | 모양(Protocol) 다섯 개. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. |
 | 어댑터 | `adapters` | 그 모양의 구현. `db/`(SQLAlchemy 저장소·테이블), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
-| 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내고, 매일 시각에 작업을 넣는다. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. 어느 구현을 쓸지는 `create_app`과 `cli`가 정한다. 테스트가 import 줄을 검사한다. |
+| 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내고, 매일 시각에 작업을 넣는다. 저장소와 바깥 출처는 `ports.py`의 모양으로만 안다. 어느 구현을 쓸지는 `create_app`·`cli`·`tasks`가 정해 넘긴다. 테스트가 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
 `domain/checking` 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`다. 사람마다 파일이 하나다. 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이고, 수치 기본값(RSI 14·30·70, MACD 12·26·9, 일목 9·26·52)과 조건 다섯 개를 그 파일이 선언한다. 지금 검사는 모두 기본값으로 돈다. 실적·자산으로 고르는 가치 공식은 여기 없다. `tasks.py`는 Taskiq 작업이고, `cli.py`가 서버를 띄운다.

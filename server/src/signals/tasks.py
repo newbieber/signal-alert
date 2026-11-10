@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from taskiq import InMemoryBroker
 
+from signals.adapters.db.symbol_repo import symbol_repositories
 from signals.services.ports import MarketDataSource, Notifier
 
 broker = InMemoryBroker(await_inplace=True)
@@ -35,4 +36,6 @@ async def run_daily_check() -> list[str]:
         raise RuntimeError("작업에 설정이 없습니다.")
     from signals.services import check_service
 
-    return await check_service.execute_check(_wiring.session_factory, _wiring.market_data, _wiring.notifier)
+    return await check_service.execute_check(
+        symbol_repositories(_wiring.session_factory), _wiring.market_data, _wiring.notifier
+    )

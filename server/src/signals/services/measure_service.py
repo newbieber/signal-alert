@@ -6,14 +6,11 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
-from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository
 from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import SEOUL, completed_candles, market_of
 from signals.domain.checking.measure import DEFAULT_HORIZONS, measure, table_lines
 from signals.domain.checking.system import System
-from signals.services.ports import MarketDataError, MarketDataSource
+from signals.services.ports import MarketDataError, MarketDataSource, SymbolRepositoryFactory
 from signals.services.schedule import log
 
 
@@ -46,12 +43,12 @@ async def run_measure(
 
 
 async def execute_measure(
-    session_factory: async_sessionmaker,
+    symbol_repositories: SymbolRepositoryFactory,
     source: MarketDataSource,
     horizons: tuple[int, ...] = DEFAULT_HORIZONS,
 ) -> list[str]:
-    async with session_factory() as session:
-        symbols = await SqlAlchemySymbolRepository(session).list_codes()
+    async with symbol_repositories() as repository:
+        symbols = await repository.list_codes()
     if not symbols:
         message = "종목이 없습니다."
         log(message)

@@ -17,7 +17,7 @@
 | `domain/checking` | 매매 판단. market·indicators·system·report·catalog·measure(개발용 측정). 판정 결과는 글이 아니라 구조(`Evaluation`)다. 그룹은 아래 순서. |
 | `services/ports.py` | 모양 다섯 개와 예외 셋. services는 이 모양만 안다. |
 | `adapters` | DB와 외부 API에 닿는 코드는 여기만 (`db/`, `market_data/`, `identity/`, `notify/`). 바깥 HTTP는 httpx 비동기 (ADR-0020). |
-| `services` | 유스케이스. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. HTTP를 모른다. import 줄을 테스트가 검사한다. |
+| `services` | 유스케이스. 저장소와 바깥 출처는 `ports.py`의 모양으로만 안다. HTTP를 모른다. import를 테스트가 허용 목록으로 검사한다 (ADR-0020). |
 | `api` | HTTP 진입점과 조립. `create_app`이 바깥 구현을 한 번 고르고, 테스트는 그 인자로 가짜를 넣는다. |
 | `api/v1` | v1 경로와 요청·응답 형식. 도메인 예외를 상태 코드로 바꾼다. |
 

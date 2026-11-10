@@ -44,7 +44,7 @@ def test_browser_on_5173_may_read_health(tmp_path, monkeypatch):
 def test_post_checks_runs_the_task(tmp_path, monkeypatch):
     monkeypatch.setattr("signals.api.app.schedule_loop", _skip_schedule)
 
-    async def fake_execute(session_factory, source, notifier):
+    async def fake_execute(symbol_repositories, source, notifier):
         return ["SOXL 오늘 봉 2026-10-22 가격 95.60 USD (마감 전)"]
 
     monkeypatch.setattr("signals.services.check_service.execute_check", fake_execute)

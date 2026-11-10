@@ -11,14 +11,11 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
-from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository
 from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
 from signals.domain.checking.report import alert_text, log_lines, price
 from signals.domain.checking.system import System
-from signals.services.ports import MarketDataError, MarketDataSource, Notifier, NotifyError
+from signals.services.ports import MarketDataError, MarketDataSource, Notifier, NotifyError, SymbolRepositoryFactory
 from signals.services.schedule import log
 
 
@@ -89,12 +86,12 @@ async def _check_one(
 
 
 async def execute_check(
-    session_factory: async_sessionmaker,
+    symbol_repositories: SymbolRepositoryFactory,
     source: MarketDataSource,
     notifier: Notifier,
 ) -> list[str]:
-    async with session_factory() as session:
-        symbols = await SqlAlchemySymbolRepository(session).list_codes()
+    async with symbol_repositories() as repository:
+        symbols = await repository.list_codes()
     if not symbols:
         message = "종목이 없습니다."
         log(message)

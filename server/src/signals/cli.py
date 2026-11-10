@@ -7,7 +7,7 @@ import uvicorn
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
-from signals.adapters.db.symbol_repo import prepare_symbols
+from signals.adapters.db.symbol_repo import prepare_symbols, symbol_repositories
 from signals.adapters.market_data import build_market_data
 from signals.adapters.notify.console import ConsoleNotifier
 from signals.adapters.notify.slack import SlackNotifier
@@ -62,7 +62,7 @@ async def run_once_from_db(settings, notify: bool = True) -> None:
     source = build_market_data(settings)
     notifier: Notifier = SlackNotifier(settings.slack_webhook_url) if notify else ConsoleNotifier(log)
     try:
-        await execute_check(session_factory, source, notifier)
+        await execute_check(symbol_repositories(session_factory), source, notifier)
     finally:
         await engine.dispose()
 
@@ -73,7 +73,7 @@ async def run_measure_from_db(settings, horizons: tuple[int, ...]) -> None:
     await prepare_symbols(engine, settings.symbols_file)
     source = build_market_data(settings)
     try:
-        await execute_measure(session_factory, source, horizons)
+        await execute_measure(symbol_repositories(session_factory), source, horizons)
     finally:
         await engine.dispose()
 
