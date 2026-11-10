@@ -90,3 +90,4 @@ flutter run
 | [docs/adr/](docs/adr/0001-market-data-source.md) | 고른 것과 그 이유. 0001 시세 출처부터 0010 용어까지 |
 | [docs/conventions.md](docs/conventions.md) | 이름, 포맷, 주석, 커밋, API 계약, 용어집, 커밋 전 확인 명령 |
 | [docs/screens/](docs/screens/home.md) | 화면별 기획. 홈, 검색·종목 상세 |
+| [docs/design/](docs/design/ui-concept.md) | UI 컨셉(등대), 색·글꼴·부품 규칙, 앱 아이콘 파일, 시안(`concept-board.html`) |

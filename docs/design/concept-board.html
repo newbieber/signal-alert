@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>signal UI 컨셉</title>
+<!-- 규칙의 원본은 ui-concept.md. 이 파일은 그 규칙을 눈으로 보는 시안이다. -->
+<style>
+  :root {
+    --paper: #F4F1EA; --surface: #FBF9F4; --ink: #1C1915; --ink-2: #5C564C; --muted: #8A8276;
+    --line: #D8D1C4; --lamp: #B36B00; --lamp-text: #9A5B00; --lamp-soft: #F6E6C8;
+    --up: #C8372D; --down: #2C64C9;
+  }
+  .dark {
+    --paper: #16130F; --surface: #211D18; --ink: #EEE9DF; --ink-2: #A9A196; --muted: #7E766B;
+    --line: #3A342C; --lamp: #F0A63A; --lamp-text: #F0A63A; --lamp-soft: #3A2A12;
+    --up: #FF6B5E; --down: #6E9CFF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E9E5DC; color: #1C1915; font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", Roboto, sans-serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  .page { max-width: 1280px; margin: 0 auto; padding: 48px 24px 80px; }
+  header.hero { display: flex; gap: 32px; align-items: center; margin-bottom: 48px; flex-wrap: wrap; }
+  header.hero img { width: 132px; height: 132px; border-radius: 30px; }
+  header.hero h1 { margin: 0; font-size: 34px; letter-spacing: -0.5px; }
+  header.hero p { margin: 6px 0 0; color: #5C564C; max-width: 640px; }
+  h2 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #5C564C; margin: 56px 0 16px; }
+  .grid { display: grid; gap: 16px; }
+  .swatches { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .sw { background: #FBF9F4; border: 1px solid #D8D1C4; border-radius: 16px; overflow: hidden; }
+  .sw i { display: block; height: 64px; }
+  .sw div { padding: 10px 12px; font-size: 12px; color: #5C564C; }
+  .sw b { display: block; color: #1C1915; font-size: 13px; }
+  .card { background: #FBF9F4; border: 1px solid #D8D1C4; border-radius: 16px; padding: 20px; }
+  .principles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .principles .card b { display: block; margin-bottom: 4px; }
+  .principles .card span { color: #5C564C; font-size: 14px; }
+
+  /* 휴대폰 시안 */
+  .phones { display: flex; gap: 28px; flex-wrap: wrap; }
+  .phone { width: 330px; border-radius: 40px; padding: 10px; background: #1C1915; box-shadow: 0 1px 0 #0003; }
+  .screen { background: var(--paper); color: var(--ink); border-radius: 31px; overflow: hidden; height: 680px; display: flex; flex-direction: column; }
+  .status { height: 38px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 13px; font-weight: 600; }
+  .body { flex: 1; overflow: hidden; padding: 4px 16px 0; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink-2); background: var(--surface); font-size: 14px; }
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 6px; }
+  .sec h3 { margin: 0; font-size: 20px; }
+  .sec small { color: var(--ink-2); font-size: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 11px 10px; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .row.lit { background: var(--lamp-soft); border-radius: 12px; border-bottom-color: transparent; }
+  .row .name { font-weight: 600; font-size: 16px; }
+  .row .meta { color: var(--ink-2); font-size: 12px; }
+  .row .state { font-size: 13.5px; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+  .row .right { text-align: right; font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot.on { background: var(--lamp); }
+  .dot.ring { border: 2px solid var(--lamp); }
+  .lamp-text { color: var(--lamp-text); font-weight: 600; }
+  .ink2 { color: var(--ink-2); }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; overflow: hidden; }
+  .seg span { padding: 3px 10px; } .seg .sel { background: var(--ink); color: var(--paper); }
+  .rank { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .rank .r { color: var(--ink-2); }
+  .notice { font-size: 11.5px; color: var(--ink-2); padding: 14px 0; }
+  .tabs { display: flex; justify-content: space-around; border-top: 1px solid var(--line); background: var(--surface); padding: 8px 0 18px; font-size: 11px; color: var(--ink-2); }
+  .tabs div { text-align: center; } .tabs .sel { color: var(--ink); font-weight: 700; }
+  .tabs svg { display: block; margin: 0 auto 2px; }
+  .btn { display: inline-block; border-radius: 12px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn.ghost { border: 1px solid var(--line); color: var(--ink); }
+  .appbar { display: flex; align-items: center; gap: 10px; padding: 6px 0 4px; }
+  .appbar .t { font-weight: 700; font-size: 17px; flex: 1; }
+  .price { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
+  .chart { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 8px; margin-top: 10px; }
+  .components { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .donts { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .dont { border-left: 3px solid #8A8276; }
+  .type div { display: flex; gap: 16px; align-items: baseline; border-bottom: 1px solid #D8D1C4; padding: 8px 0; }
+  .type code { width: 120px; color: #5C564C; font-size: 12px; }
+  .icons { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; }
+  .icons figure { margin: 0; text-align: center; font-size: 12px; color: #5C564C; }
+  .icons img { display: block; margin: 0 auto 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <img src="icon/signal-icon.svg" alt="signal 앱 아이콘">
+  <div>
+    <h1>등대 — 불을 켤 뿐, 배를 몰지 않는다</h1>
+    <p>signal은 내 종목이 내가 정한 조건에 닿으면 알린다. 사고팔지는 내가 정한다. 바탕은 조용한 종이와 먹, 그 위에 <b>켜진 조건에만</b> 램프 빛 하나가 들어온다.</p>
+  </div>
+</header>
+
+<h2>원칙</h2>
+<div class="grid principles">
+  <div class="card"><b>한 가지 빛</b><span>강조색(램프)은 "켜짐"에만. 버튼·장식에 쓰지 않는다.</span></div>
+  <div class="card"><b>신호가 아니라 사실</b><span>점(●)과 조건 이름만. 매수·매도 버튼 모양 없음.</span></div>
+  <div class="card"><b>가격 색과 조건 색을 섞지 않는다</b><span>빨강·파랑은 가격 방향에만.</span></div>
+  <div class="card"><b>숫자가 주인공</b><span>고정폭 숫자, 화면마다 기준일.</span></div>
+  <div class="card"><b>고지는 조용히, 늘</b><span>작은 글씨·보조 색. 겁주지 않는다.</span></div>
+</div>
+
+<h2>색</h2>
+<div class="grid swatches">
+  <div class="sw"><i style="background:#F4F1EA"></i><div><b>paper</b>#F4F1EA · 바탕</div></div>
+  <div class="sw"><i style="background:#FBF9F4"></i><div><b>surface</b>#FBF9F4 · 카드</div></div>
+  <div class="sw"><i style="background:#1C1915"></i><div><b>ink</b>#1C1915 · 글자 15.5:1</div></div>
+  <div class="sw"><i style="background:#5C564C"></i><div><b>ink-2</b>#5C564C · 보조 6.4:1</div></div>
+  <div class="sw"><i style="background:#D8D1C4"></i><div><b>line</b>#D8D1C4 · 선</div></div>
+  <div class="sw"><i style="background:#B36B00"></i><div><b>lamp</b>#B36B00 · 켜짐 점</div></div>
+  <div class="sw"><i style="background:#F6E6C8"></i><div><b>lamp-soft</b>#F6E6C8 · 오늘 켜진 줄</div></div>
+  <div class="sw"><i style="background:#C8372D"></i><div><b>up</b>#C8372D · 상승 4.6:1</div></div>
+  <div class="sw"><i style="background:#2C64C9"></i><div><b>down</b>#2C64C9 · 하락 4.9:1</div></div>
+</div>
+
+<h2>화면 시안</h2>
+<div class="phones">
+
+  <!-- 홈 (밝음) -->
+  <div class="phone"><div class="screen">
+    <div class="status"><span class="num">9:41</span><span>●●●</span></div>
+    <div class="body">
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>종목 이름이나 코드 검색</div>
+      <div class="sec"><h3>내 종목</h3><small class="num">11월 5일 장 마감 기준</small></div>
+      <div class="row lit">
+        <div><div class="name">삼성전자</div><div class="meta num">005930 · 한국 · 후지모토</div>
+          <div class="state"><span class="dot on"></span><span class="lamp-text">RSI 30 이하 · 오늘 켜짐</span></div></div>
+        <div class="right num">71,200<br><span class="down">−1.4%</span></div>
+      </div>
+      <div class="row">
+        <div><div class="name">SOXL</div><div class="meta">미국 · 후지모토</div>
+          <div class="state"><span class="dot ring"></span><span>MACD 골든크로스 · 켜져 있음</span></div></div>
+        <div class="right num">$31.08<br><span class="up">+2.3%</span></div>
+      </div>
+      <div class="row">
+        <div><div class="name">카카오</div><div class="meta num">035720 · 한국</div>
+          <div class="state ink2">매매법 없음 · <span style="color:var(--ink);font-weight:600">적용하기 ›</span></div></div>
+        <div class="right num">38,950<br><span class="ink2">0.0%</span></div>
+      </div>
+      <div class="sec"><h3 style="font-size:17px">거래량 많은 종목</h3><span class="seg"><span class="sel">한국</span><span>미국</span></span></div>
+      <div class="rank num"><span class="r">1</span><span>○○전자</span><span>71,200</span><span class="up">+2.1%</span></div>
+      <div class="rank num"><span class="r">2</span><span>△△바이오</span><span>18,450</span><span class="down">−0.8%</span></div>
+      <div class="rank num"><span class="r">3</span><span>□□에너지</span><span>9,870</span><span class="up">+5.6%</span></div>
+      <div class="notice">지표와 알림은 과거·현재의 값이며 앞날을 보장하지 않습니다.</div>
+    </div>
+    <div class="tabs">
+      <div class="sel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>내 종목</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>매매법</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>설정</div>
+    </div>
+  </div></div>
+
+  <!-- 종목 상세 (밝음) -->
+  <div class="phone"><div class="screen">
+    <div class="status"><span class="num">9:41</span><span>●●●</span></div>
+    <div class="body">
+      <div class="appbar"><span style="font-size:20px">‹</span><span class="t">삼성전자 <span class="ink2 num" style="font-weight:400;font-size:13px">005930 · 한국</span></span><span style="font-size:22px">★</span></div>
+      <div class="price num">71,200원</div>
+      <div class="num"><span class="down">−1,000 (−1.4%)</span> <span class="ink2" style="font-size:12px">· 11월 5일 장 마감 기준</span></div>
+      <div style="margin-top:10px;display:flex;gap:6px"><span class="chip">3개월</span><span class="chip" style="background:var(--ink);color:var(--paper);border-color:var(--ink)">1년</span><span class="chip">5년</span></div>
+      <div class="chart">
+        <svg viewBox="0 0 290 190" width="100%">
+          <g stroke-width="1.2">
+            <!-- 봉: 오르면 up, 내리면 down -->
+            <g fill="#C8372D" stroke="#C8372D"><line x1="14" y1="40" x2="14" y2="70"/><rect x="10" y="46" width="8" height="18"/><line x1="54" y1="58" x2="54" y2="92"/><rect x="50" y="64" width="8" height="20"/><line x1="174" y1="100" x2="174" y2="134"/><rect x="170" y="106" width="8" height="20"/><line x1="214" y1="80" x2="214" y2="112"/><rect x="210" y="86" width="8" height="18"/><line x1="254" y1="62" x2="254" y2="96"/><rect x="250" y="68" width="8" height="20"/></g>
+            <g fill="#2C64C9" stroke="#2C64C9"><line x1="34" y1="44" x2="34" y2="80"/><rect x="30" y="50" width="8" height="22"/><line x1="74" y1="70" x2="74" y2="104"/><rect x="70" y="76" width="8" height="20"/><line x1="94" y1="84" x2="94" y2="118"/><rect x="90" y="90" width="8" height="20"/><line x1="114" y1="96" x2="114" y2="132"/><rect x="110" y="102" width="8" height="22"/><line x1="134" y1="108" x2="134" y2="144"/><rect x="130" y="114" width="8" height="22"/><line x1="154" y1="116" x2="154" y2="148"/><rect x="150" y="122" width="8" height="18"/><line x1="194" y1="94" x2="194" y2="126"/><rect x="190" y="100" width="8" height="18"/><line x1="234" y1="72" x2="234" y2="104"/><rect x="230" y="78" width="8" height="18"/><line x1="274" y1="70" x2="274" y2="100"/><rect x="270" y="76" width="8" height="16"/></g>
+          </g>
+          <!-- 과거에 켜진 날: 봉 아래 램프 점 -->
+          <circle cx="154" cy="160" r="4.5" fill="#B36B00"/><circle cx="134" cy="160" r="4.5" fill="#B36B00"/>
+          <line x1="0" y1="176" x2="290" y2="176" stroke="#D8D1C4"/>
+        </svg>
+        <svg viewBox="0 0 290 60" width="100%">
+          <line x1="0" y1="44" x2="290" y2="44" stroke="#8A8276" stroke-dasharray="2 4"/>
+          <text x="2" y="40" font-size="9" fill="#8A8276">RSI 30</text>
+          <polyline points="0,20 40,24 80,34 120,46 150,50 180,38 220,28 260,22 290,24" fill="none" stroke="#1C1915" stroke-width="1.6"/>
+        </svg>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+        <span>매매법 <b>후지모토 ▾</b></span><span class="ink2" style="font-size:13px">지표 보기 ◉</span>
+      </div>
+      <div class="state" style="display:flex;gap:6px;align-items:center;margin-top:8px"><span class="dot on"></span><span class="lamp-text">RSI 30 이하 · 오늘 켜짐</span><span class="ink2 num" style="font-size:12px">(RSI 28.4)</span></div>
+      <div class="notice">지표와 알림은 과거·현재의 값이며 앞날을 보장하지 않습니다.</div>
+    </div>
+    <div class="tabs">
+      <div class="sel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>내 종목</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>매매법</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>설정</div>
+    </div>
+  </div></div>
+
+  <!-- 홈 (어두움) -->
+  <div class="phone"><div class="screen dark">
+    <div class="status"><span class="num">22:10</span><span>●●●</span></div>
+    <div class="body">
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>종목 이름이나 코드 검색</div>
+      <div class="sec"><h3>내 종목</h3><small class="num">11월 5일 장 마감 기준</small></div>
+      <div class="row lit">
+        <div><div class="name">삼성전자</div><div class="meta num">005930 · 한국 · 후지모토</div>
+          <div class="state"><span class="dot on"></span><span class="lamp-text">RSI 30 이하 · 오늘 켜짐</span></div></div>
+        <div class="right num">71,200<br><span class="down">−1.4%</span></div>
+      </div>
+      <div class="row">
+        <div><div class="name">SOXL</div><div class="meta">미국 · 후지모토</div>
+          <div class="state"><span class="ink2">켜진 조건 없음</span></div></div>
+        <div class="right num">$31.08<br><span class="up">+2.3%</span></div>
+      </div>
+      <div style="margin:18px 0 8px;background:var(--surface);border-radius:12px;padding:10px 12px;font-size:13px;display:flex;justify-content:space-between;gap:8px">
+        <span class="ink2">알림이 꺼져 있어 조건이 켜져도 알 수 없습니다</span><span style="font-weight:600;white-space:nowrap">켜기 ›</span>
+      </div>
+      <div class="sec"><h3 style="font-size:17px">거래량 많은 종목</h3><span class="seg"><span>한국</span><span class="sel">미국</span></span></div>
+      <div class="rank num"><span class="r">1</span><span>NVDA</span><span>$142.10</span><span class="up">+1.8%</span></div>
+      <div class="rank num"><span class="r">2</span><span>TSLA</span><span>$251.44</span><span class="down">−2.6%</span></div>
+      <div class="rank num"><span class="r">3</span><span>SOXL</span><span>$31.08</span><span class="up">+2.3%</span></div>
+      <div class="notice">지표와 알림은 과거·현재의 값이며 앞날을 보장하지 않습니다.</div>
+    </div>
+    <div class="tabs">
+      <div class="sel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>내 종목</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>매매법</div>
+      <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>설정</div>
+    </div>
+  </div></div>
+</div>
+
+<h2>부품</h2>
+<div class="grid components">
+  <div class="card">
+    <b>오늘 상태</b>
+    <div class="state" style="display:flex;gap:6px;align-items:center;margin-top:12px"><span class="dot on"></span><span class="lamp-text">RSI 30 이하 · 오늘 켜짐</span></div>
+    <div class="state" style="display:flex;gap:6px;align-items:center;margin-top:8px"><span class="dot ring"></span><span>RSI 30 이하 · 켜져 있음</span></div>
+    <div class="state ink2" style="margin-top:8px">켜진 조건 없음</div>
+    <div class="state ink2" style="margin-top:8px">일봉이 부족해 계산하지 못했습니다</div>
+  </div>
+  <div class="card">
+    <b>버튼</b>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><span class="btn primary">이 종목에 적용하기</span><span class="btn ghost">종목 검색</span><span class="btn" style="padding-left:0">적용하기 ›</span></div>
+    <p class="ink2" style="font-size:13px;margin:12px 0 0">램프 색 버튼은 만들지 않는다. 램프 색은 "켜짐"이다.</p>
+  </div>
+  <div class="card type">
+    <b>글꼴 (시스템 글꼴, 고정폭 숫자)</b>
+    <div><code>display 28/700</code><span class="num" style="font-size:28px;font-weight:700">71,200원</span></div>
+    <div><code>title 20/700</code><span style="font-size:20px;font-weight:700">내 종목</span></div>
+    <div><code>body-strong 16/600</code><span style="font-size:16px;font-weight:600">삼성전자</span></div>
+    <div><code>body 15/400</code><span>켜진 조건 없음</span></div>
+    <div><code>caption 12/400</code><span style="font-size:12px;color:#5C564C">11월 5일 장 마감 기준</span></div>
+  </div>
+</div>
+
+<h2>앱 아이콘 — 가격 선이 기준선에 닿는 순간, 램프 하나</h2>
+<div class="card icons">
+  <figure><img src="icon/signal-icon.svg" width="180" height="180" style="border-radius:40px">iOS · 180</figure>
+  <figure><img src="icon/signal-icon.svg" width="120" height="120" style="border-radius:27px">120</figure>
+  <figure><img src="icon/signal-icon.svg" width="60" height="60" style="border-radius:13px">60</figure>
+  <figure><img src="icon/signal-icon.svg" width="40" height="40" style="border-radius:9px">40</figure>
+  <figure><div style="width:160px;height:160px;border-radius:50%;background:#1C1915;overflow:hidden;margin:0 auto 6px"><img src="icon/signal-icon-android-foreground.svg" width="160" height="160"></div>안드로이드 적응형</figure>
+  <figure><div style="width:160px;height:160px;border-radius:50%;background:#DCE6D5;overflow:hidden;margin:0 auto 6px"><img src="icon/signal-icon-monochrome.svg" width="160" height="160" style="filter:invert(24%) sepia(14%) saturate(1200%) hue-rotate(70deg)"></div>테마 아이콘 (한 가지 색)</figure>
+</div>
+
+<h2>하지 않는 것</h2>
+<div class="grid donts">
+  <div class="card dont">램프 색을 버튼·장식에 쓰기</div>
+  <div class="card dont">켜짐을 초록·빨강 큰 띠나 매수·매도 버튼처럼</div>
+  <div class="card dont">축하 애니메이션, 폭죽, 진동</div>
+  <div class="card dont">그림자, 그라데이션 카드, 유리 효과</div>
+  <div class="card dont">지표선마다 다른 원색</div>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- signal 앱 아이콘 (iOS·스토어용, 꽉 찬 정사각형. 모서리는 OS가 깎는다)
+       뜻: 내 종목의 가격 선이 내가 정한 기준선에 닿는 순간, 램프 하나가 켜진다.
+       규칙: docs/design/ui-concept.md 6번 -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#2A251F"/>
+      <stop offset="1" stop-color="#1C1915"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#F0A63A" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F0A63A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- 기준선: 사용자가 정한 조건 -->
+  <line x1="150" y1="664" x2="874" y2="664" stroke="#F4F1EA" stroke-opacity="0.32" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 54"/>
+  <!-- 가격 선 -->
+  <polyline points="160,330 330,478 450,402 620,664" fill="none" stroke="#F4F1EA" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="620,664 864,360" fill="none" stroke="#F4F1EA" stroke-opacity="0.42" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 램프: 닿은 자리에서 켜진다 -->
+  <circle cx="620" cy="664" r="210" fill="url(#glow)"/>
+  <circle cx="620" cy="664" r="86" fill="#F0A63A"/>
+  <circle cx="620" cy="664" r="86" fill="none" stroke="#1C1915" stroke-width="18"/>
+</svg>

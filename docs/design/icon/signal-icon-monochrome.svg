@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 한 가지 색 아이콘 (안드로이드 13 테마 아이콘, 알림 작은 아이콘의 바탕).
+       색은 OS가 칠한다. 모양만 쓴다. 가운데 66% 안전 영역. -->
+  <g transform="translate(512 512) scale(0.70) translate(-512 -512)" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="160,330 330,478 450,402 620,664" stroke-width="64"/>
+    <polyline points="620,664 864,360" stroke-width="64" stroke-opacity="0.45"/>
+    <line x1="150" y1="664" x2="874" y2="664" stroke-width="24" stroke-dasharray="2 56"/>
+    <circle cx="620" cy="664" r="92" fill="#000" stroke="none"/>
+  </g>
+</svg>
