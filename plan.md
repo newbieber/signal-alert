@@ -9,7 +9,7 @@
 - 폴더, 매매법 이름: [server/docs/project.md](server/docs/project.md)
 - 후지모토 조건, 서버 스택: [server/README.md](server/README.md)
 - 회원 정보 조건: [accounts-privacy.md](accounts-privacy.md)
-- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙, 0014 UI 컨셉, 0015 실시간 대비
+- 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙, 0014 UI 컨셉, 0015 실시간 대비, 0016 시세 어댑터
 - 이름·포맷·커밋·API 규칙: [docs/conventions.md](docs/conventions.md)
 - UI 컨셉·색·아이콘: [docs/design/ui-concept.md](docs/design/ui-concept.md), 시안 [docs/design/concept-board.html](docs/design/concept-board.html)
 

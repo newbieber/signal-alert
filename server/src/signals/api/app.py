@@ -19,9 +19,9 @@ from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.market import SEOUL
 from signals.repositories.base import IdentitySource, MarketDataSource, Notifier
 from signals.repositories.google_identity import GoogleIdentity
+from signals.repositories.market_data import build_market_data
 from signals.repositories.slack import SlackNotifier
 from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
-from signals.repositories.toss import TossMarketData
 from signals.services.schedule import log, next_run, schedule_loop
 from signals.tasks import broker, configure, run_daily_check
 
@@ -36,7 +36,7 @@ def create_app(
     session_factory = make_session_factory(engine)
     get_session = session_dependency(session_factory)
     source = identity_source or GoogleIdentity(settings.google_client_id, settings.google_client_secret)
-    candles_from = market_data or TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
+    candles_from = market_data or build_market_data(settings)
     notify_to = notifier or SlackNotifier(settings.slack_webhook_url)
     lock = asyncio.Lock()
 

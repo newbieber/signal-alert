@@ -13,9 +13,9 @@ from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.repositories.base import Notifier
 from signals.repositories.console import ConsoleNotifier
+from signals.repositories.market_data import build_market_data
 from signals.repositories.slack import SlackNotifier
 from signals.repositories.symbol_repo import prepare_symbols
-from signals.repositories.toss import TossMarketData
 from signals.services.check_service import execute_check
 from signals.services.measure_service import execute_measure
 from signals.services.schedule import log
@@ -59,7 +59,7 @@ async def run_once_from_db(settings, notify: bool = True) -> None:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     await prepare_symbols(engine, settings.symbols_file)
-    source = TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
+    source = build_market_data(settings)
     notifier: Notifier = SlackNotifier(settings.slack_webhook_url) if notify else ConsoleNotifier(log)
     try:
         await execute_check(session_factory, source, notifier)
@@ -71,7 +71,7 @@ async def run_measure_from_db(settings, horizons: tuple[int, ...]) -> None:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     await prepare_symbols(engine, settings.symbols_file)
-    source = TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
+    source = build_market_data(settings)
     try:
         await execute_measure(session_factory, source, horizons)
     finally:

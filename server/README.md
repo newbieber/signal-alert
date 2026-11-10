@@ -105,6 +105,7 @@ curl -X POST http://127.0.0.1:8010/checks
 키와 웹훅 주소는 `.env`에만 둔다. `.env.example`을 복사해 값을 채운다. `.env`는 깃에 올라가지 않는다.
 
 ```
+SIGNAL_MARKET_DATA=toss
 SLACK_WEBHOOK_URL=
 TOSSINVEST_CLIENT_ID=
 TOSSINVEST_CLIENT_SECRET=
@@ -114,6 +115,8 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=
 ```
+
+`SIGNAL_MARKET_DATA`는 시세 출처다. 기본 `toss`이고 지금은 이 값만 된다. 다른 값을 넣으면 서버가 뜨기 전에 설정 오류로 멈춘다. 출처를 고르는 곳은 `repositories/market_data.py` 하나다 ([ADR-0016](../docs/adr/0016-market-data-adapters.md)).
 
 토스증권 허용 IP에 이 컴퓨터를 실행하는 곳의 공인 IP가 있어야 한다. 컴퓨터를 바꾸면 IP를 다시 등록한다.
 

@@ -2,6 +2,7 @@
 
 from datetime import time
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,6 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", populate_by_name=True)
 
+    # 시세 출처. 고를 수 있는 값은 어댑터가 있는 것만 둔다 (ADR-0016). KIS 어댑터가 생기면 "kis"를 더한다.
+    market_data_source: Literal["toss"] = Field(default="toss", validation_alias="SIGNAL_MARKET_DATA")
     slack_webhook_url: str = Field(validation_alias="SLACK_WEBHOOK_URL")
     tossinvest_client_id: str = Field(validation_alias="TOSSINVEST_CLIENT_ID")
     tossinvest_client_secret: str = Field(validation_alias="TOSSINVEST_CLIENT_SECRET")

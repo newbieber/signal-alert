@@ -7,6 +7,8 @@ base.py에 모양(Protocol)과 예외를 둔다. services는 base.py만 import�
 | AccountRepository  | account_repo.SqlAlchemyAccountRepository | RepositoryConflict |
 | IdentitySource     | google_identity.GoogleIdentity         | AccountError 계열  |
 | MarketDataSource   | toss.TossMarketData (다음 kis.py)      | MarketDataError    |
+
+시세 출처는 market_data.build_market_data가 설정 SIGNAL_MARKET_DATA로 고른다 (ADR-0016).
 | Notifier           | slack.SlackNotifier (다음 fcm.py)      | NotifyError        |
 
 tables.py는 SQLAlchemy 테이블이다. 도메인 모델과 분리하고, 구현이 행을 도메인 모델로 바꿔 돌려준다.
