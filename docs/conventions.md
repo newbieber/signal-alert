@@ -237,7 +237,7 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 
 | 대상 | 규칙 | 예 |
 | --- | --- | --- |
-| 테이블 | `snake_case` **복수형** 명사. SQL 예약어(`user`, `order`, `group`, `key`)는 피한다 | `members`, `candles`, `watchlist_items`, `method_settings` |
+| 테이블 | `snake_case` **복수형** 명사. SQL 예약어(`user`, `order`, `group`, `key`)는 피한다 | `members`, `daily_candles`, `watchlist_items`, `method_settings` |
 | 컬럼 | `snake_case`. 이름은 [용어집](#8-용어집)·API 필드와 같게 | `symbol`, `session_date`, `method` |
 | 기본키 | `id` (자연키를 쓸 때는 12-2) | |
 | 외래키 컬럼 | `가리키는_테이블의_단수_id` | `member_id` |
@@ -245,8 +245,8 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 | 날짜 | `..._date` | `session_date` |
 | 참·거짓 | 질문처럼 읽히게 (2번과 같음) | `processing_suspended`, `is_adjusted` |
 | 연결 테이블 (다대다) | 두 테이블 이름을 `단수_복수`로. 연결 자체가 뜻이 있으면 그 이름 | 회원 × 종목은 `member_symbols`보다 뜻이 드러나는 `watchlist_items` |
-| 테이블 클래스 (Python) | `단수형Row`, `repositories/tables.py` | `CandleRow` → `candles` |
-| 제약·인덱스 | 규칙으로 자동 생성 (`core/database.py`의 `NAMING_CONVENTION`) | `pk_candles`, `uq_members_provider_subject`, `fk_sessions_member_id_members`, `ix_sessions_member_id` |
+| 테이블 클래스 (Python) | `단수형Row`, `repositories/tables.py` | `DailyCandleRow` → `daily_candles` |
+| 제약·인덱스 | 규칙으로 자동 생성 (`core/database.py`의 `NAMING_CONVENTION`) | `pk_daily_candles`, `uq_members_provider_subject`, `fk_sessions_member_id_members`, `ix_sessions_member_id` |
 
 컬럼 이름에서 더 지킬 것:
 
@@ -262,16 +262,16 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 | 외래키 `fk_테이블_컬럼_가리키는테이블` | 자동 | 다른 테이블의 행을 가리키는 컬럼마다 |
 | 유일 `uq_테이블_컬럼들` | 자동 | 중복이 생기면 안 되는 조합마다 (`(member_id, symbol)`) |
 | 인덱스 `ix_테이블_컬럼들` | 자동 | 외래키 컬럼, 그리고 `WHERE`·`ORDER BY`에 자주 쓰는 컬럼. 쓰지 않는 인덱스는 만들지 않는다 (쓰기가 느려진다) |
-| 검사 `ck_테이블_이름` | **이름을 직접 준다** (`CheckConstraint("market in ('KR','US')", name="market")` → `ck_candles_market`) | 정해진 값만 들어가야 하는 컬럼 |
+| 검사 `ck_테이블_이름` | **이름을 직접 준다** (`CheckConstraint("market in ('KR','US')", name="market")` → `ck_daily_candles_market`) | 정해진 값만 들어가야 하는 컬럼 |
 
 - 기본키·유일 제약이 이미 그 컬럼들로 시작하면 같은 인덱스를 또 만들지 않는다. 앞쪽 컬럼으로도 찾을 수 있다.
-- 복합 인덱스는 **같다(`=`)로 찾는 컬럼을 앞에, 범위(`>`, `BETWEEN`)나 정렬 컬럼을 뒤에** 둔다. `candles`의 `(symbol, session_date)`는 "이 종목의 이 기간"으로 찾으므로 이 순서다.
+- 복합 인덱스는 **같다(`=`)로 찾는 컬럼을 앞에, 범위(`>`, `BETWEEN`)나 정렬 컬럼을 뒤에** 둔다. `daily_candles`의 `(symbol, session_date)`는 "이 종목의 이 기간"으로 찾으므로 이 순서다.
 - 이름은 63자를 넘기지 않는다 (PostgreSQL 63자, MySQL 64자 한도). 넘으면 인덱스·제약에 `name=`을 직접 준다.
 
 ### 12-2. 키
 
 - **회원과 묶인 데이터**(회원, 즐겨찾기, 수치, 기기, 알림 기록): 기본키는 `id`(UUID 문자열 36자). 중복을 막을 자연스러운 조합은 유일 제약으로 따로 건다 (예: `watchlist_items`의 `(member_id, symbol)`).
-- **회원과 상관없고 자연키가 분명한 데이터**(시세): 자연키를 기본키로 쓴다. `candles`는 `(symbol, session_date)`. 같은 날 봉을 다시 받으면 이 키로 덮어쓴다(upsert).
+- **회원과 상관없고 자연키가 분명한 데이터**(시세): 자연키를 기본키로 쓴다. `daily_candles`는 `(symbol, session_date)`. 같은 날 봉을 다시 받으면 이 키로 덮어쓴다(upsert). 분봉·초봉은 이 테이블에 넣지 않는다. 시각(UTC) 기준이라 키가 다르고 양이 수만 배라서, 실시간을 만들 때 시계열 저장소를 따로 정한다 ([ADR-0015](adr/0015-realtime-readiness.md)).
 - **기록이 계속 쌓이기만 하는 데이터**(접속기록): 정수 자동 증가 `id`.
 - 외래키는 선언한다. 회원을 지우는 일은 `erase()` 한 곳에서 명시적으로 한다 (cascade에만 맡기지 않는다).
 
@@ -333,7 +333,7 @@ UTC로 바꾸지 않는 것 두 가지. 둘 다 "순간"이 아니라서다.
 
 - 테이블을 바꾸는 일은 Alembic 마이그레이션 파일로만 한다. `create_all`은 Alembic을 넣을 때 걷어낸다 (ADR-0002).
 - 한 번 적용한 마이그레이션 파일은 고치지 않는다. 고칠 게 생기면 새 파일을 만든다.
-- 마이그레이션 메시지는 영어 짧은 문장: `create candles`, `add updated_at to members`.
+- 마이그레이션 메시지는 영어 짧은 문장: `create daily_candles`, `add updated_at to members`.
 - 테이블을 바꾸는 커밋에는 마이그레이션 파일을 같이 넣는다.
 
 ### 12-5. 개인정보
@@ -343,7 +343,7 @@ UTC로 바꾸지 않는 것 두 가지. 둘 다 "순간"이 아니라서다.
 
 ### 12-6. 지금 테이블과 다른 점
 
-2026-11-10 기준 이미 있는 테이블은 이 규칙과 세 군데가 다르다. Alembic을 넣을 때(plan 12번 3단계, `candles` 전에) 첫 마이그레이션들로 맞춘다.
+2026-11-10 기준 이미 있는 테이블은 이 규칙과 세 군데가 다르다. Alembic을 넣을 때(plan 12번 3단계, `daily_candles` 전에) 첫 마이그레이션들로 맞춘다.
 
 | 다른 점 | 지금 | 맞출 모양 |
 | --- | --- | --- |

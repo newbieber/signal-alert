@@ -37,7 +37,7 @@
 B와 D.
 
 - 용어집은 [conventions.md 8번](../conventions.md#8-용어집)이 원본이다. 새 용어는 코드에 쓰기 전에 거기 먼저 넣는다.
-- 매매법: API·DB·앱·웹은 `method`. 서버 Python 클래스는 `TradingMethod`. 지금의 `System`, `ready_systems()`, `system.py`는 4단계를 시작할 때 이름을 바꾸고, 그 커밋은 이름 변경만 담는다.
+- 매매법: API·DB·앱·웹은 `method`. 서버 Python 클래스는 `TradingMethod`. 바꿀 때 봉 단위 `interval`을 같이 둔다 ([ADR-0015](0015-realtime-readiness.md)). 지금의 `System`, `ready_systems()`, `system.py`는 4단계를 시작할 때 이름을 바꾸고, 그 커밋은 이름 변경만 담는다.
 - 켜짐은 `fired`, 처음 켜짐은 `newly_fired` 그대로 쓴다. 화면 문구만 "켜짐"이다.
 - 내 종목·즐겨찾기·담기는 코드에서 모두 `watchlist`(`add`, `remove`)다. 화면 문구는 "담기"로 맞춘다.
 

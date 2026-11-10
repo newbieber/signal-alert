@@ -47,6 +47,7 @@ B와 D. 규칙 전체는 [conventions.md 12번](../conventions.md#12-db)이 원�
 - 테이블 변경은 Alembic 마이그레이션으로만. 적용한 파일은 고치지 않는다.
 - 지금 테이블과 다른 세 군데(문자열 시각, 외래키, 제약 이름)는 Alembic을 넣을 때 첫 마이그레이션들로 맞춘다. `access_logs.member_id`는 `nullable`로 바꾸고 빈 문자열 대신 `NULL`을 쓴다.
 - plan.md 9번 초안 이름 `settings`·`watchlist`는 복수형 규칙에 맞춰 `method_settings`·`watchlist_items`로 쓴다.
+- (2026-11-10 덧붙임) 이 ADR의 `candles`는 [ADR-0015](0015-realtime-readiness.md)에서 `daily_candles`로 이름을 정했다.
 
 ## 이유
 
