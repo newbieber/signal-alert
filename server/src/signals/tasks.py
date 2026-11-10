@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from taskiq import InMemoryBroker
 
-from signals.repositories.base import MarketDataSource, Notifier
+from signals.services.ports import MarketDataSource, Notifier
 
 broker = InMemoryBroker(await_inplace=True)
 

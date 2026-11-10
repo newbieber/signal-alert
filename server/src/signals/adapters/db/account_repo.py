@@ -6,10 +6,10 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from signals.adapters.db.tables import AccessLogRow, MemberRow, SessionRow
 from signals.core.clock import to_utc
 from signals.domain.accounts.membership import AccessRecord, Member
-from signals.repositories.base import RepositoryConflict
-from signals.repositories.tables import AccessLogRow, MemberRow, SessionRow
+from signals.services.ports import RepositoryConflict
 
 
 def stamp(value: datetime) -> str:

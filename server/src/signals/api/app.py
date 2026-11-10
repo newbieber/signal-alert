@@ -11,17 +11,17 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
+from signals.adapters.identity.google import GoogleIdentity
+from signals.adapters.market_data import build_market_data
+from signals.adapters.notify.slack import SlackNotifier
 from signals.api.deps import session_dependency
 from signals.api.v1.accounts import account_router
 from signals.api.v1.schemas import CheckResponse, HealthResponse, LocalSchedule
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.market import SEOUL
-from signals.repositories.base import IdentitySource, MarketDataSource, Notifier
-from signals.repositories.google_identity import GoogleIdentity
-from signals.repositories.market_data import build_market_data
-from signals.repositories.slack import SlackNotifier
-from signals.repositories.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
+from signals.services.ports import IdentitySource, MarketDataSource, Notifier
 from signals.services.schedule import CHECK_AT, log, next_run, schedule_loop
 from signals.tasks import broker, configure, run_daily_check
 

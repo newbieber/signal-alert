@@ -70,7 +70,8 @@
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
 | 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy를 모른다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고 판정 결과를 구조(`Evaluation`)로 돌려준다. 글의 틀(지표 읽기 `Indicator.reading`, 조건 설명 `Condition.detail`)도 매매법이 선언하고, `checking/report.py`는 그 틀에 숫자를 넣고 종목·날짜·종가만 붙인다. 매매법이 늘어도 report.py는 그대로다. |
-| 저장소 | `repositories` | `base.py`에 모양(Protocol) 다섯 개를 둔다. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. 토스·슬랙·구글·SQLAlchemy 테이블이 그 모양을 구현한다. |
+| 모양 | `services/ports.py` | 모양(Protocol) 다섯 개. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. |
+| 어댑터 | `adapters` | 그 모양의 구현. `db/`(SQLAlchemy 저장소·테이블), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
 | 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내고, 매일 시각에 작업을 넣는다. 저장소와 바깥 출처는 `base.py`의 모양으로만 안다. 어느 구현을 쓸지는 `create_app`과 `cli`가 정한다. 테스트가 import 줄을 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
@@ -126,7 +127,7 @@ GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=
 ```
 
-`SIGNAL_MARKET_DATA`는 시세 출처다. 기본 `toss`이고 지금은 이 값만 된다. 다른 값을 넣으면 서버가 뜨기 전에 설정 오류로 멈춘다. 출처를 고르는 곳은 `repositories/market_data.py` 하나다 ([ADR-0016](../docs/adr/0016-market-data-adapters.md)).
+`SIGNAL_MARKET_DATA`는 시세 출처다. 기본 `toss`이고 지금은 이 값만 된다. 다른 값을 넣으면 서버가 뜨기 전에 설정 오류로 멈춘다. 출처를 고르는 곳은 `adapters/market_data/__init__.py`의 `build_market_data` 하나다 ([ADR-0016](../docs/adr/0016-market-data-adapters.md)).
 
 토스증권 허용 IP에 이 컴퓨터를 실행하는 곳의 공인 IP가 있어야 한다. 컴퓨터를 바꾸면 IP를 다시 등록한다.
 

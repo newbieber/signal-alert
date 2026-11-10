@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
 from signals.api.v1.schemas import (
     AccessItem,
     LoginRequest,
@@ -28,9 +29,8 @@ from signals.domain.accounts.membership import (
     assert_redirect,
 )
 from signals.domain.accounts.policy import privacy_document
-from signals.repositories.account_repo import SqlAlchemyAccountRepository
-from signals.repositories.base import IdentitySource
 from signals.services.account_service import AccountService
+from signals.services.ports import IdentitySource
 
 
 def _member_body(member: Member, access: tuple[AccessRecord, ...]) -> MemberResponse:

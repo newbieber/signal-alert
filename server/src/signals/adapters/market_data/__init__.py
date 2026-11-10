@@ -4,9 +4,9 @@ create_app과 cli는 이 함수만 부른다. 어댑터를 하나 더할 때 고
 config.py의 고를 수 있는 값, 이 파일의 분기, 새 어댑터 파일 셋이다.
 """
 
+from signals.adapters.market_data.toss import TossMarketData
 from signals.core.config import Settings
-from signals.repositories.base import MarketDataSource
-from signals.repositories.toss import TossMarketData
+from signals.services.ports import MarketDataSource
 
 
 def build_market_data(settings: Settings) -> MarketDataSource:

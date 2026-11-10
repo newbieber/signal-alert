@@ -202,7 +202,7 @@ Co-Authored-By: ... (Claude가 쓴 커밋만)
 ## 10. 로그·오류
 
 - 로그와 오류 메시지에 **이메일, 토큰, 구글 사용자 번호를 남기지 않는다** ([accounts-privacy.md](../accounts-privacy.md)).
-- 바깥 출처의 예외는 `repositories/base.py`의 예외(`MarketDataError`, `NotifyError`, `RepositoryConflict`)로 감싸서 올린다 (ADR-0002).
+- 바깥 출처의 예외는 `services/ports.py`의 예외(`MarketDataError`, `NotifyError`, `RepositoryConflict`)로 감싸서 올린다 (ADR-0002).
 - 사용자에게 보이는 문구는 한국어 한 문장, 무엇을 하면 되는지까지. "오류가 발생했습니다"만 쓰지 않는다.
 - 알림·화면 문구에 "사라", "추천", "기회"를 쓰지 않는다 (plan.md 10번).
 
@@ -245,7 +245,7 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 | 날짜 | `..._date` | `session_date` |
 | 참·거짓 | 질문처럼 읽히게 (2번과 같음) | `processing_suspended`, `is_adjusted` |
 | 연결 테이블 (다대다) | 두 테이블 이름을 `단수_복수`로. 연결 자체가 뜻이 있으면 그 이름 | 회원 × 종목은 `member_symbols`보다 뜻이 드러나는 `watchlist_items` |
-| 테이블 클래스 (Python) | `단수형Row`, `repositories/tables.py` | `DailyCandleRow` → `daily_candles` |
+| 테이블 클래스 (Python) | `단수형Row`, `adapters/db/tables.py` | `DailyCandleRow` → `daily_candles` |
 | 제약·인덱스 | 규칙으로 자동 생성 (`core/database.py`의 `NAMING_CONVENTION`) | `pk_daily_candles`, `uq_members_provider_subject`, `fk_sessions_member_id_members`, `ix_sessions_member_id` |
 
 컬럼 이름에서 더 지킬 것:
@@ -296,7 +296,7 @@ DB에 남는 이름과 모양은 파이썬 관례가 아니라 SQL 관례를 따
 
 | 들어오는 곳 | 하는 일 | 코드 |
 | --- | --- | --- |
-| 바깥 출처 (토스, 구글, 나중 KIS) | 받은 시각을 `to_utc()`로 바꾼다. 시간대가 없으면 그 출처의 예외(`MarketDataError` 등)로 올린다 | `repositories/toss.py`의 `parse_candles` |
+| 바깥 출처 (토스, 구글, 나중 KIS) | 받은 시각을 `to_utc()`로 바꾼다. 시간대가 없으면 그 출처의 예외(`MarketDataError` 등)로 올린다 | `adapters/market_data/toss.py`의 `parse_candles` |
 | API 요청 (앱·웹이 보낸 시각) | 요청 스키마의 시각 칸은 Pydantic `AwareDatetime`(시간대 없으면 422)으로 받고 `to_utc()`로 바꾼다 | `api/v1/schemas.py` (시각을 받는 요청이 생길 때) |
 | 서버가 만드는 "지금" | `datetime.now(UTC)` 또는 `now_utc()` | `core/clock.py` |
 | DB 쓰기 | `UtcDateTime` 컬럼이 마지막으로 막는다 | `core/database.py` |

@@ -8,11 +8,11 @@ import pytest
 from sqlalchemy import Column, Integer, MetaData, Table, insert, select
 from sqlalchemy.exc import StatementError
 
+from signals.adapters.db.account_repo import stamp
+from signals.adapters.market_data import toss
+from signals.adapters.market_data.toss import TossError
 from signals.core.clock import NaiveDatetimeError, to_utc
 from signals.core.database import UtcDateTime, make_engine
-from signals.repositories import toss
-from signals.repositories.account_repo import stamp
-from signals.repositories.toss import TossError
 
 SEOUL = ZoneInfo("Asia/Seoul")
 

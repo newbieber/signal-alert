@@ -6,7 +6,7 @@ import httpx
 
 from signals.core.clock import NaiveDatetimeError, to_utc
 from signals.domain.checking.market import Candle
-from signals.repositories.base import MarketDataError
+from signals.services.ports import MarketDataError
 
 TOKEN_URL = "https://openapi.tossinvest.com/oauth2/token"
 CANDLE_URL = "https://openapi.tossinvest.com/api/v1/candles"

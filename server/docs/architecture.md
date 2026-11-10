@@ -25,7 +25,7 @@ flowchart TD
         SCHED["schedule.py<br/>매일 07:10"]
     end
 
-    subgraph shapes["repositories/base.py — 모양(Protocol)"]
+    subgraph shapes["services/ports.py — 모양(Protocol)"]
         P1["SymbolRepository"]
         P2["AccountRepository"]
         P3["IdentitySource"]
@@ -33,12 +33,12 @@ flowchart TD
         P5["Notifier"]
     end
 
-    subgraph impl["repositories — 구현"]
-        R1["symbol_repo.py<br/>SQLAlchemy"]
-        R2["account_repo.py<br/>SQLAlchemy"]
-        R3["google_identity.py<br/>httpx"]
-        R4["toss.py (다음 kis.py)<br/>httpx"]
-        R5["slack.py · console.py (다음 fcm.py)<br/>httpx"]
+    subgraph impl["adapters — 구현"]
+        R1["db/symbol_repo.py<br/>SQLAlchemy"]
+        R2["db/account_repo.py<br/>SQLAlchemy"]
+        R3["identity/google.py<br/>httpx"]
+        R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
+        R5["notify/slack.py · console.py (다음 fcm.py)<br/>httpx"]
     end
 
     subgraph domain["domain — 순수 파이썬"]
@@ -153,18 +153,18 @@ sequenceDiagram
 
 세 선택지는 ADR-0002의 표에 있다. A(계층형 유지)를 고른 이유는 다섯이다.
 
-**첫째, 방향이 이미 맞았다.** 2026-11-05 코드를 읽었을 때 domain은 프레임워크를 몰랐고 시세는 `MarketDataSource` 뒤에 있었다. B(Hexagonal)의 핵심은 "안쪽이 모양을 선언하고 바깥이 구현한다"인데, 그 핵심은 이미 하고 있었다. B로 바꾸면 `repositories/base.py`가 `domain/ports/`로, `repositories/`가 `adapters/`로 이름이 바뀌지만 import 그래프는 같다. 이름을 바꾸는 데 드는 시간이 얻는 것보다 컸다.
+**첫째, 방향이 이미 맞았다.** 2026-11-05 코드를 읽었을 때 domain은 프레임워크를 몰랐고 시세는 `MarketDataSource` 뒤에 있었다. B(Hexagonal)의 핵심은 "안쪽이 모양을 선언하고 바깥이 구현한다"인데, 그 핵심은 이미 하고 있었다. B로 바꾸면 `repositories/base.py`가 `domain/ports/`로, `repositories/`가 `adapters/`로 이름이 바뀌지만 import 그래프는 같다. 이름을 바꾸는 데 드는 시간이 얻는 것보다 컸다. (2026-11-10 다시 봄: 폴더 이름이 헷갈린다는 질문과 규칙 위반이 나와, 이름만 B 쪽으로 바꿨다. `repositories/base.py` → `services/ports.py`, `repositories/` → `adapters/`. import 그래프는 그대로다 — [ADR-0020](../../docs/adr/0020-adapters-and-ports.md).)
 
 **둘째, 다음 단계에서 어느 층이 바뀌는지 미리 보인다.** plan.md 12번 순서를 층에 대보면 이렇다.
 
 | 단계 | 할 일 | 바뀌는 층 |
 | --- | --- | --- |
-| 1 | KIS로 바꾸고 일봉 저장 | repositories에 `kis.py`, `candle_repo.py` 추가. services는 `CandleRepository` 모양만 추가 |
-| 2 | 매매법 수치 저장 | domain은 이미 `Parameter` 선언. repositories에 `settings_repo.py`, api에 `/v1/settings` |
-| 3 | 즐겨찾기 | repositories에 `watchlist_repo.py`, api에 `/v1/watchlist` |
+| 1 | KIS로 바꾸고 일봉 저장 | adapters에 `market_data/kis.py`, `db/candle_repo.py` 추가. services는 `CandleRepository` 모양만 추가 |
+| 2 | 매매법 수치 저장 | domain은 이미 `Parameter` 선언. adapters에 `db/settings_repo.py`, api에 `/v1/settings` |
+| 3 | 즐겨찾기 | adapters에 `db/watchlist_repo.py`, api에 `/v1/watchlist` |
 | 4 | 회원별 검사 | services `check_service`만 바뀜. domain `evaluate`는 이미 `overrides`를 받음 |
 | 5 | 차트 | api에 `/v1/symbols/{symbol}/chart`. domain `Evaluation`을 날짜마다 돌림 |
-| 6 | 푸시 | repositories에 `fcm.py`. services는 `Notifier` 그대로 |
+| 6 | 푸시 | adapters에 `notify/fcm.py`. services는 `Notifier` 그대로 |
 
 여섯 단계 모두 domain과 services의 모양이 바뀌지 않는다. 바뀌는 것은 구현 파일 추가와 경로 추가다. C(기능별 모듈)는 폴더가 요구사항과 1:1이라 보기 좋지만, 4단계 하나가 candles·settings·watchlist·devices·alerts 다섯 저장소를 다 읽는다. 다섯 모듈에 걸치는 유스케이스가 있으면 세로 경계가 종이 위에서만 산다.
 

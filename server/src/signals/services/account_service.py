@@ -19,7 +19,7 @@ from signals.domain.accounts.membership import (
     assert_can_login,
     assert_can_signup,
 )
-from signals.repositories.base import AccountRepository, RepositoryConflict
+from signals.services.ports import AccountRepository, RepositoryConflict
 
 
 def utcnow() -> datetime:

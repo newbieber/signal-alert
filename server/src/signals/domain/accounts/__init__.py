@@ -6,5 +6,5 @@
 - policy.py: 처리방침 문장. GET /v1/privacy가 그대로 내보낸다.
 - login_providers.py: 기기 지역에 따른 로그인 버튼 순서.
 
-공급자에게 코드를 확인받는 일은 여기서 하지 않는다. 그 모양은 repositories/base.py의 IdentitySource다.
+공급자에게 코드를 확인받는 일은 여기서 하지 않는다. 그 모양은 services/ports.py의 IdentitySource다.
 """

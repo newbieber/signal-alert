@@ -8,12 +8,12 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository
 from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import SEOUL, completed_candles, market_of
 from signals.domain.checking.measure import DEFAULT_HORIZONS, measure, table_lines
 from signals.domain.checking.system import System
-from signals.repositories.base import MarketDataError, MarketDataSource
-from signals.repositories.symbol_repo import SqlAlchemySymbolRepository
+from signals.services.ports import MarketDataError, MarketDataSource
 from signals.services.schedule import log
 
 

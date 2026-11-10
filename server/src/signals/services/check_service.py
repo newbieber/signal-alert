@@ -13,12 +13,12 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository
 from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
 from signals.domain.checking.report import alert_text, log_lines, price
 from signals.domain.checking.system import System
-from signals.repositories.base import MarketDataError, MarketDataSource, Notifier, NotifyError
-from signals.repositories.symbol_repo import SqlAlchemySymbolRepository
+from signals.services.ports import MarketDataError, MarketDataSource, Notifier, NotifyError
 from signals.services.schedule import log
 
 

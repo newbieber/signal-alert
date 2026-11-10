@@ -3,9 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
+from signals.adapters.market_data import build_market_data
+from signals.adapters.market_data.toss import TossMarketData
 from signals.core.config import Settings
-from signals.repositories.market_data import build_market_data
-from signals.repositories.toss import TossMarketData
 
 
 def _settings(**overrides) -> Settings:

@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from signals.domain.checking.market import Candle
-from signals.repositories.base import MarketDataError, NotifyError
 from signals.services.check_service import run_once
+from signals.services.ports import MarketDataError, NotifyError
 
 NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
 
@@ -108,7 +108,7 @@ def test_condition_that_was_already_on_yesterday_is_logged_not_sent():
 
 
 def test_console_notifier_writes_instead_of_sending():
-    from signals.repositories.console import ConsoleNotifier
+    from signals.adapters.notify.console import ConsoleNotifier
 
     written: list[str] = []
     lines = _run(FakeMarketData(first_drop=True), ConsoleNotifier(written.append), symbols=("SOXL",))

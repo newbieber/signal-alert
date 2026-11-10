@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 비동기 엔진. 테이블 정의는 repositories가 한다.
+"""SQLAlchemy 2.0 비동기 엔진. 테이블 정의는 adapters/db/tables.py가 한다.
 
 DB 컨벤션은 docs/conventions.md 12번, 고른 이유는 docs/adr/0011-db-conventions.md.
 """

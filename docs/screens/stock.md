@@ -116,7 +116,7 @@ home.md 6-1을 그대로 따른다. 이 화면에서 특히:
 | `GET /v1/symbols/{symbol}/chart?method=` | 일봉 5년치, 매매법 지표 값, 과거에 켜진 날과 조건. `method` 없으면 일봉만 | plan 9번 그대로. 수치는 로그인한 사람의 것, 없으면 기본값 |
 | `POST·DELETE /v1/watchlist` | 담기·빼기·매매법 적용 | plan 9번 그대로 |
 
-- 시세 받기는 `repositories`의 `MarketDataSource`만 한다 (plan 8번). 차트 API가 토스를 직접 부르지 않는다.
+- 시세 받기는 `adapters/market_data`의 `MarketDataSource` 구현만 한다 (plan 8번). 차트 API가 토스를 직접 부르지 않는다.
 - 차트 응답의 지표·켜진 날은 서버가 계산한다. 앱은 그리기만 한다. 계산 규칙이 두 곳(서버, 앱)에 생기지 않게.
 
 ## 8. 웹에서는

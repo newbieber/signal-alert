@@ -7,6 +7,9 @@ from datetime import UTC, datetime
 import httpx
 from fastapi.testclient import TestClient
 
+from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
+from signals.adapters.db.tables import MemberRow
+from signals.adapters.identity.google import GoogleIdentity, identity_from_id_token
 from signals.api.app import create_app
 from signals.core.database import Base, make_engine, make_session_factory
 from signals.domain.accounts.membership import (
@@ -23,9 +26,6 @@ from signals.domain.accounts.membership import (
     VerifiedIdentity,
     alerts_allowed,
 )
-from signals.repositories.account_repo import SqlAlchemyAccountRepository
-from signals.repositories.google_identity import GoogleIdentity, identity_from_id_token
-from signals.repositories.tables import MemberRow
 from signals.services.account_service import AccountService, token_hash
 from tests.test_http import _settings, _skip_schedule
 

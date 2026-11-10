@@ -5,8 +5,8 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from signals.adapters.db.tables import SymbolRow
 from signals.core.database import make_session_factory
-from signals.repositories.tables import SymbolRow
 
 
 class SqlAlchemySymbolRepository:

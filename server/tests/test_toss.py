@@ -5,9 +5,9 @@ import asyncio
 import httpx
 import pytest
 
-from signals.repositories import toss
-from signals.repositories.base import MarketDataError
-from signals.repositories.toss import TossError, TossMarketData
+from signals.adapters.market_data import toss
+from signals.adapters.market_data.toss import TossError, TossMarketData
+from signals.services.ports import MarketDataError
 
 
 def _source() -> TossMarketData:

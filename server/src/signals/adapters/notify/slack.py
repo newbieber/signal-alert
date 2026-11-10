@@ -2,7 +2,7 @@
 
 import httpx
 
-from signals.repositories.base import NotifyError
+from signals.services.ports import NotifyError
 
 
 class SlackError(NotifyError):

@@ -7,17 +7,17 @@ import uvicorn
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
+from signals.adapters.db.symbol_repo import prepare_symbols
+from signals.adapters.market_data import build_market_data
+from signals.adapters.notify.console import ConsoleNotifier
+from signals.adapters.notify.slack import SlackNotifier
 from signals.api.app import create_app
 from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
-from signals.repositories.base import Notifier
-from signals.repositories.console import ConsoleNotifier
-from signals.repositories.market_data import build_market_data
-from signals.repositories.slack import SlackNotifier
-from signals.repositories.symbol_repo import prepare_symbols
 from signals.services.check_service import execute_check
 from signals.services.measure_service import execute_measure
+from signals.services.ports import Notifier
 from signals.services.schedule import log
 
 

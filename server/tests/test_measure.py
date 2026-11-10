@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from signals.domain.checking.chart.fujimoto import SYSTEM
 from signals.domain.checking.market import Candle
 from signals.domain.checking.measure import measure, table_lines
-from signals.repositories.base import MarketDataError
 from signals.services.measure_service import run_measure
+from signals.services.ports import MarketDataError
 
 START = datetime(2026, 1, 5, tzinfo=UTC)
 

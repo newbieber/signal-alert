@@ -5,8 +5,8 @@ import asyncio
 import httpx
 import pytest
 
-from signals.repositories.base import NotifyError
-from signals.repositories.slack import SlackNotifier
+from signals.adapters.notify.slack import SlackNotifier
+from signals.services.ports import NotifyError
 
 
 def _send(status: int) -> dict:
