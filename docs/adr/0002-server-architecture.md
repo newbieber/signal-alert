@@ -2,7 +2,7 @@
 
 > (선택) English one-liner:
 
-- 상태: 결정됨
+- 상태: 결정됨. 2026-11-10 [ADR-0020](0020-adapters-and-ports.md)에서 폴더 이름을 B(포트·어댑터) 쪽으로 바꿨다. 계층 구조와 의존 방향은 그대로라서, 지금 구조는 "계층형 + 포트·어댑터"다
 - 날짜: 2026-11-05
 - 관련: [plan.md](../../plan.md) 12번 만드는 순서, [ADR-0001](0001-market-data-source.md), [server/README.md](../../server/README.md) 폴더 표
 
@@ -32,7 +32,7 @@
 A. 다섯 계층을 유지하면서 다음 네 가지를 한다. 1~3은 2026-11-05에 마쳤다.
 
 1. **판정 결과를 구조화된 데이터로 돌려준다.** `domain/checking/system.py`의 `System`이 바꿀 수 있는 수치(`Parameter`)와 조건(`Condition`)을 선언하고, `evaluate(symbol, candles, overrides)`가 `Evaluation`(조건별 `ConditionResult`: 키, 매수·매도, 켜짐, 값, 계산 불가 이유)을 돌려준다. 문장은 `domain/checking/report.py`가 만든다. 사용자가 바꾼 수치는 `overrides`로 받아 기본값을 덮어쓴다.
-2. **외부 연동 인터페이스는 `repositories/base.py` 한 곳에 둔다.** (2026-11-10 위치 변경: `services/ports.py`, 구현체는 `adapters/` — [ADR-0020](0020-adapters-and-ports.md)) `SymbolRepository`, `AccountRepository`(commit·rollback 포함), `IdentitySource`, `MarketDataSource`, `Notifier`. 예외도 `RepositoryConflict`, `MarketDataError`, `NotifyError` 셋으로 감싸서 올린다. services는 이 인터페이스만 import하고, 어느 구현체를 쓸지는 조립 지점인 `create_app`과 `cli`에서 한 번 정해 주입한다. services의 import 줄은 테스트로 검사한다.
+2. **외부 연동 인터페이스는** `repositories/base.py` **한 곳에 둔다.** (2026-11-10 위치 변경: `services/ports.py`,zj 구현체는 `adapters/` — [ADR-0020](0020-adapters-and-ports.md)) `SymbolRepository`, `AccountRepository`(commit·rollback 포함), `IdentitySource`, `MarketDataSource`, `Notifier`. 예외도 `RepositoryConflict`, `MarketDataError`, `NotifyError` 셋으로 감싸서 올린다. services는 이 인터페이스만 import하고, 어느 구현체를 쓸지는 조립 지점인 `create_app`과 `cli`에서 한 번 정해 주입한다. services의 import 줄은 테스트로 검사한다.
 3. **외부 HTTP 호출은 httpx 비동기로 통일한다.** 토스·슬랙을 바꿨고, 스레드로 감싸던 코드가 사라지면서 `run_once`도 async가 됐다. 구현체는 `http: httpx.AsyncClient | None`을 받으므로 테스트에서 `MockTransport`를 넣을 수 있다.
 4. **candles 테이블을 만들기 전에 Alembic을 넣는다.** plan.md 12번 1단계의 첫 작업으로 한다. 그때 `create_all`을 걷어내고, 기존 `signal.db`는 `stamp head`로 맞춘다.
 
@@ -40,8 +40,7 @@ A. 다섯 계층을 유지하면서 다음 네 가지를 한다. 1~3은 2026-11-
 
 그림과 다섯 가지 이유는 [server/docs/architecture.md](../../server/docs/architecture.md) 4절에 있다. 요약하면 이렇다. 의존 방향이 이미 맞아서 B로 가도 이름만 바뀐다. plan 12번의 여섯 단계 어디에서도 domain·services의 구조는 바뀌지 않는다. `create_app` 인자 세 개만으로 외부 연동을 모두 가짜로 바꿀 수 있다. 혼자 쓰는 첫 버전이라 이력서에 남을 숫자는 기능에서 나온다. 나중에 B나 C로 가더라도 코드를 옮기면 되지 다시 짤 필요는 없다.
 
-> 내 말로 다시 쓰기. 위 문서를 읽고 "왜 Hexagonal을 안 썼나"에 답하는 두 문장을 여기 적는다.
->
+> 어떤 곳에서 어떤걸 사용하는지 쉽게 이해하고 판단하기 위해.
 
 ## 트레이드오프
 
