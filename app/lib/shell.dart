@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// 하단 탭 세 개. 탭마다 자기 화면 쌓임을 따로 가진다 (StatefulShellRoute).
-/// 종목 상세로 들어가도 탭은 남고, 다른 탭에 갔다 와도 쌓인 화면이 그대로다.
+/// 하단 탭 세 개. StatefulShellRoute로 탭마다 화면 스택을 따로 유지하므로
+/// 종목 상세로 들어가도 탭이 남고, 다른 탭에 다녀와도 쌓인 화면이 그대로 있다.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
 

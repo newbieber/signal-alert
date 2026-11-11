@@ -1,7 +1,7 @@
-"""Taskiq 작업. 기본 브로커는 프로세스 안 메모리다.
+"""Taskiq 작업. 지금은 프로세스 메모리 안에서 도는 기본 브로커(InMemoryBroker)를 쓴다.
 
-await_inplace=True라서 .kiq()는 같은 프로세스에서 바로 실행된다. 즉 지금은 함수 호출과 같다.
-실제 브로커를 붙일지는 ADR-0002 "다시 볼 때"에 있다.
+await_inplace=True라서 .kiq()를 부르면 같은 프로세스에서 바로 실행되므로, 지금은 함수를 직접 부르는 것과 같다.
+실제 브로커를 붙일지는 ADR-0002 "다시 볼 때"에서 다룬다.
 """
 
 from dataclasses import dataclass

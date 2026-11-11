@@ -1,4 +1,4 @@
-"""SlackNotifier는 Notifier 구현이다. 200이 아니면 NotifyError."""
+"""SlackNotifier는 Notifier 포트의 어댑터로, 응답이 200이 아니면 NotifyError를 던진다."""
 
 import asyncio
 

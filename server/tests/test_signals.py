@@ -1,4 +1,4 @@
-"""후지모토 판정은 구조를 돌려주고, 글은 report가 만든다."""
+"""후지모토 판정은 구조화된 데이터를 돌려주고, 알림 문장은 report가 만든다."""
 
 from datetime import UTC, datetime
 
@@ -92,7 +92,7 @@ def test_user_threshold_changes_the_verdict(monkeypatch):
 
 
 def _flat_then_drop(flat_days: int) -> list[Candle]:
-    """며칠 같은 값이다가 마지막 날 떨어진다. 떨어진 날 RSI는 0, 그 전날은 100(손실 없음) 또는 계산 불가."""
+    """며칠 같은 값을 유지하다가 마지막 날 떨어지는 일봉을 만든다. 떨어진 날 RSI는 0이고, 그 전날은 100(손실 없음)이거나 계산할 수 없다."""
     return [_candle(50.0)] * flat_days + [_candle(40.0)]
 
 
@@ -150,7 +150,7 @@ def test_in_sequence_requires_rsi_then_macd_then_ichimoku_today():
     assert in_sequence([0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0], True) == (True, 1, 1)
     # MACD가 RSI보다 먼저만 켜졌으면 순서 아님
     assert in_sequence([0, 0, 0, 0, 1, 0, 0], [0, 1, 0, 0, 0, 0, 0], True) == (False, 1, 0)
-    # 같은 날 셋 다 켜지면 순서로 친다
+    # 같은 날 셋 다 켜져도 순서가 맞는 것으로 본다
     assert in_sequence([0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1], True) == (True, 1, 1)
     # 오늘 일목이 아니면 아님
     assert in_sequence([1, 0, 0], [0, 1, 0], False) == (False, 1, 1)
@@ -159,7 +159,7 @@ def test_in_sequence_requires_rsi_then_macd_then_ichimoku_today():
 
 
 def test_sequence_window_is_a_user_parameter(monkeypatch):
-    """창을 1일로 좁히면 오늘 RSI·MACD·일목이 다 켜진 날만 종합 매수다."""
+    """창을 1일로 좁히면 오늘 RSI·MACD·일목이 모두 켜진 날만 종합 매수로 본다."""
     _fake_indicators(monkeypatch, rsi_value=28.0)
     candles = [_candle(50)] * 80
     wide = evaluate("SOXL", candles)

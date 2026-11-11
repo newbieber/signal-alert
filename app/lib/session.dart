@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:signal_app/account_api.dart';
 
-/// 로그인 상태. 라우터가 이 값을 듣고(refreshListenable) 로그인 화면, 첫 실행 안내, 탭 틀 사이를 오간다.
+/// 로그인 상태. 라우터가 refreshListenable로 이 값의 변화를 구독해 로그인 화면, 첫 실행 안내, 탭 틀 사이를 오간다.
 ///
-/// 미리보기는 개발용 입구(`--dart-define=SIGNAL_DEV_SHELL=true`)로 들어온 상태다. 토큰이 없어서
-/// 서버를 부르는 화면은 "로그인이 필요합니다"를 보인다.
+/// 미리보기는 개발용 입구(`--dart-define=SIGNAL_DEV_SHELL=true`)로 들어온 상태라 토큰이 없으므로,
+/// 서버를 호출하는 화면에는 "로그인이 필요합니다"를 보여 준다.
 class SessionStore extends ChangeNotifier {
   String _token = '';
   Member? _member;
@@ -17,7 +17,7 @@ class SessionStore extends ChangeNotifier {
   bool get needsIntro => _needsIntro;
   bool get signedIn => _preview || (_token.isNotEmpty && _member != null);
 
-  /// 가입 직후면 [firstTime]을 켠다. 첫 실행 안내를 한 번 보인다 (docs/screens/home.md 5번).
+  /// 가입 직후에는 [firstTime]을 true로 넘겨 첫 실행 안내를 한 번 보여 준다 (docs/screens/home.md 5번).
   void signIn(String token, Member member, {required bool firstTime}) {
     _token = token;
     _member = member;
@@ -26,7 +26,7 @@ class SessionStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 미리보기에서도 첫 실행 안내를 볼 수 있게 한 번 보인다.
+  /// 미리보기에서도 첫 실행 안내를 확인할 수 있도록 한 번 보여 준다.
   void enterPreview() {
     _token = '';
     _member = null;

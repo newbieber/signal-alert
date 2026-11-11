@@ -1,4 +1,4 @@
-"""시세 출처는 설정 값 하나로 고른다. 어댑터가 없는 값은 서버가 뜨기 전에 막는다."""
+"""시세 출처는 설정 값 하나로 고르고, 어댑터가 없는 값이면 서버가 뜨기 전에 막는다."""
 
 import pytest
 from pydantic import ValidationError

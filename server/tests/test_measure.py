@@ -1,4 +1,4 @@
-"""개발용 측정. 처음 켜진 날만 세고, 산 값은 다음 날 시가, N일 뒤 종가로 수익률을 낸다."""
+"""개발용 측정: 처음 켜진 날만 세고, 다음 날 시가에 산 것으로 보고 N일 뒤 종가로 수익률을 계산한다."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -33,7 +33,7 @@ def _stat(result, key: str):
 
 
 def test_rsi_buy_fires_once_then_price_recovers():
-    # 15일 같다가 16일째 떨어지면 그날 RSI 0으로 처음 켜진다. 그 뒤 25일 오른다.
+    # 15일 동안 같다가 16일째 떨어지면 그날 RSI가 0이 되어 처음 켜지고, 그 뒤 25일 동안 오른다.
     closes = [50.0] * 15 + [40.0] + [41.0 + day for day in range(25)]
     candles = _candles(closes)
     result = measure(SYSTEM, "SOXL", candles, horizons=(5, 20))
@@ -50,7 +50,7 @@ def test_rsi_buy_fires_once_then_price_recovers():
 
 
 def test_ongoing_days_count_as_fired_but_not_new():
-    closes = [100.0 - day for day in range(1, 41)]  # 매일 내려가면 RSI 0이 계속
+    closes = [100.0 - day for day in range(1, 41)]  # 매일 내려가면 RSI가 계속 0이다
     result = measure(SYSTEM, "SOXL", _candles(closes))
     rsi_buy = _stat(result, "rsi_buy")
     assert rsi_buy.new_days == 1
@@ -58,7 +58,7 @@ def test_ongoing_days_count_as_fired_but_not_new():
 
 
 def test_sell_condition_hits_when_price_falls():
-    # 15일 같다가 올라서 RSI 100(매도) → 그 뒤 내려가면 매도 적중
+    # 15일 동안 같다가 오르면 RSI 100(매도) → 그 뒤 내려가면 매도 적중
     closes = [50.0] * 15 + [60.0] + [59.0 - day for day in range(25)]
     result = measure(SYSTEM, "SOXL", _candles(closes), horizons=(5,))
     rsi_sell = _stat(result, "rsi_sell")

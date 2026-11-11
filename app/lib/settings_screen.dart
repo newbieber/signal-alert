@@ -34,7 +34,7 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// 미리보기처럼 토큰이 없을 때 서버를 부르는 화면 대신 보인다.
+/// 미리보기처럼 토큰이 없을 때 서버를 호출하는 화면 대신 보여 준다.
 class NeedsLogin extends StatelessWidget {
   const NeedsLogin({super.key, required this.title});
 

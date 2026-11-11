@@ -1,4 +1,4 @@
-"""가입, 로그인, 열람, 정정, 처리정지, 탈퇴."""
+"""회원 유스케이스. 가입, 로그인, 열람, 정정, 처리정지, 탈퇴를 처리한다."""
 
 import hashlib
 import secrets
@@ -31,7 +31,7 @@ def token_hash(token: str) -> str:
 
 
 class AccountService:
-    """저장소는 AccountRepository 모양으로만 안다. 어느 DB인지는 모른다."""
+    """저장소는 AccountRepository 인터페이스로만 다루므로 어떤 DB를 쓰는지 모른다."""
 
     def __init__(self, repo: AccountRepository) -> None:
         self._repo = repo

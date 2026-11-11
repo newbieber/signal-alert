@@ -4,8 +4,8 @@ import 'package:signal_app/account_api.dart';
 import 'package:signal_app/router.dart';
 import 'package:signal_app/session.dart';
 
-/// `flutter run --dart-define=SIGNAL_DEV_SHELL=true`일 때만 켜진다.
-/// 앱 구글 로그인이 아직 없어서, 로그인 없이 탭 틀을 보는 개발용 입구다. 일반 빌드에는 보이지 않는다.
+/// `flutter run --dart-define=SIGNAL_DEV_SHELL=true`로 실행했을 때만 켜진다.
+/// 앱 구글 로그인이 아직 없어서 로그인 없이 탭 틀을 볼 수 있게 만든 개발용 입구로, 일반 빌드에는 보이지 않는다.
 const devShell = bool.fromEnvironment('SIGNAL_DEV_SHELL');
 
 void main() {
@@ -33,7 +33,7 @@ class SignalApp extends StatefulWidget {
 }
 
 class _SignalAppState extends State<SignalApp> {
-  // 라우터는 한 번만 만든다. build마다 만들면 화면 쌓임이 처음으로 돌아간다.
+  // 라우터는 한 번만 만든다. build마다 새로 만들면 화면 스택이 처음 상태로 돌아간다.
   late final GoRouter router = buildRouter(
     session: widget.session,
     api: widget.api,

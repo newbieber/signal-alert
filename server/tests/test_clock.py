@@ -1,4 +1,4 @@
-"""들어오는 시각은 모두 UTC로 저장된다. 시간대가 없는 시각은 추측하지 않고 거부한다 (ADR-0012)."""
+"""들어오는 시각은 모두 UTC로 바꿔 저장하고, 시간대가 없는 시각은 추측하지 않고 거부한다 (ADR-0012)."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta, timezone
@@ -26,7 +26,7 @@ def test_to_utc_converts_any_zone_to_the_same_instant_in_utc():
 
 def test_to_utc_rejects_naive_datetime():
     with pytest.raises(NaiveDatetimeError):
-        to_utc(datetime(2026, 11, 10, 16, 0))  # noqa: DTZ001 - 거부되는지 보려고 일부러 만든다
+        to_utc(datetime(2026, 11, 10, 16, 0))  # noqa: DTZ001 - 거부하는지 확인하려고 일부러 시간대 없이 만든다
 
 
 def test_account_stamp_writes_utc_and_rejects_naive():
@@ -104,7 +104,7 @@ def test_toss_candle_without_timezone_is_rejected():
 
 
 def test_utc_datetime_column_keeps_microseconds_on_mysql():
-    """MySQL의 DATETIME은 기본이 초 단위다. UtcDateTime은 MySQL에서 DATETIME(6)으로 만든다."""
+    """MySQL의 DATETIME은 기본이 초 단위라서 UtcDateTime은 MySQL에서 DATETIME(6)으로 만든다."""
     from sqlalchemy.dialects import mysql, sqlite
     from sqlalchemy.schema import CreateTable
 

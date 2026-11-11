@@ -1,10 +1,10 @@
-"""RSI, MACD, 일목균형표. 입력은 오래된 봉이 앞이다."""
+"""RSI, MACD, 일목균형표를 계산한다. 입력은 오래된 봉이 앞에 오도록 정렬돼 있어야 한다."""
 
 from dataclasses import dataclass
 
 
 def rsi(closes: list[float], period: int = 14) -> float | None:
-    """와일더 방식 RSI. 평균 손실이 0이면 100."""
+    """와일더 방식 RSI. 평균 손실이 0이면 100을 돌려준다."""
     if period < 1 or len(closes) < period + 1:
         return None
     gains: list[float] = []
@@ -25,7 +25,7 @@ def rsi(closes: list[float], period: int = 14) -> float | None:
 
 
 def ema_series(values: list[float], period: int) -> list[float | None]:
-    """첫 값은 period개 단순평균. 그 뒤는 지수이동평균."""
+    """첫 값은 period개 봉의 단순평균이고, 그 뒤로는 지수이동평균이다."""
     out: list[float | None] = [None] * len(values)
     if period < 1 or len(values) < period:
         return out
@@ -46,12 +46,12 @@ class MacdReading:
 
     @property
     def buy(self) -> bool:
-        """MACD선이 시그널 위에 있고, 어제 MACD선보다 높다."""
+        """MACD선이 시그널선 위에 있고 어제 MACD선보다 높으면 True."""
         return self.dif > self.signal and self.dif > self.dif_previous
 
     @property
     def sell(self) -> bool:
-        """MACD선이 어제보다 낮고, 시그널선이 MACD선 위에 있다."""
+        """MACD선이 어제보다 낮고 시그널선이 MACD선 위에 있으면 True."""
         return self.dif < self.dif_previous and self.signal > self.dif
 
 
@@ -95,7 +95,7 @@ class IchimokuReading:
 
     @property
     def buy(self) -> bool:
-        """삼역호전. 후행선이 캔들 위 = 오늘 종가가 26일 전 고가보다 위."""
+        """삼역호전이면 True. 후행선이 캔들 위에 있다는 것은 오늘 종가가 26일 전 고가보다 높다는 뜻이다."""
         return self.tenkan > self.kijun and self.close > self.cloud_top and self.close > self.high_26_ago
 
 
@@ -107,7 +107,7 @@ def ichimoku(
     kijun_period: int = 26,
     span_b_period: int = 52,
 ) -> IchimokuReading | None:
-    """오늘 위치에 그려진 구름은 26일 전에 계산된 선행스팬이다."""
+    """오늘 위치에 그려지는 구름은 26일 전에 계산한 선행스팬이다."""
     if not (len(highs) == len(lows) == len(closes)):
         return None
     today = len(closes) - 1

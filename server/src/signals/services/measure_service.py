@@ -1,6 +1,6 @@
-"""종목마다 일봉을 받아 개발용 측정을 돌리고 표를 찍는다. 알림은 보내지 않는다.
+"""종목마다 일봉을 받아 개발용 측정을 돌리고 결과 표를 출력한다. 알림은 보내지 않는다.
 
-측정 자체는 domain/checking/measure.py가 한다. 여기는 시세를 받아 넘기고 줄을 모으기만 한다.
+측정 로직은 domain/checking/measure.py에 있고, 여기서는 시세를 받아 넘긴 뒤 결과 줄을 모으기만 한다.
 """
 
 from collections.abc import Callable

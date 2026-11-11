@@ -62,7 +62,7 @@ def test_groups_and_only_fujimoto_runs():
 
 
 def test_every_system_file_is_in_groups():
-    """그룹 폴더에 파일만 만들고 GROUPS에 안 넣으면 매일 검사에서 조용히 빠진다. 그걸 막는다."""
+    """그룹 폴더에 파일만 만들고 GROUPS에 넣지 않으면 매일 검사에서 조용히 빠지므로 이를 잡아낸다."""
     root = Path(checking.__file__).parent
 
     on_disk = set()

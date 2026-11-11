@@ -1,31 +1,31 @@
 # signal 프로젝트 문서
 
-`src/signals/` 아래 `__init__.py`에 적힌 역할을 모은 문서다. 그 파일이 비어 있으면, 그 패키지는 아직 역할을 문장으로 정하지 않은 것이다.
+`src/signals/` 아래 각 `__init__.py`에 적힌 역할을 한곳에 모았다. `__init__.py`가 비어 있다면 그 패키지의 역할을 아직 문장으로 정하지 않았다는 뜻이다.
 
 ## 하는 일
 
-지표로 만든 수학적·기술적 시스템에, 세계적으로 알려진 트레이더와 투자자의 매매 방법을 올린다. 사용자는 그 방법에 자기 수치를 넣는다. 시세가 그 조건과 맞으면 알림을 보낸다. 주문은 내지 않는다.
+지표로 만든 수학적·기술적 시스템 위에 세계적으로 알려진 트레이더와 투자자의 매매 방법을 올린다. 사용자가 그 방법에 자기 수치를 넣어 두면, 시세가 조건에 맞을 때 알림을 보낸다. 주문은 내지 않는다.
 
 ## 패키지
 
 | 패키지 | `__init__.py`에 적힌 역할 |
 | --- | --- |
-| `signals` | 서버 전체. 매매법에 자기 수치를 넣고 조건에 닿으면 알린다. 주문·추천·수익 약속은 하지 않는다. 의존 방향 그림. |
-| `core` | 설정. 환경 변수와 DB 엔진. 다른 층을 import하지 않는다. |
-| `domain` | 봉, 지표, 매매법 판정, 회원 규칙. 순수 파이썬. FastAPI·SQLAlchemy·httpx를 모른다. 모델은 frozen dataclass, 예외는 하위 패키지가 둔다. |
-| `domain/accounts` | 회원 정보. 소셜 계정만, 비밀번호 없음. 조건은 [accounts-privacy.md](../../accounts-privacy.md). membership·policy·login_providers 세 파일. |
-| `domain/checking` | 매매 판단. market·indicators·system·report·catalog·measure(개발용 측정). 판정 결과는 글이 아니라 구조(`Evaluation`)다. 그룹은 아래 순서. |
-| `services/ports.py` | 모양 다섯 개와 예외 셋. services는 이 모양만 안다. |
-| `adapters` | DB와 외부 API에 닿는 코드는 여기만 (`db/`, `market_data/`, `identity/`, `notify/`). 바깥 HTTP는 httpx 비동기 (ADR-0020). |
-| `services` | 유스케이스. 저장소와 바깥 출처는 `ports.py`의 모양으로만 안다. HTTP를 모른다. import를 테스트가 허용 목록으로 검사한다 (ADR-0020). |
-| `api` | HTTP 진입점과 조립. `create_app`이 바깥 구현을 한 번 고르고, 테스트는 그 인자로 가짜를 넣는다. |
+| `signals` | 서버 전체. 매매법에 자기 수치를 넣어 두면 조건에 맞을 때 알린다. 주문·추천·수익 약속은 하지 않는다. 의존 방향 그림도 여기 있다. |
+| `core` | 설정. 환경 변수와 DB 엔진. 다른 계층을 import하지 않는다. |
+| `domain` | 봉, 지표, 매매법 판정, 회원 규칙을 순수 파이썬으로 다룬다. FastAPI·SQLAlchemy·httpx에 의존하지 않는다. 모델은 frozen dataclass로 만들고, 예외는 하위 패키지마다 둔다. |
+| `domain/accounts` | 회원 정보. 소셜 계정만 받고 비밀번호는 없다. 조건은 [accounts-privacy.md](../../accounts-privacy.md)에 있다. membership·policy·login_providers 세 파일로 나뉜다. |
+| `domain/checking` | 매매 판단. market·indicators·system·report·catalog·measure(개발용 측정). 판정 결과는 문장이 아니라 구조화된 데이터(`Evaluation`)로 돌려준다. 그룹 순서는 아래와 같다. |
+| `services/ports.py` | 포트(인터페이스) 다섯 개와 예외 세 개. services는 이 포트에만 의존한다. |
+| `adapters` | DB와 외부 API를 호출하는 코드는 모두 여기에만 둔다 (`db/`, `market_data/`, `identity/`, `notify/`). 외부 HTTP 호출은 httpx 비동기 (ADR-0020). |
+| `services` | 유스케이스. 저장소와 외부 시스템은 `ports.py`의 포트로만 다루고, HTTP에는 의존하지 않는다. import는 테스트가 허용 목록으로 검사한다 (ADR-0020). |
+| `api` | HTTP 진입점이자 조립 지점. `create_app`이 외부 연동 구현체를 한 번 골라 주입하고, 테스트는 같은 인자로 가짜 객체를 넣는다. |
 | `api/v1` | v1 경로와 요청·응답 형식. 도메인 예외를 상태 코드로 바꾼다. |
 
 구조를 이렇게 정한 이유는 [ADR-0002](../../docs/adr/0002-server-architecture.md)에 있다.
 
 ## 매매 판단 그룹
 
-순서는 `catalog.py`의 `GROUPS`다. 본인이 책이나 논문으로 규칙을 공개한 사람만 둔다. 인터뷰뿐인 사람(사이먼스, 쇼, 발타자르, 드러켄밀러, 크리거, 폴 튜더 존스)은 두지 않는다. 같은 번호와 사람 순서를 각 그룹 `__init__.py`에도 적었다.
+순서는 `catalog.py`의 `GROUPS`를 따른다. 책이나 논문으로 본인 규칙을 공개한 사람만 넣고, 인터뷰 자료만 있는 사람(사이먼스, 쇼, 발타자르, 드러켄밀러, 크리거, 폴 튜더 존스)은 넣지 않는다. 같은 번호와 사람 순서를 각 그룹의 `__init__.py`에도 적어 두었다.
 
 1. `breakout` — 변동성 및 추세 돌파. 래리 윌리엄스, 니콜라스 다바스, 리처드 돈치안, 리처드 데니스, 윌리엄 에크하르트, 마크 미너비니, 데이비드 라이언, 댄 쟁거, 스탠 와인스타인, 안드레아스 클레노우.
 2. `chart` — 차트 지표 및 수급·스캘핑. 후지모토 시게루, 존 볼린저, 코테가와 타카시, 조지프 그랜빌, 제럴드 아펠, 웰스 와일더, 알렉산더 엘더, 호소다 고이치, 조지 레인, 래리 코너스, 린다 라쉬케, 마크 차이킨, 존 엘러스.
@@ -35,8 +35,8 @@
 6. `wave` — 파동 및 주기 이론. 랠프 넬슨 엘리엇, W. D. 갠, 톰 드마크, J. M. 허스트.
 7. `macro` — 글로벌 매크로 및 기술적 모멘텀. 마틴 츠바이크, 빅터 스페란데오.
 
-사람마다 추적하는 지표와 켜지는 조건의 조사는 [checking-research.md](checking-research.md)에 있다.
+사람별로 추적하는 지표와 켜지는 조건을 조사한 내용은 [checking-research.md](checking-research.md)에 있다.
 
 ## 테스트
 
-`tests/__init__.py`는 비어 있다. 테스트 묶음이지, 서비스 패키지의 역할 선언은 아니다.
+`tests/__init__.py`는 비어 있다. 테스트를 묶어 둔 패키지일 뿐이라 서비스 패키지처럼 역할을 선언하지 않는다.

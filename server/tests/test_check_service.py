@@ -1,4 +1,4 @@
-"""서비스는 MarketDataSource와 Notifier 모양만 안다. 가짜를 넣어 토스·슬랙 없이 검사한다."""
+"""서비스는 MarketDataSource·Notifier 포트만 알기 때문에 가짜 구현체를 넣어 토스·슬랙 없이 검사할 수 있다."""
 
 import ast
 import asyncio
@@ -14,7 +14,7 @@ NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
 
 
 def _candle(day: int) -> Candle:
-    close = 50.0 + (day % 2)  # 오르내려야 RSI가 50 근처라 아무 조건도 켜지지 않는다
+    close = 50.0 + (day % 2)  # 오르내려야 RSI가 50 근처에 머물러 아무 조건도 켜지지 않는다
     return Candle(
         timestamp=datetime(2026, 10, day, tzinfo=UTC),
         open=close,
@@ -128,8 +128,8 @@ def test_notifier_failure_is_reported_and_does_not_stop():
 def test_services_import_only_allowed_modules():
     """허용 목록: services는 표준 라이브러리와 signals.core·domain·services(ports 포함)만 import한다 (ADR-0020).
 
-    금지 목록은 새 구현이 생길 때마다 이름을 더해야 해서 symbol_repo를 놓쳤다.
-    허용 목록은 어댑터가 늘어도 고치지 않는다. SQLAlchemy·httpx·FastAPI 같은 바깥 라이브러리도 막는다.
+    금지 목록은 새 어댑터가 생길 때마다 이름을 더해야 해서 symbol_repo를 놓친 적이 있다.
+    허용 목록은 어댑터가 늘어도 고칠 필요가 없고, SQLAlchemy·httpx·FastAPI 같은 외부 라이브러리도 함께 막는다.
     """
     allowed = ("signals.core", "signals.domain", "signals.services")
     folder = Path(__file__).resolve().parents[1] / "src" / "signals" / "services"

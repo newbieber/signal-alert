@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 비동기 엔진. 테이블 정의는 adapters/db/tables.py가 한다.
+"""SQLAlchemy 2.0 비동기 엔진과 세션 팩토리를 만든다. 테이블 정의는 adapters/db/tables.py에 있다.
 
 DB 컨벤션은 docs/conventions.md 12번, 고른 이유는 docs/adr/0011-db-conventions.md.
 """
@@ -15,7 +15,7 @@ from sqlalchemy.types import TypeDecorator
 
 from signals.core.clock import to_utc
 
-# 제약·인덱스 이름을 규칙으로 만든다. 이름이 없으면 마이그레이션에서 그 제약을 지우거나 바꿀 수 없다.
+# 제약 조건·인덱스 이름을 규칙에 따라 짓는다. 이름이 없으면 마이그레이션에서 그 제약 조건을 지우거나 바꿀 수 없다.
 NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
@@ -30,12 +30,12 @@ class Base(DeclarativeBase):
 
 
 class UtcDateTime(TypeDecorator[datetime]):
-    """순간을 담는 컬럼 타입. 저장은 UTC, 읽으면 UTC 시간대가 붙은 datetime.
+    """순간을 담는 컬럼 타입. UTC로 저장하고, 읽을 때는 UTC 시간대를 붙여 datetime으로 돌려준다.
 
     SQLite·MySQL의 날짜 타입은 `DateTime(timezone=True)`를 줘도 시간대를 버린다.
     그래서 쓸 때 UTC로 바꾼 뒤 시간대를 떼어 저장하고, 읽을 때 UTC를 다시 붙인다.
     시간대가 없는 값을 쓰려 하면 NaiveDatetimeError가 난다.
-    MySQL의 DATETIME은 기본이 초 단위라 마이크로초를 버린다. MySQL에서는 DATETIME(6)으로 만든다.
+    MySQL의 DATETIME은 기본 정밀도가 초 단위라 마이크로초가 잘리므로, MySQL에서는 DATETIME(6)으로 만든다.
     """
 
     impl = DateTime

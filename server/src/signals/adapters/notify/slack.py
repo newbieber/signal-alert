@@ -1,4 +1,4 @@
-"""슬랙 인커밍 웹훅. Notifier 구현이다."""
+"""슬랙 인커밍 웹훅으로 보내는 Notifier 구현체."""
 
 import httpx
 

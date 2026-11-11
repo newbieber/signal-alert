@@ -1,4 +1,4 @@
-"""TossMarketData는 토큰을 안에서 다룬다. 401이 오면 한 번 새로 받는다."""
+"""TossMarketData는 토큰을 내부에서 관리하고, 401을 받으면 토큰을 한 번 새로 받는다."""
 
 import asyncio
 

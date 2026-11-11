@@ -59,7 +59,7 @@ def completed_candles(candles: list[Candle], market: str, now: datetime) -> list
 
 
 def forming_candle(candles: list[Candle], market: str, now: datetime) -> Candle | None:
-    """끝난 거래일보다 날짜가 뒤인 봉. 종가는 아직 바뀔 수 있다."""
+    """끝난 거래일보다 날짜가 뒤인 봉을 돌려준다. 이 봉의 종가는 아직 바뀔 수 있다."""
     if not candles:
         return None
     latest = max(candles, key=lambda candle: candle.timestamp)

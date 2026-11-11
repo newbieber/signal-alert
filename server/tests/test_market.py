@@ -37,7 +37,7 @@ def test_us_after_close_uses_that_new_york_date():
 
 
 def test_forming_us_bar_is_dropped():
-    # 2026-10-22 10:50 KST = 뉴욕은 아직 10-21 밤. 10-22 봉은 다음 거래일의 장중 봉.
+    # 2026-10-22 10:50 KST는 뉴욕 기준으로 아직 10-21 밤이라 10-22 봉은 다음 거래일의 장중 봉이다.
     now = datetime(2026, 10, 22, 10, 50, tzinfo=SEOUL)
     older = Candle(
         timestamp=datetime.fromisoformat("2026-10-21T13:00:00+09:00"),

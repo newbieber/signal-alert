@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 첫 실행 안내 (docs/screens/home.md 5번). 가입 뒤 한 번. 동의 칸이 아니라 고지다.
+/// 첫 실행 안내 (docs/screens/home.md 5번). 가입 뒤 한 번만 보여 주며, 동의를 받는 화면이 아니라 알리기만 한다.
 /// 마지막 장의 휴대폰 알림 권한 요청은 푸시를 붙이는 단계에서 넣는다.
 const introPages = [
   ('signal은 알려 주기만 합니다.', '내가 고른 매매법 조건에 내 종목이 닿으면 알립니다. 주문을 내지 않고, 종목을 추천하지 않습니다.'),

@@ -15,7 +15,7 @@ class Disclaimer extends StatelessWidget {
   }
 }
 
-/// 아직 만들지 않은 칸. 어느 단계에서 채우는지 적는다.
+/// 아직 만들지 않은 칸에 넣어, 어느 단계에서 채우는지 보여 준다.
 class NotYet extends StatelessWidget {
   const NotYet(this.message, {super.key});
 

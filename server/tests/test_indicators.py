@@ -4,7 +4,7 @@ from signals.domain.checking.indicators import MacdReading, ema_series, ichimoku
 
 
 def test_rsi_wilder_period_3():
-    # 차이 +1, +1, -1, -1. 첫 3개 평균 후 한 번 더 매끈하게.
+    # 차이는 +1, +1, -1, -1이다. 첫 3개를 평균한 뒤 와일더 방식으로 한 번 더 평활한다.
     value = rsi([10, 11, 12, 11, 10], period=3)
     assert value == pytest.approx(44.4444444444)
 

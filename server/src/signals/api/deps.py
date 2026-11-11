@@ -1,4 +1,4 @@
-"""요청마다 세션을 연다."""
+"""요청마다 DB 세션을 연다."""
 
 from collections.abc import AsyncIterator
 

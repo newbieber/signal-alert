@@ -1,4 +1,4 @@
-"""SQLAlchemy 테이블. 도메인 모델과 분리한다."""
+"""SQLAlchemy 테이블 정의. 도메인 모델과 분리해 둔다."""
 
 from sqlalchemy import Boolean, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column

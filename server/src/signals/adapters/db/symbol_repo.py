@@ -1,4 +1,4 @@
-"""종목 테이블. 비어 있으면 symbols.txt를 한 번 넣는다."""
+"""종목 테이블 저장소. 테이블이 비어 있으면 symbols.txt 내용을 한 번 넣는다."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -22,7 +22,7 @@ class SqlAlchemySymbolRepository:
 
 
 def symbol_repositories(session_factory: async_sessionmaker) -> SymbolRepositoryFactory:
-    """services에 넘길 SymbolRepositoryFactory. 열 때마다 새 세션, 닫을 때 세션도 닫는다."""
+    """services에 주입할 SymbolRepositoryFactory를 만든다. 열 때마다 새 세션을 만들고, 닫을 때 세션도 함께 닫는다."""
 
     @asynccontextmanager
     async def open_repository() -> AsyncIterator[SqlAlchemySymbolRepository]:

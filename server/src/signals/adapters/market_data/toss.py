@@ -1,4 +1,4 @@
-"""토스증권 일봉 조회. MarketDataSource 구현이다. 주문 API는 호출하지 않는다."""
+"""토스증권 일봉을 조회하는 MarketDataSource 구현체. 주문 API는 호출하지 않는다."""
 
 from datetime import datetime
 
@@ -66,7 +66,7 @@ def parse_candles(payload: dict) -> list[Candle]:
     candles: list[Candle] = []
     for row in rows:
         try:
-            # 시각은 받는 자리에서 UTC로 바꾼다. 거래일은 Candle.session_date가 시장 시간대로 다시 계산한다.
+            # 시각은 받자마자 UTC로 바꾼다. 거래일은 Candle.session_date가 시장 시간대 기준으로 다시 계산한다.
             timestamp = to_utc(datetime.fromisoformat(row["timestamp"]))
         except NaiveDatetimeError as error:
             raise TossError(f"캔들 시각에 시간대가 없습니다: {row['timestamp']}") from error
@@ -97,7 +97,7 @@ async def fetch_daily(client: httpx.AsyncClient, token: str, symbol: str, count:
 
 
 class TossMarketData:
-    """토큰은 처음 쓸 때 받고 들고 있는다. 401이 오면 한 번 새로 받아 다시 부른다."""
+    """토큰은 처음 쓸 때 받아 재사용한다. 401이 오면 토큰을 한 번 새로 받아 다시 호출한다."""
 
     def __init__(self, client_id: str, client_secret: str, http: httpx.AsyncClient | None = None) -> None:
         self._client_id = client_id

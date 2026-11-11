@@ -1,4 +1,4 @@
-"""회원, 세션, 접속기록. 세션에는 토큰 원문 대신 해시만 둔다."""
+"""회원, 세션, 접속기록 저장소. 세션에는 토큰 원문 대신 해시만 저장한다."""
 
 from datetime import UTC, datetime
 
@@ -37,7 +37,7 @@ def _member(row: MemberRow) -> Member:
 
 
 class SqlAlchemyAccountRepository:
-    """AccountRepository 구현. 트랜잭션도 여기서 끝낸다. 서비스는 SQLAlchemy를 모른다."""
+    """AccountRepository 구현체. 트랜잭션 커밋·롤백도 여기서 처리하므로 서비스는 SQLAlchemy를 몰라도 된다."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session

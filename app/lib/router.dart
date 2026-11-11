@@ -12,7 +12,7 @@ import 'package:signal_app/settings_screen.dart';
 import 'package:signal_app/shell.dart';
 import 'package:signal_app/stock_screens.dart';
 
-/// 화면 주소. 고른 이유는 docs/adr/0003-app-navigation.md.
+/// 화면 경로 목록. 이렇게 정한 이유는 docs/adr/0003-app-navigation.md에 있다.
 ///
 /// ```text
 /// /login                 로그인·가입
@@ -26,7 +26,7 @@ import 'package:signal_app/stock_screens.dart';
 ///   /settings/policy     개인정보 처리방침
 /// ```
 ///
-/// 들어갈 수 있는지는 [redirect] 한 곳에서만 정한다. 화면마다 로그인 여부를 다시 묻지 않는다.
+/// 접근 가능 여부는 [redirect] 한 곳에서만 판단하고, 화면마다 로그인 여부를 다시 확인하지 않는다.
 GoRouter buildRouter({
   required SessionStore session,
   required AccountApi api,
@@ -102,7 +102,7 @@ GoRouter buildRouter({
   );
 }
 
-/// 지금 상태에서 [location]에 들어가도 되는지. 안 되면 갈 곳을 돌려준다.
+/// 현재 상태에서 [location]에 들어갈 수 있으면 null을, 들어갈 수 없으면 대신 보낼 경로를 돌려준다.
 String? entryFor(SessionStore session, String location) {
   if (!session.signedIn) {
     return location == '/login' ? null : '/login';

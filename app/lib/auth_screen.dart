@@ -9,7 +9,7 @@ enum AuthMode { login, signup }
 
 typedef GoogleCodeRequest = Future<({String code, String redirectUri})> Function(String clientId);
 
-/// 로그인·가입이 끝나면 부른다. 가입이면 [firstTime]이 켜진다.
+/// 로그인·가입이 끝나면 호출하는 콜백. 새로 가입했으면 [firstTime]이 true다.
 typedef SignedIn = void Function(String token, Member member, {required bool firstTime});
 
 class AuthScreen extends StatefulWidget {
@@ -31,7 +31,7 @@ class AuthScreen extends StatefulWidget {
   final AccountApi? api;
   final SignedIn? onSignedIn;
 
-  /// 있을 때만 "로그인 없이 틀 보기 (개발용)"가 보인다. main.dart가 SIGNAL_DEV_SHELL일 때만 넘긴다.
+  /// 값이 있을 때만 "로그인 없이 틀 보기 (개발용)"를 보여 준다. main.dart는 SIGNAL_DEV_SHELL이 켜졌을 때만 이 값을 넘긴다.
   final VoidCallback? onPreview;
 
   @override

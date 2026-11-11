@@ -1,10 +1,10 @@
-"""한 사람의 매매법. 바꿀 수 있는 수치·지표·조건을 선언하고, 판정 함수가 있으면 그날 봉으로 켠다.
+"""한 사람의 매매법을 정의한다. 바꿀 수 있는 수치·지표·조건을 선언하고, 판정 함수가 있으면 그날 봉으로 조건을 판정한다.
 
-판정 결과는 글이 아니라 구조다. 글은 report.py가 만든다. 차트, 사람마다 다른 수치,
-조건별 알림 켜기·끄기, "처음 켜진 날만 알림"이 모두 이 구조를 읽는다.
+판정 결과는 문장 대신 구조화된 데이터로 돌려주고, 문장은 report.py가 만든다. 차트, 사람마다 다른 수치,
+조건별 알림 켜기·끄기, "처음 켜진 날만 알림"이 모두 이 데이터를 읽는다.
 
-글 틀(Indicator.reading, Condition.detail)은 매매법이 선언한다. report.py는 그 틀에 숫자를 넣기만
-하므로 새 매매법을 붙여도 report.py는 고치지 않는다.
+글 틀(Indicator.reading, Condition.detail)은 매매법이 선언하고, report.py는 그 틀에 숫자만 채운다.
+그래서 새 매매법을 붙여도 report.py는 고칠 필요가 없다.
 """
 
 from collections.abc import Callable, Mapping
@@ -18,7 +18,7 @@ Side = str  # "buy" | "sell"
 
 @dataclass(frozen=True)
 class Parameter:
-    """사용자가 바꿀 수 있는 수치 하나. 기본값은 그 사람의 조건이다."""
+    """사용자가 바꿀 수 있는 수치 하나. 기본값은 그 트레이더가 정한 조건을 따른다."""
 
     key: str
     name: str
@@ -30,7 +30,7 @@ class Parameter:
 class Indicator:
     """날마다 계산해 로그에 찍고 차트에 그릴 지표 하나.
 
-    reading은 값 이름을 중괄호로 넣은 글 틀이다. 예: "{rsi:.2f}". 값은 ConditionResult.values에서 온다.
+    reading은 값 이름을 중괄호로 감싼 글 틀이다. 예: "{rsi:.2f}". 값은 ConditionResult.values에서 가져온다.
     """
 
     key: str
@@ -40,10 +40,10 @@ class Indicator:
 
 @dataclass(frozen=True)
 class Condition:
-    """알림을 받을지 고를 수 있는 조건 하나.
+    """사용자가 알림을 켜고 끌 수 있는 조건 하나.
 
-    indicator는 이 조건이 읽는 Indicator.key다. detail은 알림 본문 틀이고, 값 이름과 수치(Parameter) 이름을
-    둘 다 중괄호로 쓸 수 있다. 예: "RSI {rsi:.2f} ({rsi_buy:g} 이하)".
+    indicator에는 이 조건이 참조하는 Indicator.key를 넣는다. detail은 알림 본문 틀이며, 값 이름과
+    수치(Parameter) 이름을 모두 중괄호로 넣을 수 있다. 예: "RSI {rsi:.2f} ({rsi_buy:g} 이하)".
     """
 
     key: str
@@ -55,9 +55,9 @@ class Condition:
 
 @dataclass(frozen=True)
 class ConditionResult:
-    """그날 봉에서 조건 하나를 본 결과. 계산할 수 없으면 fired는 False고 reason에 이유가 있다.
+    """그날 봉으로 조건 하나를 판정한 결과. 계산할 수 없으면 fired를 False로 두고 reason에 이유를 적는다.
 
-    fired_previous는 어제 봉까지로 봤을 때 켜져 있었는지다. 모르면(어제는 계산 불가) None.
+    fired_previous는 어제 봉까지로 판정했을 때 켜져 있었는지를 담는다. 어제 판정을 계산할 수 없었으면 None이다.
     """
 
     key: str
@@ -69,13 +69,13 @@ class ConditionResult:
 
     @property
     def newly(self) -> bool:
-        """오늘 켜졌고 어제는 켜져 있지 않았다. 어제를 모르면 처음으로 친다."""
+        """오늘 켜졌고 어제는 꺼져 있었으면 True. 어제 상태를 모르면 처음 켜진 것으로 본다."""
         return self.fired and not self.fired_previous
 
 
 @dataclass(frozen=True)
 class Evaluation:
-    """한 종목을 끝난 봉으로 본 결과."""
+    """한 종목을 장이 끝난 봉으로 판정한 결과."""
 
     symbol: str
     session: date | None
@@ -149,5 +149,5 @@ class System:
 
 
 def pending(group: str, key: str, name: str) -> System:
-    """규칙은 아직 없다. 폴더에 이름만 둔다."""
+    """판정 규칙이 아직 없는 매매법을 만든다. 폴더에 이름만 등록해 둔다."""
     return System(group=group, key=key, name=name)

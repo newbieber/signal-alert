@@ -4,8 +4,8 @@ import 'package:signal_app/notice.dart';
 
 /// 내 종목 탭의 첫 화면 (docs/screens/home.md 4번).
 ///
-/// 위에서부터 검색창, 내 종목, 시장 순위, 고지. 1단계라 서버 데이터가 없다.
-/// 내 종목은 늘 4-4번 ② 빈 화면이고(매매법 설정 없음, 종목 없음), 시장 순위는 4-5번 "불러오지 못했습니다"다.
+/// 위에서부터 검색창, 내 종목, 시장 순위, 고지 순서로 놓는다. 아직 1단계라 서버 데이터가 없어서
+/// 내 종목은 늘 4-4번 ② 빈 화면(매매법 설정 없음, 종목 없음)을, 시장 순위는 4-5번 "불러오지 못했습니다"를 보여 준다.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 

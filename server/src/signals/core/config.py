@@ -1,4 +1,4 @@
-"""환경 변수. 검증은 Pydantic v2가 한다."""
+"""환경 변수를 읽는다. 검증은 Pydantic v2에 맡긴다."""
 
 from pathlib import Path
 from typing import Literal
@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", populate_by_name=True)
 
-    # 시세 출처. 고를 수 있는 값은 어댑터가 있는 것만 둔다 (ADR-0016). KIS 어댑터가 생기면 "kis"를 더한다.
+    # 시세 출처. 어댑터가 있는 값만 고를 수 있게 한다 (ADR-0016). KIS 어댑터가 생기면 "kis"를 추가한다.
     market_data_source: Literal["toss"] = Field(default="toss", validation_alias="SIGNAL_MARKET_DATA")
     slack_webhook_url: str = Field(validation_alias="SLACK_WEBHOOK_URL")
     tossinvest_client_id: str = Field(validation_alias="TOSSINVEST_CLIENT_ID")

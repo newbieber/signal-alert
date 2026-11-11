@@ -1,12 +1,12 @@
-"""후지모토 시게루. RSI → MACD → 일목 순서로 그날 봉을 본다.
+"""후지모토 시게루. RSI → MACD → 일목 순서로 그날 봉을 판정한다.
 
-조건 다섯 개(RSI 매수·매도, MACD 매수·매도, 일목 매수)는 지표 하나씩 따로 본다.
+조건 다섯 개(RSI 매수·매도, MACD 매수·매도, 일목 매수)는 지표마다 따로 판정한다.
 여기에 "종합 매수"(fujimoto_buy)가 하나 더 있다. 후지모토는 RSI → MACD → 일목 순서로 나눠 사므로,
 최근 N일(sequence_window, 기본 20) 안에 RSI 매수가 켜진 날이 있고, 그 날 이후에 MACD 매수가 켜진 날이 있고,
-오늘 일목 매수가 켜져 있으면 종합 매수다. 셋이 같은 날이어도 순서로 친다. N은 사용자가 바꾼다.
+오늘 일목 매수가 켜져 있으면 종합 매수다. 셋이 같은 날이어도 순서대로 켜진 것으로 본다. N은 사용자가 바꿀 수 있다.
 
-계산만 하고 문장은 만들지 않는다. 다만 문장의 틀(지표 읽기, 조건 설명)은 아래 INDICATORS·CONDITIONS에
-선언한다. 숫자를 틀에 넣는 일은 report.py가 한다.
+여기서는 계산만 하고 문장은 만들지 않는다. 다만 문장의 틀(지표 읽기, 조건 설명)은 아래 INDICATORS·CONDITIONS에
+선언하고, 틀에 숫자를 채우는 일은 report.py가 맡는다.
 """
 
 from signals.domain.checking.indicators import ichimoku, macd, rsi
@@ -82,9 +82,9 @@ def _unavailable(*keys: tuple[str, str]) -> list[ConditionResult]:
 
 
 def _stage_days(closes: list[float], p: Params, window: int) -> tuple[list[bool], list[bool]]:
-    """최근 window일 각각에 RSI 매수·MACD 매수가 켜져 있었는지. 오래된 날이 앞, 마지막이 오늘.
+    """최근 window일 동안 날마다 RSI 매수·MACD 매수가 켜져 있었는지 돌려준다. 오래된 날이 앞이고 마지막이 오늘이다.
 
-    날마다 그날까지의 종가로 다시 계산한다. 계산할 수 없는 날은 False.
+    날마다 그날까지의 종가로 다시 계산하며, 계산할 수 없는 날은 False로 둔다.
     """
     rsi_days: list[bool] = []
     macd_days: list[bool] = []
@@ -103,9 +103,9 @@ def _stage_days(closes: list[float], p: Params, window: int) -> tuple[list[bool]
 
 
 def in_sequence(rsi_days: list[bool], macd_days: list[bool], ichimoku_today: bool) -> tuple[bool, int, int]:
-    """RSI → MACD → 일목 순서가 맞는지와, RSI 켜진 날 수, 첫 RSI 날 이후 MACD 켜진 날 수.
+    """RSI → MACD → 일목 순서가 맞는지, RSI가 켜진 날 수, 첫 RSI 날 이후 MACD가 켜진 날 수를 돌려준다.
 
-    첫 RSI 매수 날과 같은 날의 MACD도 "그 뒤"로 친다. 셋이 같은 날이어도 순서다.
+    첫 RSI 매수 날과 같은 날의 MACD도 "그 뒤"로 친다. 셋이 같은 날이어도 순서가 맞는 것으로 본다.
     """
     rsi_count = sum(rsi_days)
     if rsi_count == 0:
@@ -116,7 +116,7 @@ def in_sequence(rsi_days: list[bool], macd_days: list[bool], ichimoku_today: boo
 
 
 def evaluate(symbol: str, candles: list[Candle], overrides: Params | None = None) -> Evaluation:
-    """candles는 끝난 봉만, 오래된 순. overrides는 사용자가 바꾼 수치만."""
+    """candles에는 장이 끝난 봉만 오래된 순으로 넣고, overrides에는 사용자가 바꾼 수치만 넣는다."""
     if not candles:
         return Evaluation(symbol, None, None, None, ())
     p = SYSTEM.resolve(overrides)
