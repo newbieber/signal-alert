@@ -2,9 +2,9 @@
 
 > (선택) English one-liner:
 
-- 상태: 결정됨
+- 상태: 결정됨. 같은 날 [ADR-0019](0019-batch-outbox-kafka.md)에서 2단계(종목 검색) 뒤에 "배치·알림 기반" 단계를 끼워 넣었고, [ADR-0020](0020-adapters-and-ports.md)에서 `repositories/`를 `adapters/`로 바꿨다(시세 코드는 지금 `adapters/market_data`). 화면과 API를 같이 만든다는 결정은 그대로다
 - 날짜: 2026-11-10
-- 관련: [plan.md](../../plan.md) 12번 만드는 순서, [ADR-0001](0001-market-data-source.md) 시세 출처, [docs/screens/home.md](../screens/home.md) 9번
+- 관련: [plan.md](../../plan.md) 12번 만드는 순서, [ADR-0001](0001-market-data-source.md) 시세 출처, [docs/screens/home.md](../screens/home.md) 9번, 면접 노트 `notes/interview/signal-build-order.md`
 
 ## 맥락
 
@@ -39,18 +39,19 @@ KIS 전환은 키를 받은 뒤 언제든 한다. 시세 코드가 `repositories
 
 ## 이유
 
-> 내 말로 다시 쓰기. "왜 서버를 다 만들고 화면을 붙이지 않았나"에 답하는 두 문장을 여기 적는다.
->
+> 키를 받지 못해서, API로 데이터를 가지고 오는 걸 KIS로 바꾸는 작업을 할 수 없다.
+> 화면이 없어 앱이 서버에 전달받을 데이터를 추측하게 된다. 화면이 생길 때 API를 다시 고치게 된다.
 
 ## 트레이드오프
 
 ### 얻는 것
 
->
+> 화면에 API의 형식을 맞출 수 있다. 단계가 끝날 때마다 앱에서 실제로 쓸 수 있는 기능이 하나씩 생긴다
+> 
 
 ### 잃는 것
 
->
+> 서비스가 처음부터 끝까지 한 번에 도는 모습은 7단계(푸시 알림)가 끝나야 처음 볼 수 있다.
 
 ## 다시 볼 때
 
