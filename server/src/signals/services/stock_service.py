@@ -36,7 +36,7 @@ async def sync_stocks(
             emit(f"{exchange} 목록이 비어 있음, 어제 목록 유지")
             continue
         async with repositories() as repository:
-            added, updated, delisted = await repository.sync_exchange(exchange, stocks, now)
+            added, updated, renamed, delisted = await repository.sync_exchange(exchange, stocks, now)
             await repository.commit()
-        emit(f"{exchange} {len(stocks)}개: 추가 {added}, 변경 {updated}, 상장 폐지 {delisted}")
+        emit(f"{exchange} {len(stocks)}개: 추가 {added}, 변경 {updated}, 티커 변경 {renamed}, 상장 폐지 {delisted}")
     return recorded

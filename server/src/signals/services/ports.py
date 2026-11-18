@@ -42,10 +42,11 @@ class AlertRequestRepository(Protocol):
 class StockRepository(Protocol):
     """종목 목록(stocks) 저장소. 쓰기는 commit을 불러야 반영된다."""
 
-    async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int]:
+    async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int, int]:
         """그 거래소 목록으로 바꾼다. 새 종목은 넣고, 있던 종목은 고치고, 목록에 없는 종목은 is_listed를 끈다.
 
-        행은 지우지 않는다. (넣은 수, 고친 수, 끈 수)를 돌려준다.
+        티커가 바뀐 종목은 isin_code로 같은 행을 찾아 symbol만 고친다(행의 id가 그대로다).
+        행은 지우지 않는다. (넣은 수, 고친 수, 티커를 고친 수, 끈 수)를 돌려준다.
         """
 
     async def commit(self) -> None: ...

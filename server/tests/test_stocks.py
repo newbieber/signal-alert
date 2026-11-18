@@ -59,7 +59,7 @@ async def _sync_days(*days: tuple[datetime, FakeStockList], exchanges=("KOSPI", 
 def test_first_sync_adds_every_stock_as_listed():
     source = FakeStockList({"KOSPI": [_stock("005930", "삼성전자"), _stock("000660", "SK하이닉스")]})
     lines, rows = asyncio.run(_sync_days((DAY1, source)))
-    assert lines[0] == "KOSPI 2개: 추가 2, 변경 0, 상장 폐지 0"
+    assert lines[0] == "KOSPI 2개: 추가 2, 변경 0, 티커 변경 0, 상장 폐지 0"
     assert rows["005930"].name == "삼성전자"
     assert rows["005930"].market == "KR"
     assert rows["005930"].is_listed is True
@@ -70,7 +70,7 @@ def test_stock_missing_the_next_day_is_kept_but_not_listed():
     day1 = FakeStockList({"KOSPI": [_stock("005930", "삼성전자"), _stock("000660", "SK하이닉스")]})
     day2 = FakeStockList({"KOSPI": [_stock("005930", "삼성전자")]})
     lines, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2)))
-    assert "KOSPI 1개: 추가 0, 변경 0, 상장 폐지 1" in lines
+    assert "KOSPI 1개: 추가 0, 변경 0, 티커 변경 0, 상장 폐지 1" in lines
     assert rows["000660"].is_listed is False
     assert rows["000660"].updated_at == DAY2
     assert rows["005930"].updated_at == DAY1  # 바뀐 것이 없으면 시각도 그대로
@@ -80,7 +80,7 @@ def test_renamed_stock_is_updated_in_place():
     day1 = FakeStockList({"KOSPI": [_stock("005930", "삼성전자")]})
     day2 = FakeStockList({"KOSPI": [_stock("005930", "삼성전자우")]})
     lines, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2)))
-    assert "KOSPI 1개: 추가 0, 변경 1, 상장 폐지 0" in lines
+    assert "KOSPI 1개: 추가 0, 변경 1, 티커 변경 0, 상장 폐지 0" in lines
     assert rows["005930"].name == "삼성전자우"
     assert len(rows) == 1
 
@@ -96,6 +96,52 @@ def test_stock_moving_from_kosdaq_to_kospi_stays_listed():
     _, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2)))
     assert rows["247540"].exchange == "KOSPI"
     assert rows["247540"].is_listed is True
+
+
+def _us(symbol: str, isin: str) -> ListedStock:
+    return ListedStock(
+        symbol=symbol, name=symbol, exchange="NASDAQ", security_type="STOCK", is_common_share=True, isin_code=isin
+    )
+
+
+META_ISIN = "US30303M1027"
+
+
+def test_ticker_change_keeps_the_same_row_found_by_isin():
+    day1 = FakeStockList({"NASDAQ": [_us("FB", META_ISIN)]})
+    day2 = FakeStockList({"NASDAQ": [_us("META", META_ISIN)]})
+    lines, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2), exchanges=("NASDAQ",)))
+    assert "NASDAQ 1개: 추가 0, 변경 0, 티커 변경 1, 상장 폐지 0" in lines
+    assert set(rows) == {"META"}
+    assert rows["META"].id == 1  # FB였던 행 그대로
+    assert rows["META"].is_listed is True
+    assert rows["META"].updated_at == DAY2
+
+
+def test_ticker_change_is_not_guessed_when_isin_is_ambiguous():
+    """같은 isin_code로 새 종목이 둘 오면 어느 쪽인지 모르므로 맞추지 않는다: 옛 행은 끄고 둘 다 새로 넣는다."""
+    day1 = FakeStockList({"NASDAQ": [_us("FB", META_ISIN)]})
+    day2 = FakeStockList({"NASDAQ": [_us("META", META_ISIN), _us("META2", META_ISIN)]})
+    lines, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2), exchanges=("NASDAQ",)))
+    assert "NASDAQ 2개: 추가 2, 변경 0, 티커 변경 0, 상장 폐지 1" in lines
+    assert rows["FB"].is_listed is False
+
+
+def test_ticker_change_is_not_guessed_without_isin():
+    day1 = FakeStockList({"NASDAQ": [_us("FB", "")]})
+    day2 = FakeStockList({"NASDAQ": [_us("META", "")]})
+    _, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2), exchanges=("NASDAQ",)))
+    assert rows["FB"].is_listed is False
+    assert rows["META"].id != rows["FB"].id
+
+
+def test_stock_still_listed_under_old_symbol_is_not_taken_over():
+    """옛 symbol이 오늘 목록에도 있으면 티커가 바뀐 게 아니다. 같은 isin_code라도 그 행을 가져가지 않는다."""
+    day1 = FakeStockList({"NASDAQ": [_us("FB", META_ISIN)]})
+    day2 = FakeStockList({"NASDAQ": [_us("FB", META_ISIN), _us("META", META_ISIN)]})
+    _, rows = asyncio.run(_sync_days((DAY1, day1), (DAY2, day2), exchanges=("NASDAQ",)))
+    assert rows["FB"].is_listed is True
+    assert rows["META"].id != rows["FB"].id
 
 
 def test_failed_exchange_keeps_yesterday_list():
@@ -216,6 +262,31 @@ def test_alert_for_delisted_stock_is_rejected():
             await add_alert(alert_request_repositories(factory), "005930", DAY2)
 
     asyncio.run(_with_stocks([_stock("005930", "삼성전자"), _stock("000660", "SK하이닉스")], scenario))
+
+
+def test_alert_request_follows_ticker_change():
+    """FB에 건 알림 요청은 META로 바뀐 다음 날 META를 검사한다. 요청 행은 고치지 않는다."""
+
+    async def scenario(factory):
+        await sync_stocks(
+            FakeStockList({"NASDAQ": [_us("FB", META_ISIN)]}),
+            stock_repositories(factory),
+            DAY1,
+            lambda _: None,
+            ("NASDAQ",),
+        )
+        await add_alert(alert_request_repositories(factory), "FB", DAY1)
+        await sync_stocks(
+            FakeStockList({"NASDAQ": [_us("META", META_ISIN)]}),
+            stock_repositories(factory),
+            DAY2,
+            lambda _: None,
+            ("NASDAQ",),
+        )
+        return await SqlAlchemyAlertRequests(factory).list_requests()
+
+    requests = asyncio.run(_with_stocks([_stock("005930", "삼성전자")], scenario))
+    assert [request.symbol for request in requests] == ["META"]
 
 
 def test_removing_alert_takes_it_out_of_the_check():
