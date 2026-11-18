@@ -190,4 +190,4 @@ sequenceDiagram
 
 ## 6. 아직 정하지 않은 것
 
-ADR-0002의 "다시 볼 때"와 같은 두 가지다. 작업 실행(Taskiq를 어떻게 할지)과 저장(개발 DB는 MySQL로 정함, [ADR-0017](../../docs/adr/0017-mysql-for-development.md). 남은 것은 Alembic 도입 시점)이며, 둘 다 plan.md 12번의 1단계와 4단계 전에 정한다.
+ADR-0002의 "다시 볼 때"와 같은 두 가지다. 작업 실행(Taskiq를 어떻게 할지)과 저장(개발 DB는 MySQL로 정함, [ADR-0017](../../docs/adr/0017-mysql-for-development.md). Alembic은 2026-11-18에 넣음)이며, 둘 다 plan.md 12번의 1단계와 4단계 전에 정한다.

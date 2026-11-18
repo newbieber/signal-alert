@@ -34,7 +34,7 @@ A. 다섯 계층을 유지하면서 다음 네 가지를 한다. 1~3은 2026-11-
 1. **판정 결과를 구조화된 데이터로 돌려준다.** `domain/checking/system.py`의 `System`이 바꿀 수 있는 수치(`Parameter`)와 조건(`Condition`)을 선언하고, `evaluate(symbol, candles, overrides)`가 `Evaluation`(조건별 `ConditionResult`: 키, 매수·매도, 켜짐, 값, 계산 불가 이유)을 돌려준다. 문장은 `domain/checking/report.py`가 만든다. 사용자가 바꾼 수치는 `overrides`로 받아 기본값을 덮어쓴다.
 2. **외부 연동 인터페이스는** `repositories/base.py` **한 곳에 둔다.** (2026-11-10 위치 변경: `services/ports.py`, 구현체는 `adapters/` — [ADR-0020](0020-adapters-and-ports.md)) `SymbolRepository`, `AccountRepository`(commit·rollback 포함), `IdentitySource`, `MarketDataSource`, `Notifier`. 예외도 `RepositoryConflict`, `MarketDataError`, `NotifyError` 셋으로 감싸서 올린다. services는 이 인터페이스만 import하고, 어느 구현체를 쓸지는 조립 지점인 `create_app`과 `cli`에서 한 번 정해 주입한다. services의 import 줄은 테스트로 검사한다.
 3. **외부 HTTP 호출은 httpx 비동기로 통일한다.** 토스·슬랙을 바꿨고, 스레드로 감싸던 코드가 사라지면서 `run_once`도 async가 됐다. 구현체는 `http: httpx.AsyncClient | None`을 받으므로 테스트에서 `MockTransport`를 넣을 수 있다.
-4. **candles 테이블을 만들기 전에 Alembic을 넣는다.** plan.md 12번 1단계의 첫 작업으로 한다. 그때 `create_all`을 걷어내고, 기존 `signal.db`는 `stamp head`로 맞춘다.
+4. **candles 테이블을 만들기 전에 Alembic을 넣는다.** plan.md 12번 1단계의 첫 작업으로 한다. 그때 `create_all`을 걷어내고, 기존 `signal.db`는 `stamp head`로 맞춘다. → 2026-11-18 넣음 (2-1단계 첫 작업). 개발 DB가 MySQL로 바뀌어 `stamp head` 대신 개발 DB를 새로 만들고 `upgrade head`로 맞춘다. `create_all`로 만든 옛 테이블은 `alert_requests`가 없어 `stamp`하면 실제와 기록이 어긋난다.
 
 ## 이유
 

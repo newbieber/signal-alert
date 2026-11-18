@@ -91,7 +91,17 @@ docker compose ps        # STATUS가 healthy면 준비됨
 docker compose down      # 끌 때. 데이터는 볼륨 mysql-data에 남는다
 ```
 
-테이블은 서버가 처음 뜰 때 생성한다. Docker 없이 돌리려면 `.env`의 `SIGNAL_DATABASE_URL`을 `sqlite+aiosqlite:///signal.db`로 바꾼다.
+그다음 테이블을 만든다. 서버는 테이블을 만들지 않는다. 테이블을 만들고 바꾸는 일은 Alembic 마이그레이션(`migrations/versions/`)만 한다 (conventions 12-4).
+
+```
+uv run alembic upgrade head      # 아직 적용하지 않은 마이그레이션을 차례대로 적용
+uv run alembic current           # 이 DB가 어디까지 적용됐는지
+uv run alembic history           # 마이그레이션 목록
+```
+
+DB 주소는 서버와 같은 `.env`의 `SIGNAL_DATABASE_URL`을 읽는다. `alembic.ini`에는 적지 않는다. Docker 없이 돌리려면 이 값을 `sqlite+aiosqlite:///signal.db`로 바꾼다.
+
+테이블을 바꿀 때는 `tables.py`를 고친 뒤 `uv run alembic revision --autogenerate -m "add nickname to members"`로 초안을 만들고, 파일을 읽고 고친 다음 커밋한다. autogenerate는 초안이다. 이름 바꾸기를 지우고 새로 만들기로 읽거나, 이미 있는 행에 넣을 값을 모른다.
 
 ```
 uv sync
@@ -147,7 +157,7 @@ SIGNAL_PRIVACY_CONTACT=
 
 알림 요청은 종목 목록에 있는 종목만 넣을 수 있고, 상장 폐지된 종목은 거절한다. 그래서 처음에는 `--sync-stocks`를 먼저 돌린다. 검사할 때마다 테이블을 다시 읽으므로 서버를 다시 켜지 않아도 다음 검사에 반영된다. 종목 코드는 한국은 `005930`, 미국은 `SOXL`처럼 적는다.
 
-예전 `symbols` 테이블은 쓰지 않는다. 개발 MySQL에 남아 있으면 지워도 된다 (Alembic은 2-1단계에서 넣는다).
+예전 `symbols` 테이블은 쓰지 않는다. 개발 MySQL에 남아 있으면 지워도 된다.
 
 ## 테스트
 

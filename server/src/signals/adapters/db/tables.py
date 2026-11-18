@@ -50,7 +50,12 @@ class AlertRequestRow(Base):
 
 
 async def create_tables(engine: AsyncEngine) -> None:
-    """없는 테이블만 만든다. 이미 있는 테이블의 구조는 바꾸지 않는다. Alembic은 plan.md 12번 2-1단계에서 넣는다."""
+    """테스트 전용. 빈 SQLite 메모리 DB에 테이블을 바로 만든다.
+
+    개발·운영 DB의 테이블은 Alembic 마이그레이션으로만 만들고 바꾼다 (`uv run alembic upgrade head`, conventions 12-4).
+    create_all은 이미 있는 테이블의 구조를 바꾸지 않아서, 컬럼을 추가해도 DB에 반영되지 않는다.
+    마이그레이션이 이 정의와 같은지는 tests/test_migrations.py가 확인한다.
+    """
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 

@@ -359,7 +359,11 @@ DB에 남는 이름과 구조는 파이썬 관례가 아니라 SQL 관례를 따
 
 ### 12-4. 마이그레이션
 
-- 테이블을 바꾸는 일은 Alembic 마이그레이션 파일로만 한다. `create_all`은 Alembic을 넣을 때 걷어낸다 (ADR-0002).
+- 테이블을 바꾸는 일은 Alembic 마이그레이션 파일(`server/migrations/versions/`)로만 한다. 서버와 CLI는 테이블을 만들지 않는다 (2026-11-18 `create_all` 걷어 냄, ADR-0002).
+- DB 주소는 `.env`의 `SIGNAL_DATABASE_URL` 하나다. `alembic.ini`에 적지 않는다 (`migrations/env.py`가 읽는다).
+- 테스트는 빠르게 돌려고 `create_tables()`(`create_all`)로 SQLite 메모리 DB를 만든다. 대신 `tests/test_migrations.py`가 `upgrade head` 결과와 `Base.metadata`가 같은지 본다. 마이그레이션을 빠뜨리면 이 테스트가 실패한다.
+- autogenerate로 만든 파일은 초안이다. 읽고 고친 뒤 커밋한다. 이미 행이 있는 테이블에 `NOT NULL` 컬럼을 넣을 때는 NULL 허용으로 추가 → 값 채우기 → `NOT NULL`로 바꾸기 순서로 나눈다 (MySQL은 기본값 없이도 성공하고 빈 값을 채워 버린다).
+- 커스텀 컬럼 타입(`UtcDateTime`)은 `env.py`의 `render_item`이 import와 함께 적는다. 새 커스텀 타입을 만들면 여기에 더한다.
 - 한 번 적용한 마이그레이션 파일은 고치지 않는다. 고칠 게 생기면 새 파일을 만든다.
 - 마이그레이션 메시지는 영어 짧은 문장: `create daily_candles`, `add updated_at to members`.
 - 테이블을 바꾸는 커밋에는 마이그레이션 파일을 같이 넣는다.
@@ -371,7 +375,7 @@ DB에 남는 이름과 구조는 파이썬 관례가 아니라 SQL 관례를 따
 
 ### 12-6. 지금 테이블과 다른 점
 
-2026-11-10 기준 이미 있는 테이블은 이 규칙과 세 군데가 다르다. Alembic을 넣을 때(plan 12번 3단계, `daily_candles` 전에) 첫 마이그레이션들로 맞춘다.
+2026-11-10 기준 이미 있는 테이블은 이 규칙과 세 군데가 다르다. 첫 마이그레이션(`create initial tables`, 2026-11-18)은 지금 테이블을 그대로 옮겼고, 아래 세 가지는 다음 마이그레이션들로 하나씩 맞춘다 (`daily_candles` 전에).
 
 | 다른 점 | 지금 | 맞출 형태 |
 | --- | --- | --- |

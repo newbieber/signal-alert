@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
 from signals.adapters.db.stock_repo import stock_repositories
-from signals.adapters.db.tables import create_tables
 from signals.adapters.market_data import build_market_data, build_stock_list
 from signals.adapters.notify.console import ConsoleNotifier
 from signals.adapters.notify.slack import SlackNotifier
@@ -76,10 +75,9 @@ def parse_horizons(text: str) -> tuple[int, ...]:
 
 @asynccontextmanager
 async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
-    """없는 테이블을 만들고 세션 팩토리를 준다. 끝나면 연결을 닫는다."""
+    """세션 팩토리를 준다. 끝나면 연결을 닫는다. 테이블은 만들지 않는다 (`uv run alembic upgrade head`)."""
     engine = make_engine(settings.database_url)
     try:
-        await create_tables(engine)
         yield make_session_factory(engine)
     finally:
         await engine.dispose()
