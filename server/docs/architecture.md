@@ -25,13 +25,14 @@ flowchart TD
         ALERTREQ["alert_request_service.py<br/>알림 요청 넣기·빼기"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10 (로컬 스케줄러 --schedule)"]
+        RELAY["relay_service.py<br/>안 보낸 alerts → Notifier"]
     end
 
     subgraph shapes["services/ports.py — 포트(Protocol)"]
         P1["AlertRequestSource"]
         P6["StockRepository"]
         P7["AlertRequestRepository"]
-        P8["CheckRunRepository"]
+        P8["CheckRunRepository · AlertOutbox"]
         P2["AccountRepository"]
         P3["IdentitySource"]
         P4["MarketDataSource · StockListSource"]
@@ -41,7 +42,7 @@ flowchart TD
     subgraph impl["adapters — 구현체"]
         R1["db/alert_request_repo.py<br/>SQLAlchemy"]
         R7["db/schema.py<br/>DB 버전 확인 (Alembic)"]
-        R8["db/check_run_repo.py<br/>유일 제약 · 조건부 UPDATE"]
+        R8["db/check_run_repo.py<br/>check_runs · alerts outbox"]
         R6["db/stock_repo.py<br/>SQLAlchemy"]
         R2["db/account_repo.py<br/>SQLAlchemy"]
         R3["identity/google.py<br/>httpx"]
@@ -69,7 +70,9 @@ flowchart TD
     ROUTER --> SCHEMA
     ROUTER --> ACCOUNT
     ROUTER --> R2
-    CHECK --> P1 & P4 & P5 & P8
+    CHECK --> P1 & P4 & P8
+    RELAY --> P8 & P5
+    CLI --> RELAY
     R8 -. 구현 .-> P8
     MEASURE --> P1 & P4
     STOCK --> P4 & P6
@@ -104,7 +107,8 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | `AlertRequestSource` | 매일 검사가 볼 알림 요청 (종목·매매법·조건) | `SqlAlchemyAlertRequests` (`alert_requests`) | 회원 칸이 붙은 테이블 (4~6단계) | — |
 | `AlertRequestRepository` | 알림 요청 넣기·빼기, commit | `SqlAlchemyAlertRequestRepository` | — | — |
-| `CheckRunRepository` | 매일 검사 실행 잡기(`claim`)·끝내기(`finish`). 같은 시장·거래일은 한 번만 | `SqlAlchemyCheckRuns` (`check_runs`) | — | — (못 잡으면 `None`) |
+| `CheckRunRepository` | 매일 검사 실행 잡기(`claim`)·끝내기(`finish`, 알림과 같이 `complete`). 같은 시장·거래일은 한 번만 | `SqlAlchemyCheckRuns` (`check_runs`, `alerts`) | — | — (못 잡으면 `None`) |
+| `AlertOutbox` | 안 보낸 알림 하나를 잠그고 보낸 뒤 기록 (`publish_next`) | `SqlAlchemyAlertOutbox` (`alerts`) | Kafka 발행 | 보내기 예외를 그대로 올림 |
 | `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
 | `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `AccountRepository` | 회원·세션·접속기록, commit | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
@@ -139,7 +143,7 @@ sequenceDiagram
     API-->>App: MemberResponse (JSON)
 ```
 
-### 매일 검사: 스케줄러 → `--once` → `check_runs`
+### 매일 검사: 스케줄러 → `--once` → `check_runs` → `alerts` → 릴레이
 
 ```mermaid
 sequenceDiagram
@@ -150,6 +154,7 @@ sequenceDiagram
     participant Req as AlertRequestSource
     participant Src as MarketDataSource
     participant Dom as domain/checking
+    participant Box as AlertOutbox (릴레이)
     participant Ntf as Notifier
 
     Clock->>CLI: 07:10 한국시간 (수동 실행·다시 돌리기도 같은 입구)
@@ -166,22 +171,26 @@ sequenceDiagram
                 Svc->>Src: await fetch_daily(symbol)
                 Src-->>Svc: Candle[] 또는 MarketDataError
                 Svc->>Dom: completed_candles → System.check → Evaluation
-                loop 요청한 조건 중 처음 켜진 것마다 (newly_fired)
-                    Svc->>Ntf: await send(글)
-                end
+                Dom-->>Svc: 처음 켜진 조건마다 PendingAlert (보내지 않음)
             end
-            Svc->>Runs: finish(succeeded · failed)
+            Svc->>Runs: complete(상태, 알림들) — alerts 행 넣기 + 상태 고치기를 한 트랜잭션에
         end
     end
-    Svc-->>CLI: 실패한 시장이 있으면 exit 1
+    CLI->>Box: relay_alerts
+    loop published_at이 빈 행마다 (FOR UPDATE SKIP LOCKED)
+        Box->>Ntf: await send(글)
+        Box->>Box: published_at 기록 → 커밋
+    end
+    CLI-->>Clock: 실패한 시장이나 보내기 실패가 있으면 exit 1
 ```
 
 - 판단은 DB가 한다. 처음 시작은 `(market, session_date)` 유일 제약에 걸리면 진 것이고, 넘겨받기는 조건까지 넣은 UPDATE 한 문장의 고친 행 수가 1이면 이긴 것이다. SELECT로 먼저 보지 않는다 (동시에 보면 둘 다 "없음"을 본다).
-- failed: 예외가 났거나 그 시장 종목의 시세를 **하나도** 받지 못했을 때. 일부만 실패하면 succeeded로 두고 로그에 남긴다. 다시 돌리면 다른 종목 알림이 두 번 가기 때문이다. `alerts`(outbox)의 중복 막기 키가 생기면 다시 본다.
+- failed: 예외가 났거나 종목 하나라도 시세를 못 받았을 때. 다시 돌리면 못 받은 종목만 새 알림이 생긴다. 이미 넣은 알림은 `alerts`의 중복 막기 키 `(stock_id, method, condition, dedupe_key)`가 막는다.
+- 검사는 알림을 보내지 않는다. `alerts`에 넣는 것이 "보낼 일을 적는 것"이고, 커밋 뒤 릴레이가 보낸다. 그래서 "succeeded인데 알림이 없음"이나 "보냈는데 기록이 없음"이 DB 안에서 생기지 않는다. 릴레이는 보낸 뒤 기록 전에 죽으면 한 번 더 보낸다(at-least-once).
 - 끝낼 때는 `started_at`이 내가 적은 값일 때만 고친다. 오래 걸려 다른 실행이 넘겨받았으면 그쪽 기록을 덮지 않는다.
-- `--once --no-notify`는 미리 보기라서 실행 기록을 남기지 않는다(`execute_check`).
+- `--once --no-notify`는 미리 보기라서 DB에 쓰지 않고 알림 본문을 터미널에 바로 낸다(`execute_check`).
 
-API 서버는 검사를 돌리지 않는다(2026-11-18, ADR-0019). 예전에는 API 서버 lifespan의 일정 루프가 07:10에 Taskiq `InMemoryBroker`(같은 프로세스 함수 호출)로 검사를 돌렸고, 서버가 2대면 검사도 두 번 돌았다. `POST /checks`도 같이 없앴다. 배치 입구를 `--once` 하나로 두려는 것이다. 다음은 판정과 `alerts`(outbox)를 한 트랜잭션에 저장 → 릴레이 → Kafka → 소비자다.
+API 서버는 검사를 돌리지 않는다(2026-11-18, ADR-0019). 예전에는 API 서버 lifespan의 일정 루프가 07:10에 Taskiq `InMemoryBroker`(같은 프로세스 함수 호출)로 검사를 돌렸고, 서버가 2대면 검사도 두 번 돌았다. `POST /checks`도 같이 없앴다. 배치 입구를 `--once` 하나로 두려는 것이다. 다음은 릴레이가 보내는 곳을 Kafka로 바꾸고 소비자가 슬랙에 보내는 것이다.
 
 `await fetch_daily`로 기다리는 동안 이벤트 루프가 비어 있으므로, 같은 프로세스에서 CPU를 쓰지 않는 다른 일은 막히지 않는다. 이제 검사는 API 서버와 다른 프로세스라서, 검사가 오래 걸려도 `GET /v1/accounts/me`에는 영향이 없다.
 
@@ -232,7 +241,7 @@ sequenceDiagram
 
 여섯 단계 모두 domain과 services의 인터페이스는 바뀌지 않고, 구현체 파일과 경로만 늘어난다. C(기능별 모듈)는 폴더가 요구사항과 1:1로 맞아 보기 좋지만, 4단계 하나만 해도 candles·settings·watchlist·devices·alerts 다섯 저장소를 모두 읽는다. 유스케이스 하나가 모듈 다섯 개에 걸치면 기능별로 나눈 세로 경계는 문서에만 있는 경계가 된다.
 
-**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=)`와 서비스 함수의 인자(`execute_daily_check(alert_requests, check_runs, source, notifier)`)로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 가운데 네트워크나 개발 MySQL을 쓰는 테스트는 없다(2026-11-18 기준 136개). DB는 SQLite 메모리나 임시 파일을 쓴다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다. 면접에서 "외부 API를 어떻게 테스트했나"라는 질문에 코드로 답할 수 있다.
+**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=)`와 서비스 함수의 인자(`execute_daily_check(alert_requests, check_runs, source, notifier)`)로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 가운데 네트워크나 개발 MySQL을 쓰는 테스트는 없다(2026-11-18 기준 142개). DB는 SQLite 메모리나 임시 파일을 쓴다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다. 면접에서 "외부 API를 어떻게 테스트했나"라는 질문에 코드로 답할 수 있다.
 
 **넷째, 첫 버전은 혼자 쓴다.** 이력서에 남는 건 "일봉 5년치 저장, 회원별 조건 검사, 푸시 알림, 테스트 N개" 같은 숫자인데, 폴더 이름을 바꾸는 일은 숫자로 남지 않는다. 그래서 구조는 기능 개발을 막지 않을 만큼만 정하고, 시간은 기능에 쓴다.
 
@@ -244,7 +253,7 @@ sequenceDiagram
 
 ## 6. 아직 정하지 않은 것
 
-ADR-0002 "다시 볼 때"의 두 가지는 정했다. 저장은 개발 DB MySQL([ADR-0017](../../docs/adr/0017-mysql-for-development.md)) + Alembic(2026-11-18), 작업 실행은 배치 분리 + Outbox + Kafka([ADR-0019](../../docs/adr/0019-batch-outbox-kafka.md), 2-1단계에서 만드는 중)다. 배치 분리와 `check_runs`, Taskiq 걷어 내기는 2026-11-18에 했다. `alerts` outbox부터 남았다.
+ADR-0002 "다시 볼 때"의 두 가지는 정했다. 저장은 개발 DB MySQL([ADR-0017](../../docs/adr/0017-mysql-for-development.md)) + Alembic(2026-11-18), 작업 실행은 배치 분리 + Outbox + Kafka([ADR-0019](../../docs/adr/0019-batch-outbox-kafka.md), 2-1단계에서 만드는 중)다. 배치 분리와 `check_runs`, Taskiq 걷어 내기, `alerts` outbox와 릴레이는 2026-11-18에 했다. Kafka와 소비자가 남았다.
 
 남은 것:
 

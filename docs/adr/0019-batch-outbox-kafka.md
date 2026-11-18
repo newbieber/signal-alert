@@ -92,7 +92,8 @@ B, D, H, J. 사용자가 순서는 J, Kafka는 지금 단계에서 넣기로 정
 ## 다시 볼 때
 
 - **2단계가 끝났을 때.** 이 ADR대로 시작한다. 시작 전에 `check_runs` 상태 칸(실행 중·성공·실패)과 실패한 날을 다시 돌리는 규칙을 정한다. → 2026-11-18 정하고 만듦 (아래 "만든 것").
-- **`alerts` outbox가 생길 때.** 지금은 일부 종목만 시세를 못 받으면 succeeded로 둔다(다시 돌리면 다른 종목 알림이 두 번 가므로). 중복 막기 키가 생기면 일부 실패도 failed로 두고 다시 돌릴 수 있는지 본다.
+- **`alerts` outbox가 생길 때.** 지금은 일부 종목만 시세를 못 받으면 succeeded로 둔다(다시 돌리면 다른 종목 알림이 두 번 가므로). 중복 막기 키가 생기면 일부 실패도 failed로 두고 다시 돌릴 수 있는지 본다. → 2026-11-18 `alerts`와 같이 바꿈: 종목 하나라도 시세를 못 받으면 failed. 다시 돌려도 이미 넣은 알림은 중복 막기 키가 막는다.
+- **Kafka를 붙일 때.** 릴레이(`services/relay_service.py`)가 보내는 곳만 `Notifier`에서 Kafka 발행으로 바뀐다. 슬랙은 소비자가 보내고 `sent_at`을 기록한다. 그때 상장 폐지된 종목의 요청이 매일 failed를 만드는지도 본다(요청은 상장 폐지돼도 남는다, ADR-0022).
 
 ## 만든 것 (2026-11-18)
 
@@ -104,5 +105,13 @@ B, D, H, J. 사용자가 순서는 J, Kafka는 지금 단계에서 넣기로 정
 - **규칙** (`domain/checking/check_run.py`, `services/check_service.py` `execute_daily_check`): 시장마다 그 시장의 마지막으로 끝난 거래일로 잡는다. 못 잡으면 "이미 시작됨"으로 정상 종료(exit 0, 장애가 아님). 예외가 나거나 그 시장 시세를 하나도 못 받으면 failed + exit 1. 30분 넘은 running은 죽은 실행으로 본다(`STALE_AFTER`).
 - **입구**: `uv run signal --once`. 로컬 스케줄러는 `uv run signal --schedule`(`services/schedule.py`의 `schedule_loop`가 07:10에 `--once`와 같은 함수를 부른다. 한 번 실패해도 다음 날을 기다린다). `--once --no-notify`는 미리 보기라 기록을 남기지 않는다.
 - **걷어 낸 것**: API 서버 lifespan의 일정 루프, `tasks.py`(Taskiq `InMemoryBroker`)와 `taskiq` 의존성, `POST /checks`(입구를 하나로). `GET /`의 `run_at`·`next_run`은 로컬 스케줄러 기본 시각으로 남겼다.
+
+`alerts` outbox와 릴레이 (같은 날 이어서). 설계는 면접 노트 Q4-1·Q5·Q5-1.
+
+- **`alerts`** (마이그레이션 `e18d0453ba7c`): `id`, `stock_id`(FK), `method`, `condition`, `dedupe_key`(일봉은 판정한 거래일 ISO), `text`(보낼 글. 그때의 지표 값이 들어 있어 "왜 왔지?"의 근거), `check_run_id`(FK, 어느 실행에서 나왔나. 중복 판단에는 쓰지 않음), `fired_at`, `published_at`(비면 안 보냄). 유일 제약 `(stock_id, method, condition, dedupe_key)`. **사용자 결정 (2026-11-18)**: `member_id`는 지금 넣지 않고 회원별 검사 때 마이그레이션으로 넣는다 (nullable로 미리 넣으면 NULL끼리는 같다고 보지 않아 유일 제약이 중복을 못 막는다).
+- **판정 결과는 저장하지 않는다.** 같은 일봉이면 언제 다시 돌려도 같고(일봉은 3단계 `daily_candles`), 켜진 것은 `alerts`에 남는다. 켜지지 않은 날까지의 판정 이력은 차트·채점 때 필요하면 만든다.
+- **검사는 보내지 않는다.** `run_once`는 보낼 알림(`PendingAlert`)만 만들고, `check_runs.complete`가 알림 행 넣기와 상태 고치기를 **한 트랜잭션**에 한다. 상태부터 고쳐서(넘겨받혔으면 0행 → 되돌림) 알림 행은 한 행씩 세이브포인트로 넣는다. 중복 막기 키에 걸린 행만 건너뛴다.
+- **릴레이** (`services/relay_service.py`, `SqlAlchemyAlertOutbox.publish_next`): 안 보낸 가장 오래된 행을 `SELECT ... FOR UPDATE SKIP LOCKED`로 잠그고, 보낸 뒤 `published_at`을 적고 커밋한다. 보내기가 실패하면 되돌리고 멈춘다(다음 실행이 보낸다). 보낸 뒤 기록 전에 죽으면 한 번 더 간다(at-least-once). 개발 MySQL에서 릴레이 둘을 동시에 돌려 4건이 겹치지 않고 한 번씩만 나가는 것을 확인했다.
+- **입구**: `--once`가 검사 뒤 릴레이까지 한다. `--relay`는 남은 알림만 보낸다. 지금 릴레이가 보내는 곳은 `Notifier`(슬랙)이고, Kafka를 붙이면 이 자리가 바뀐다.
 - **AWS로 올릴 때 (9주차).** Kafka(MSK)를 유지할지 SQS로 바꿀지 월 비용과 운영 부담을 보고 정한다. 바꾸더라도 릴레이의 발행 대상만 바뀌어야 한다.
 - **실시간으로 갈 때 (ADR-0015).** 검사 시작이 "07:10 한 번"에서 "새 봉마다"로 바뀌고, `check_runs`의 키도 거래일에서 봉 시작 시각으로 바뀐다.
