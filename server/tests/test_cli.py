@@ -1,6 +1,6 @@
 import pytest
 
-from signals.cli import build_parser, parse_horizons
+from signals.cli import build_parser, database_place, main, parse_horizons
 from signals.services import schedule as runner_main
 
 
@@ -59,3 +59,38 @@ def test_schedule_waits_before_checking(monkeypatch):
     assert runs == []
     assert len(waited) == 1
     assert 0 <= waited[0] <= 24 * 60 * 60
+
+
+def test_unreachable_database_is_one_line_not_a_traceback(monkeypatch, capsys):
+    # 아무것도 듣지 않는 포트. 연결이 바로 거절된다.
+    monkeypatch.setenv("SIGNAL_DATABASE_URL", "mysql+aiomysql://signal:secret@127.0.0.1:1/signal")
+    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://example.invalid")
+    monkeypatch.setenv("TOSSINVEST_CLIENT_ID", "id")
+    monkeypatch.setenv("TOSSINVEST_CLIENT_SECRET", "secret")
+    with pytest.raises(SystemExit) as stopped:
+        main(["--add-alert", "SOXL"])
+    assert stopped.value.code == 1
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 1
+    assert "DB(127.0.0.1:1)에 연결할 수 없습니다" in out[0]
+    assert "secret" not in out[0]
+
+
+def test_database_place_hides_password():
+    assert (
+        database_place("mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal?charset=utf8mb4") == "127.0.0.1:3307"
+    )
+    assert database_place("sqlite+aiosqlite:///signal.db") == "SQLite signal.db"
+
+
+def test_database_without_migrations_is_one_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SIGNAL_DATABASE_URL", "sqlite+aiosqlite:///" + (tmp_path / "empty.db").as_posix())
+    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://example.invalid")
+    monkeypatch.setenv("TOSSINVEST_CLIENT_ID", "id")
+    monkeypatch.setenv("TOSSINVEST_CLIENT_SECRET", "secret")
+    with pytest.raises(SystemExit) as stopped:
+        main(["--add-alert", "SOXL"])
+    assert stopped.value.code == 1
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 1
+    assert "uv run alembic upgrade head" in out[0]

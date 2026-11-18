@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from signals.adapters.db.alert_request_repo import alert_request_repositories
@@ -75,3 +76,18 @@ def test_post_checks_runs_the_task(tmp_path, monkeypatch):
         response = client.post("/checks")
     assert response.status_code == 200
     assert "오늘 봉" in response.json()["lines"][0]
+
+
+def test_server_does_not_start_on_a_database_without_migrations(tmp_path, monkeypatch):
+    monkeypatch.setattr("signals.api.app.schedule_loop", _skip_schedule)
+    from signals.adapters.db.schema import SchemaOutOfDate
+
+    settings = Settings(
+        slack_webhook_url="https://example.invalid",
+        tossinvest_client_id="id",
+        tossinvest_client_secret="secret",
+        database_url="sqlite+aiosqlite:///" + (tmp_path / "empty.db").as_posix(),
+    )
+    with pytest.raises(SchemaOutOfDate):
+        with TestClient(create_app(settings)):
+            pass

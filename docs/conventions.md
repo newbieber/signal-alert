@@ -360,6 +360,8 @@ DB에 남는 이름과 구조는 파이썬 관례가 아니라 SQL 관례를 따
 ### 12-4. 마이그레이션
 
 - 테이블을 바꾸는 일은 Alembic 마이그레이션 파일(`server/migrations/versions/`)로만 한다. 서버와 CLI는 테이블을 만들지 않는다 (2026-11-18 `create_all` 걷어 냄, ADR-0002).
+- 마이그레이션은 배포의 한 단계로 **한 번만** 돌린다. 서버·CLI는 시작할 때 버전이 head인지 확인만 하고, 다르면 시작하지 않는다 (fail fast, `adapters/db/schema.py`). 서버가 켜질 때 자동으로 돌리지 않는다: 여러 대가 동시에 돌리면 겹치고, 실패하면 반쯤 바뀐 DB 위에 서버가 뜬다.
+- 마이그레이션 → 새 서버 순서라 잠깐 옛 서버가 새 DB 위에서 돈다. 그래서 마이그레이션은 옛 코드와 새 코드가 둘 다 돌 수 있게 쓴다.
 - DB 주소는 `.env`의 `SIGNAL_DATABASE_URL` 하나다. `alembic.ini`에 적지 않는다 (`migrations/env.py`가 읽는다).
 - 테스트는 빠르게 돌려고 `create_tables()`(`create_all`)로 SQLite 메모리 DB를 만든다. 대신 `tests/test_migrations.py`가 `upgrade head` 결과와 `Base.metadata`가 같은지 본다. 마이그레이션을 빠뜨리면 이 테스트가 실패한다.
 - autogenerate로 만든 파일은 초안이다. 읽고 고친 뒤 커밋한다. 이미 행이 있는 테이블에 `NOT NULL` 컬럼을 넣을 때는 NULL 허용으로 추가 → 값 채우기 → `NOT NULL`로 바꾸기 순서로 나눈다 (MySQL은 기본값 없이도 성공하고 빈 값을 채워 버린다).

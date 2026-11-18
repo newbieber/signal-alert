@@ -99,6 +99,8 @@ uv run alembic current           # 이 DB가 어디까지 적용됐는지
 uv run alembic history           # 마이그레이션 목록
 ```
 
+서버와 CLI는 켜질 때 DB가 최신 마이그레이션(head)까지 적용됐는지 **확인만** 하고, 다르면 "먼저 uv run alembic upgrade head 를 실행하세요" 한 줄을 남기고 시작하지 않는다 (`adapters/db/schema.py`). 마이그레이션을 직접 돌리지는 않는다. 여러 대가 동시에 돌리면 겹치기 때문에, 배포의 한 단계가 한 번만 돌린다. DB에 연결하지 못할 때도 CLI는 한 줄만 남긴다.
+
 DB 주소는 서버와 같은 `.env`의 `SIGNAL_DATABASE_URL`을 읽는다. `alembic.ini`에는 적지 않는다. Docker 없이 돌리려면 이 값을 `sqlite+aiosqlite:///signal.db`로 바꾼다.
 
 테이블을 바꿀 때는 `tables.py`를 고친 뒤 `uv run alembic revision --autogenerate -m "add nickname to members"`로 초안을 만들고, 파일을 읽고 고친 다음 커밋한다. autogenerate는 초안이다. 이름 바꾸기를 지우고 새로 만들기로 읽거나, 이미 있는 행에 넣을 값을 모른다.

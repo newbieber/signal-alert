@@ -6,6 +6,7 @@
 
 import asyncio
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
@@ -13,6 +14,8 @@ from alembic.runtime.migration import MigrationContext
 from sqlalchemy import inspect
 
 import signals.adapters.db.tables  # noqa: F401
+from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
+from signals.adapters.db.tables import create_tables
 from signals.core.config import project_root
 from signals.core.database import Base, make_engine
 
@@ -53,3 +56,43 @@ def test_downgrade_to_base_removes_every_table(tmp_path):
     command.upgrade(_config(url), "head")
     command.downgrade(_config(url), "base")
     assert asyncio.run(_tables(url)) == {"alembic_version"}
+
+
+async def _check(url: str) -> None:
+    engine = make_engine(url)
+    try:
+        await ensure_schema_current(engine)
+    finally:
+        await engine.dispose()
+
+
+def test_schema_check_passes_after_upgrade_head(tmp_path):
+    url = "sqlite+aiosqlite:///" + (tmp_path / "migrate.db").as_posix()
+    command.upgrade(_config(url), "head")
+    asyncio.run(_check(url))
+
+
+def test_schema_check_fails_on_a_database_without_migrations(tmp_path):
+    url = "sqlite+aiosqlite:///" + (tmp_path / "empty.db").as_posix()
+    with pytest.raises(SchemaOutOfDate, match="uv run alembic upgrade head"):
+        asyncio.run(_check(url))
+
+
+def test_schema_check_fails_when_database_is_behind(tmp_path):
+    url = "sqlite+aiosqlite:///" + (tmp_path / "migrate.db").as_posix()
+    command.upgrade(_config(url), "head")
+    command.downgrade(_config(url), "base")
+    with pytest.raises(SchemaOutOfDate, match="없음"):
+        asyncio.run(_check(url))
+
+
+def test_test_tables_are_marked_as_head():
+    async def scenario():
+        engine = make_engine("sqlite+aiosqlite:///:memory:")
+        await create_tables(engine)
+        try:
+            await ensure_schema_current(engine)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(scenario())

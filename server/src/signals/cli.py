@@ -9,9 +9,12 @@ from datetime import UTC, datetime
 import uvicorn
 from dotenv import load_dotenv
 from pydantic import ValidationError
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
+from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.market_data import build_market_data, build_stock_list
 from signals.adapters.notify.console import ConsoleNotifier
@@ -75,9 +78,13 @@ def parse_horizons(text: str) -> tuple[int, ...]:
 
 @asynccontextmanager
 async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
-    """세션 팩토리를 준다. 끝나면 연결을 닫는다. 테이블은 만들지 않는다 (`uv run alembic upgrade head`)."""
+    """DB가 최신 마이그레이션까지 적용됐는지 확인하고 세션 팩토리를 준다. 끝나면 연결을 닫는다.
+
+    테이블은 만들지 않는다. 버전이 다르면 SchemaOutOfDate를 던진다 (`uv run alembic upgrade head`).
+    """
     engine = make_engine(settings.database_url)
     try:
+        await ensure_schema_current(engine)
         yield make_session_factory(engine)
     finally:
         await engine.dispose()
@@ -118,6 +125,27 @@ async def run_change_alert(settings, add: str | None, remove: str | None) -> Non
         log(f"지금 알림 요청: {', '.join(symbols) or '없음'}")
 
 
+def is_connection_failure(error: BaseException) -> bool:
+    """DB 서버에 닿지 못한 실패인지 본다. 테이블이 없다 같은 SQL 오류와 구분한다.
+
+    드라이버는 소켓 오류(OSError)를 감싸서 올리므로 원인 사슬에 OSError가 있으면 연결 실패로 본다.
+    """
+    seen: BaseException | None = error
+    while seen is not None:
+        if isinstance(seen, OSError):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
+
+
+def database_place(url: str) -> str:
+    """로그에 적을 DB 위치. 비밀번호는 적지 않는다."""
+    parsed = make_url(url)
+    if parsed.get_backend_name() == "sqlite":
+        return f"SQLite {parsed.database or '메모리'}"
+    return f"{parsed.host}:{parsed.port or 3306}"
+
+
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     root = project_root()
@@ -128,6 +156,21 @@ def main(argv: list[str] | None = None) -> None:
         log(str(error))
         raise SystemExit(1) from None
 
+    try:
+        run_command(args, settings)
+    except SchemaOutOfDate as error:
+        log(str(error))
+        raise SystemExit(1) from None
+    except DBAPIError as error:
+        if not is_connection_failure(error):
+            raise
+        log(
+            f"DB({database_place(settings.database_url)})에 연결할 수 없습니다. DB가 켜져 있는지 확인하세요: docker compose up -d"
+        )
+        raise SystemExit(1) from None
+
+
+def run_command(args: argparse.Namespace, settings) -> None:
     if args.add_alert or args.remove_alert:
         asyncio.run(run_change_alert(settings, args.add_alert, args.remove_alert))
         return

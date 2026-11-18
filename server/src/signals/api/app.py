@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests
+from signals.adapters.db.schema import ensure_schema_current
 from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
 from signals.adapters.notify.slack import SlackNotifier
@@ -49,6 +50,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # DB가 최신 마이그레이션까지 적용됐는지 확인만 한다. 다르면 서버를 띄우지 않는다 (fail fast).
+        await ensure_schema_current(engine)
         configure(alert_requests, candles_from, notify_to)
         if not broker.is_worker_process:
             await broker.startup()

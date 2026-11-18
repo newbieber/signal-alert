@@ -6,6 +6,7 @@ from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Integer
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import Mapped, mapped_column
 
+from signals.adapters.db.schema import stamp_head
 from signals.core.database import Base, UtcDateTime
 
 
@@ -58,6 +59,8 @@ async def create_tables(engine: AsyncEngine) -> None:
     """
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+    # 서버·CLI가 시작할 때 버전을 확인하므로(schema.py), 만든 DB를 head로 표시해 둔다.
+    await stamp_head(engine)
 
 
 class MemberRow(Base):
