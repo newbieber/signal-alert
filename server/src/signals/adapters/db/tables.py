@@ -1,8 +1,8 @@
 """SQLAlchemy 테이블 정의. 도메인 모델과 분리해 둔다."""
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -94,3 +94,26 @@ class AccessLogRow(Base):
     member_id: Mapped[str] = mapped_column(String(36), index=True)
     action: Mapped[str] = mapped_column(String(32))
     at: Mapped[str] = mapped_column(String(40))
+
+
+class CheckRunRow(Base):
+    """매일 검사 실행 기록 (ADR-0019). 한 행은 "이 시장의 이 거래일 검사를 한 번 돌렸다"이다. 종목·회원별 행이 아니다.
+
+    (market, session_date) 유일 제약으로 같은 날 검사가 두 번 시작되지 않게 한다. SELECT로 먼저 보지 않고 바로 INSERT하고,
+    유일 제약 위반은 "이미 누가 시작함"으로 보고 정상 종료한다.
+    실패한 날(failed)과 전원이 꺼져 running으로 남은 행(started_at이 오래됨)은 조건부 UPDATE 한 문장으로 넘겨받는다.
+    """
+
+    __tablename__ = "check_runs"
+    __table_args__ = (
+        UniqueConstraint("market", "session_date"),
+        CheckConstraint("market in ('KR', 'US')", name="market"),
+        CheckConstraint("status in ('running', 'succeeded', 'failed')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    market: Mapped[str] = mapped_column(String(2))
+    session_date: Mapped[date] = mapped_column(Date)  # 그 시장 시간대 기준 거래일 (Candle.session_date와 같은 계산)
+    status: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)  # running이면 비어 있다
