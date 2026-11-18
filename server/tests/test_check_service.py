@@ -84,7 +84,7 @@ def _run(source, notifier, symbols=("SOXL", "005930")) -> list[str]:
 
 
 def _run_requests(source, notifier, requests: tuple[AlertRequest, ...]) -> list[str]:
-    return asyncio.run(run_once(requests, NOW, lambda _: None, source, notifier))
+    return asyncio.run(run_once(requests, NOW, lambda _: None, source, notifier)).lines
 
 
 def _rsi_buy_key() -> str:

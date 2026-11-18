@@ -15,6 +15,11 @@ def test_no_notify_flag():
     assert build_parser().parse_args([]).no_notify is False
 
 
+def test_schedule_flag():
+    assert build_parser().parse_args(["--schedule"]).schedule is True
+    assert build_parser().parse_args([]).schedule is False
+
+
 def test_measure_flag_and_horizons():
     args = build_parser().parse_args(["--measure"])
     assert args.measure is True

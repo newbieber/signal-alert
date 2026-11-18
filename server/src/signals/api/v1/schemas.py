@@ -28,10 +28,6 @@ class HealthResponse(BaseModel):
     next_run: UtcInstant
 
 
-class CheckResponse(BaseModel):
-    lines: list[str]
-
-
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

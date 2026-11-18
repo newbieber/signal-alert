@@ -1,4 +1,8 @@
-"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사·측정·종목 목록 받기·알림 요청 넣고 빼기를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다."""
+"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사·측정·종목 목록 받기·알림 요청 넣고 빼기를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다.
+
+매일 검사의 입구는 `--once` 하나다 (ADR-0019). 로컬 스케줄러(`--schedule`)도, 수동 실행·다시 돌리기도 이것을 부른다.
+같은 시장·거래일 검사는 check_runs가 한 번만 진행시킨다.
+"""
 
 import argparse
 import asyncio
@@ -14,6 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
+from signals.adapters.db.check_run_repo import SqlAlchemyCheckRuns
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.market_data import build_market_data, build_stock_list
@@ -24,10 +29,10 @@ from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
-from signals.services.check_service import by_symbol, execute_check
+from signals.services.check_service import by_symbol, execute_check, execute_daily_check
 from signals.services.measure_service import execute_measure
 from signals.services.ports import Notifier
-from signals.services.schedule import log
+from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
 
 
@@ -36,11 +41,20 @@ def build_parser() -> argparse.ArgumentParser:
         prog="signal",
         description="일봉 매매법 알림 HTTP 서버",
     )
-    parser.add_argument("--once", action="store_true", help="서버를 띄우지 않고 지금 한 번만 본다.")
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="매일 검사를 지금 한 번 돌린다. 같은 시장·거래일 검사가 이미 돌았으면 건너뛴다.",
+    )
     parser.add_argument(
         "--no-notify",
         action="store_true",
-        help="--once와 같이 쓴다. 슬랙에 보내지 않고 알림 본문을 터미널에만 적는다.",
+        help="--once와 같이 쓴다. 미리 보기: 슬랙에 보내지 않고 알림 본문을 터미널에만 적으며, 실행 기록도 남기지 않는다.",
+    )
+    parser.add_argument(
+        "--schedule",
+        action="store_true",
+        help=f"로컬 스케줄러. 매일 {CHECK_AT:%H:%M} 한국시간에 --once와 같은 검사를 돌린다. API 서버와 따로 띄운다.",
     )
     parser.add_argument(
         "--measure",
@@ -90,11 +104,34 @@ async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
         await engine.dispose()
 
 
-async def run_once_from_requests(settings, notify: bool = True) -> None:
+async def run_daily_check(settings) -> bool:
+    """매일 검사 한 번. 모든 시장이 성공했거나 건너뛰었으면 True, 실패로 기록한 시장이 있으면 False."""
     source = build_market_data(settings)
-    notifier: Notifier = SlackNotifier(settings.slack_webhook_url) if notify else ConsoleNotifier(log)
+    notifier: Notifier = SlackNotifier(settings.slack_webhook_url)
     async with open_database(settings) as session_factory:
-        await execute_check(SqlAlchemyAlertRequests(session_factory), source, notifier)
+        report = await execute_daily_check(
+            SqlAlchemyAlertRequests(session_factory), SqlAlchemyCheckRuns(session_factory), source, notifier
+        )
+    return not report.failed_markets
+
+
+async def run_preview(settings) -> None:
+    async with open_database(settings) as session_factory:
+        log("미리 보기: 알림을 보내지 않고 실행 기록도 남기지 않습니다.")
+        await execute_check(SqlAlchemyAlertRequests(session_factory), build_market_data(settings), ConsoleNotifier(log))
+
+
+async def run_scheduler(settings) -> None:
+    """매일 CHECK_AT에 매일 검사를 돌린다. 한 번 실패해도 스케줄러는 멈추지 않고 다음 날을 기다린다."""
+
+    async def run() -> None:
+        try:
+            await run_daily_check(settings)
+        except Exception as error:  # noqa: BLE001  실패는 check_runs에 failed로 남았다. 스케줄러는 계속 돈다
+            log(f"매일 검사 실패: {error!r}")
+
+    log(f"스케줄러 시작. 매일 {CHECK_AT:%H:%M} 한국시간에 검사합니다.")
+    await schedule_loop(asyncio.Event(), run)
 
 
 async def run_measure_from_requests(settings, horizons: tuple[int, ...]) -> None:
@@ -180,8 +217,18 @@ def run_command(args: argparse.Namespace, settings) -> None:
     if args.measure:
         asyncio.run(run_measure_from_requests(settings, parse_horizons(args.horizons)))
         return
+    if args.once and args.no_notify:
+        asyncio.run(run_preview(settings))
+        return
     if args.once:
-        asyncio.run(run_once_from_requests(settings, notify=not args.no_notify))
+        if not asyncio.run(run_daily_check(settings)):
+            raise SystemExit(1)
+        return
+    if args.schedule:
+        try:
+            asyncio.run(run_scheduler(settings))
+        except KeyboardInterrupt:
+            log("스케줄러 종료.")
         return
     if args.no_notify:
         log("--no-notify는 --once와 같이 쓴다.")

@@ -10,18 +10,45 @@
 기본 수치로 검사한다. 사람별 수치는 plan.md 12번 4단계에서 붙인다.
 
 알림은 "어제는 꺼져 있다가 오늘 켜진" 조건에만 보낸다. 어제도 켜져 있던 조건은 로그에 "계속 켜짐"으로만 남긴다.
+
+매일 검사(execute_daily_check, `signal --once`)는 시장마다 check_runs에 실행을 먼저 잡고, 잡은 시장만 검사한다 (ADR-0019).
+다른 실행이 이미 잡았으면 "이미 시작됨"으로 건너뛴다. 이건 장애가 아니라 예상한 결과다.
+미리 보기(execute_check, `signal --once --no-notify`)는 알림을 보내지 않으므로 실행 기록을 남기지 않는다.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.catalog import ready_systems
-from signals.domain.checking.market import SEOUL, completed_candles, forming_candle, market_of
+from signals.domain.checking.check_run import FAILED, STALE_AFTER, SUCCEEDED
+from signals.domain.checking.market import (
+    SEOUL,
+    completed_candles,
+    forming_candle,
+    last_completed_session_date,
+    market_of,
+)
 from signals.domain.checking.report import alert_text, log_lines, price
 from signals.domain.checking.system import System
-from signals.services.ports import AlertRequestSource, MarketDataError, MarketDataSource, Notifier, NotifyError
+from signals.services.ports import (
+    AlertRequestSource,
+    CheckRunRepository,
+    MarketDataError,
+    MarketDataSource,
+    Notifier,
+    NotifyError,
+)
 from signals.services.schedule import log
+
+
+@dataclass
+class CheckReport:
+    """한 번 검사한 결과. lines는 터미널에 찍은 줄, unfetched는 시세를 받지 못한 종목이다."""
+
+    lines: list[str] = field(default_factory=list)
+    unfetched: list[str] = field(default_factory=list)
 
 
 def by_symbol(requests: tuple[AlertRequest, ...]) -> dict[str, list[AlertRequest]]:
@@ -39,11 +66,11 @@ async def run_once(
     source: MarketDataSource,
     notifier: Notifier,
     systems: tuple[System, ...] | None = None,
-) -> list[str]:
-    recorded: list[str] = []
+) -> CheckReport:
+    report = CheckReport()
 
     def emit(message: str) -> None:
-        recorded.append(message)
+        report.lines.append(message)
         write(message)
 
     chosen = {system.key: system for system in (ready_systems() if systems is None else systems)}
@@ -53,6 +80,7 @@ async def run_once(
             candles = await source.fetch_daily(symbol)
         except MarketDataError as error:
             emit(f"{symbol} 시세 실패: {error}")
+            report.unfetched.append(symbol)
             continue
         finished = completed_candles(candles, market, now)
         forming = forming_candle(candles, market, now)
@@ -66,7 +94,7 @@ async def run_once(
                 emit(f"{symbol} 판정 규칙이 없는 매매법: {request.method}")
                 continue
             await _check_one(system, request, finished, quote, emit, notifier)
-    return recorded
+    return report
 
 
 async def _check_one(
@@ -108,9 +136,77 @@ async def execute_check(
     source: MarketDataSource,
     notifier: Notifier,
 ) -> list[str]:
+    """실행 기록 없이 한 번 검사한다. 미리 보기(--no-notify)용이다."""
     requests = await alert_requests.list_requests()
     if not requests:
         message = "알림 요청이 없습니다."
         log(message)
         return [message]
-    return await run_once(requests, datetime.now(SEOUL), log, source, notifier)
+    report = await run_once(requests, datetime.now(SEOUL), log, source, notifier)
+    return report.lines
+
+
+@dataclass
+class DailyCheckReport:
+    lines: list[str] = field(default_factory=list)
+    failed_markets: list[str] = field(default_factory=list)
+
+
+def by_market(requests: tuple[AlertRequest, ...]) -> dict[str, tuple[AlertRequest, ...]]:
+    grouped: dict[str, list[AlertRequest]] = {}
+    for request in requests:
+        grouped.setdefault(market_of(request.symbol), []).append(request)
+    return {market: tuple(items) for market, items in grouped.items()}
+
+
+async def execute_daily_check(
+    alert_requests: AlertRequestSource,
+    check_runs: CheckRunRepository,
+    source: MarketDataSource,
+    notifier: Notifier,
+    clock: Callable[[], datetime] = lambda: datetime.now(SEOUL),
+) -> DailyCheckReport:
+    """매일 검사. 시장마다 그 시장의 마지막으로 끝난 거래일 실행을 잡고, 잡은 시장만 검사한다.
+
+    실패(failed)로 남기는 경우: 예외가 났을 때(다시 올린다), 그 시장의 종목 시세를 하나도 받지 못했을 때(토스 장애).
+    일부 종목만 시세를 못 받은 경우는 성공으로 남기고 로그에 실패를 적는다. 다시 돌리면 다른 종목 알림이 두 번 가기
+    때문이다. 알림 중복 막기 키(alerts outbox, ADR-0015 3번)가 생기면 이 규칙을 다시 본다.
+    """
+    started = clock()
+    daily = DailyCheckReport()
+
+    def emit(message: str) -> None:
+        daily.lines.append(message)
+        log(message)
+
+    requests = await alert_requests.list_requests()
+    if not requests:
+        emit("알림 요청이 없습니다.")
+        return daily
+    for market, wanted in by_market(requests).items():
+        session = last_completed_session_date(market, started)
+        run = await check_runs.claim(market, session, started, started - STALE_AFTER)
+        if run is None:
+            emit(f"{market} {session.isoformat()} 검사는 이미 시작됐거나 끝났습니다. 건너뜁니다.")
+            continue
+        emit(f"{market} {session.isoformat()} 검사 시작")
+        try:
+            report = await run_once(wanted, started, log, source, notifier)
+        except Exception:
+            await check_runs.finish(run, FAILED, clock())
+            log(f"{market} {session.isoformat()} 검사 실패로 기록. 다시 돌리면 이어서 검사합니다.")
+            raise
+        daily.lines.extend(report.lines)
+        checked_none = len(report.unfetched) == len(by_symbol(wanted))
+        status = FAILED if checked_none else SUCCEEDED
+        if not await check_runs.finish(run, status, clock()):
+            emit(
+                f"{market} {session.isoformat()} 검사가 너무 오래 걸려 다른 실행이 넘겨받았습니다. 기록을 고치지 않습니다."
+            )
+            continue
+        if status == FAILED:
+            daily.failed_markets.append(market)
+            emit(f"{market} {session.isoformat()} 시세를 하나도 받지 못해 실패로 기록. 다시 돌리면 이어서 검사합니다.")
+        else:
+            emit(f"{market} {session.isoformat()} 검사 끝")
+    return daily

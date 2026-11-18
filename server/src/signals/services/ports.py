@@ -6,11 +6,12 @@ services는 이 파일의 인터페이스만 안다. 토스, KIS, 슬랙, FCM, �
 
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from signals.domain.accounts.membership import AccessRecord, Member, VerifiedIdentity
 from signals.domain.checking.alert_request import AlertRequest
+from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
 from signals.domain.stocks.listing import ListedStock, StoredStock
 
@@ -23,6 +24,20 @@ class AlertRequestSource(Protocol):
     """매일 검사가 볼 알림 요청 목록. 지금은 alert_requests 테이블이 구현한다 (ADR-0022)."""
 
     async def list_requests(self) -> tuple[AlertRequest, ...]: ...
+
+
+class CheckRunRepository(Protocol):
+    """매일 검사 실행 기록(check_runs). 같은 시장·거래일 검사가 한 번만 진행되게 한다 (ADR-0019, domain/checking/check_run.py)."""
+
+    async def claim(self, market: str, session_date: date, now: datetime, stale_before: datetime) -> ClaimedRun | None:
+        """이 검사를 맡으면 ClaimedRun, 다른 실행이 돌고 있거나 이미 끝났으면 None.
+
+        행이 없으면 넣고, failed이거나 started_at이 stale_before보다 오래된 running이면 넘겨받는다.
+        판단은 DB가 한다(유일 제약, 조건부 UPDATE). 여러 프로세스가 동시에 불러도 하나만 맡는다.
+        """
+
+    async def finish(self, run: ClaimedRun, status: str, now: datetime) -> bool:
+        """상태를 succeeded·failed로 고친다. 그사이 다른 실행이 넘겨받았으면 고치지 않고 False."""
 
 
 class AlertRequestRepository(Protocol):

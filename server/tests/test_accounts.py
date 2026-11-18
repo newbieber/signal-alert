@@ -27,7 +27,7 @@ from signals.domain.accounts.membership import (
     alerts_allowed,
 )
 from signals.services.account_service import AccountService, token_hash
-from tests.test_http import _settings, _skip_schedule
+from tests.test_http import _settings
 
 
 class FakeGoogle:
@@ -68,7 +68,6 @@ def _login(**overrides) -> dict:
 
 @contextmanager
 def _client(tmp_path, monkeypatch, google: FakeGoogle | None = None, **settings):
-    monkeypatch.setattr("signals.api.app.schedule_loop", _skip_schedule)
     app = create_app(_settings(tmp_path).model_copy(update=settings), identity_source=google or FakeGoogle())
     with TestClient(app) as client:
         yield client
