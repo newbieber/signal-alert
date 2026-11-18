@@ -4,7 +4,10 @@
 services는 adapters를 import하지 않는다. 어떤 구현체를 쓸지는 조립 지점인 api/app.py의 create_app, cli.py, tasks.py가 정한다.
 
 | 포트 (ports.py)    | 구현체                                       | 예외               |
-| SymbolRepository   | db/symbol_repo.SqlAlchemySymbolRepository    | -                  |
+| AlertRequestSource | db/alert_request_repo.SqlAlchemyAlertRequests | -                  |
+| AlertRequestRepository | db/alert_request_repo.SqlAlchemyAlertRequestRepository | -      |
+| StockRepository    | db/stock_repo.SqlAlchemyStockRepository      | -                  |
+| StockListSource    | market_data/toss.TossMarketData              | MarketDataError    |
 | AccountRepository  | db/account_repo.SqlAlchemyAccountRepository  | RepositoryConflict |
 | IdentitySource     | identity/google.GoogleIdentity               | AccountError 계열  |
 | MarketDataSource   | market_data/toss.TossMarketData (다음 kis.py) | MarketDataError    |

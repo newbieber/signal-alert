@@ -19,22 +19,25 @@ flowchart TD
     end
 
     subgraph services["services — 유스케이스"]
-        CHECK["check_service.py<br/>종목 읽기 → 판정 → 처음 켜진 것만 알림"]
-        MEASURE["measure_service.py<br/>종목 읽기 → 과거 판정 → 표"]
+        CHECK["check_service.py<br/>알림 요청 읽기 → 판정 → 요청한 조건 중 처음 켜진 것만 알림"]
+        MEASURE["measure_service.py<br/>알림 요청 읽기 → 과거 판정 → 표"]
+        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10"]
     end
 
     subgraph shapes["services/ports.py — 포트(Protocol)"]
-        P1["SymbolRepository"]
+        P1["AlertRequestSource"]
+        P6["StockRepository"]
         P2["AccountRepository"]
         P3["IdentitySource"]
-        P4["MarketDataSource"]
+        P4["MarketDataSource · StockListSource"]
         P5["Notifier"]
     end
 
     subgraph impl["adapters — 구현체"]
-        R1["db/symbol_repo.py<br/>SQLAlchemy"]
+        R1["db/alert_request_repo.py<br/>SQLAlchemy"]
+        R6["db/stock_repo.py<br/>SQLAlchemy"]
         R2["db/account_repo.py<br/>SQLAlchemy"]
         R3["identity/google.py<br/>httpx"]
         R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
@@ -44,6 +47,7 @@ flowchart TD
     subgraph domain["domain — 순수 파이썬"]
         CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure"]
         ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침"]
+        STOCKS["stocks/<br/>ListedStock, 거래소 → 시장"]
     end
 
     CORE["core — Settings, DB 엔진"]
@@ -56,8 +60,11 @@ flowchart TD
     ROUTER --> SCHEMA
     ROUTER --> ACCOUNT
     ROUTER --> R2
-    CHECK --> P4 & P5
-    MEASURE --> P4
+    CHECK --> P1 & P4 & P5
+    MEASURE --> P1 & P4
+    STOCK --> P4 & P6
+    CLI --> STOCK
+    R6 -. 구현 .-> P6
     MEASURE --> CHECKING
     CLI --> MEASURE
     ACCOUNT --> P2
@@ -84,7 +91,10 @@ flowchart TD
 
 | 포트 (`services/ports.py`) | 하는 일 | 지금 구현체 | 다음 구현체 | 올라오는 예외 |
 | --- | --- | --- | --- | --- |
-| `SymbolRepository` | 종목 코드 목록 | `SqlAlchemySymbolRepository` | — | — |
+| `AlertRequestSource` | 매일 검사가 볼 알림 요청 (종목·매매법·조건) | `SqlAlchemyAlertRequests` (`alert_requests`) | 회원 칸이 붙은 테이블 (4~6단계) | — |
+| `AlertRequestRepository` | 알림 요청 넣기·빼기, commit | `SqlAlchemyAlertRequestRepository` | — | — |
+| `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
+| `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `AccountRepository` | 회원·세션·접속기록, commit | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
 | `IdentitySource` | 인증 코드 → 검증된 신원 정보 | `GoogleIdentity` | 애플 | 도메인 `AccountError` |
 | `MarketDataSource` | 일봉 | `TossMarketData` | `KisMarketData` | `MarketDataError` |

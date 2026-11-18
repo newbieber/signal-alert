@@ -1,15 +1,58 @@
 """SQLAlchemy 테이블 정의. 도메인 모델과 분리해 둔다."""
 
-from sqlalchemy import Boolean, Integer, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import Mapped, mapped_column
 
-from signals.core.database import Base
+from signals.core.database import Base, UtcDateTime
 
 
-class SymbolRow(Base):
-    __tablename__ = "symbols"
+class StockRow(Base):
+    """종목 목록(종목 마스터). 상장 폐지된 종목도 지우지 않고 is_listed만 끈다 (ADR-0022).
 
-    code: Mapped[str] = mapped_column(String(32), primary_key=True)
+    기본키는 대리키 id다. 미국 티커는 바뀔 수 있어서(FB → META) symbol을 기본키로 두면
+    이 행을 가리키는 다른 테이블까지 고쳐야 한다. symbol은 유일 제약으로 중복만 막는다.
+    """
+
+    __tablename__ = "stocks"
+    __table_args__ = (CheckConstraint("market in ('KR', 'US')", name="market"),)
+
+    # SQLite는 INTEGER PRIMARY KEY만 자동 증가하므로 테스트 DB에서는 Integer로 만든다.
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(255))
+    market: Mapped[str] = mapped_column(String(2))
+    exchange: Mapped[str] = mapped_column(String(16))
+    security_type: Mapped[str] = mapped_column(String(32))
+    is_common_share: Mapped[bool] = mapped_column(Boolean)
+    isin_code: Mapped[str] = mapped_column(String(12))
+    is_listed: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class AlertRequestRow(Base):
+    """알림 요청: 매일 검사할 종목과 매매법 (ADR-0022). 조건은 아직 고르지 않아 그 매매법의 모든 조건을 알린다.
+
+    종목은 symbol이 아니라 stocks.id로 가리킨다. 티커가 바뀌어도(FB → META) 이 행을 고치지 않게 하려는 것이다.
+    회원 칸은 아직 없다. 회원별 요청은 plan.md 12번 4~6단계에서 수치·즐겨찾기와 같이 정한다.
+    """
+
+    __tablename__ = "alert_requests"
+    __table_args__ = (UniqueConstraint("stock_id", "method"),)
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    # 유일 제약 (stock_id, method)가 stock_id로 시작하므로 stock_id 인덱스를 따로 만들지 않는다 (conventions 12-1-1).
+    stock_id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), ForeignKey("stocks.id"))
+    method: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+async def create_tables(engine: AsyncEngine) -> None:
+    """없는 테이블만 만든다. 이미 있는 테이블의 구조는 바꾸지 않는다. Alembic은 plan.md 12번 2-1단계에서 넣는다."""
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
 
 
 class MemberRow(Base):

@@ -6,10 +6,17 @@ config.py의 허용 값, 이 파일의 분기, 새 어댑터 파일 세 곳만 �
 
 from signals.adapters.market_data.toss import TossMarketData
 from signals.core.config import Settings
-from signals.services.ports import MarketDataSource
+from signals.services.ports import MarketDataSource, StockListSource
 
 
 def build_market_data(settings: Settings) -> MarketDataSource:
+    match settings.market_data_source:
+        case "toss":
+            return TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)
+
+
+def build_stock_list(settings: Settings) -> StockListSource:
+    """종목 목록도 시세와 같은 출처에서 받는다. 출처를 바꾸면 둘이 함께 바뀐다."""
     match settings.market_data_source:
         case "toss":
             return TossMarketData(settings.tossinvest_client_id, settings.tossinvest_client_secret)

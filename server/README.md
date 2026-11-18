@@ -6,7 +6,7 @@
 
 ## 지금 되는 것
 
-데이터베이스 `symbols` 테이블에 있는 한국·미국 종목의 **끝난 일봉**을 하루 한 번 검사한다. 테이블이 비어 있으면 `symbols.txt`를 한 번 넣는다. 조건마다 어제 봉까지로 한 번 더 판정해서 **어제는 꺼져 있다가 오늘 켜진** 조건만 `#signal`에 따로 글을 보내고, 어제도 켜져 있던 조건은 터미널에 "계속 켜짐"으로만 남긴다. 그래서 지난 알림을 DB에 저장해 두지 않아도 같은 알림이 매일 반복되지 않는다.
+**알림 요청**이 있는 한국·미국 종목의 **끝난 일봉**을 하루 한 번 검사하고, 요청한 조건만 알린다. 알림 요청은 `alert_requests` 테이블에 종목과 매매법만 담고, 조건은 그 매매법의 모든 조건으로 본다 ([ADR-0022](../docs/adr/0022-stock-list-and-alert-requests.md)). 조건마다 어제 봉까지로 한 번 더 판정해서 **어제는 꺼져 있다가 오늘 켜진** 조건만 `#signal`에 따로 글을 보내고, 어제도 켜져 있던 조건은 터미널에 "계속 켜짐"으로만 남긴다. 그래서 지난 알림을 DB에 저장해 두지 않아도 같은 알림이 매일 반복되지 않는다.
 
 시세는 토스증권 Open API에서 수정주가 기준 일봉으로 받는다. 한 번에 200개를 받으므로 RSI, MACD, 일목 계산에 필요한 기간이 다 들어온다. 주문 API는 호출하지 않는다.
 
@@ -70,8 +70,8 @@
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
 | 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy에 의존하지 않는다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고, 판정 결과를 구조화된 데이터(`Evaluation`)로 돌려준다. 문장 템플릿(지표 읽기 `Indicator.reading`, 조건 설명 `Condition.detail`)도 매매법이 선언하고, `checking/report.py`는 거기에 숫자를 채운 뒤 종목·날짜·종가만 붙인다. 그래서 매매법이 늘어도 report.py는 고치지 않는다. |
-| 포트 | `services/ports.py` | 포트(Protocol) 다섯 개. `SymbolRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `Notifier`. |
-| 어댑터 | `adapters` | 포트의 구현체. `db/`(SQLAlchemy 저장소·테이블), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
+| 포트 | `services/ports.py` | 포트(Protocol) 일곱 개. `AlertRequestSource`, `StockRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `StockListSource`, `Notifier`. |
+| 어댑터 | `adapters` | 포트의 구현체. `db/`(SQLAlchemy 저장소·테이블, 알림 요청 포함), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
 | 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내며, 매일 정해진 시각에 작업을 넣는다. 저장소와 외부 시스템은 `ports.py`의 포트로만 다룬다. 어떤 구현체를 쓸지는 `create_app`·`cli`·`tasks`가 정해서 주입한다. services의 import는 테스트가 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
@@ -100,6 +100,9 @@ uv run signal --once
 uv run signal --once --no-notify   # 슬랙에 보내지 않고 터미널에만
 uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 뒤 5·10·20일 수익률·적중률 표
 uv run signal --measure --horizons 3,7
+uv run signal --sync-stocks        # 거래소별 상장 종목 목록을 받아 stocks 테이블을 새로 맞춤
+uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stocks에 있어야 함)
+uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
 ```
 
 인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜨고, 켜자마자 슬랙을 보내지는 않는다. 검사는 미국 정규장이 끝난 뒤인 매일 07:10(한국 시간)에 한다. 이 시각은 시장 규칙이라서 설정값으로 빼지 않고 `services/schedule.py`의 `CHECK_AT` 상수로 두었다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C를 누른다.
@@ -133,7 +136,18 @@ SIGNAL_PRIVACY_CONTACT=
 
 ## 종목
 
-처음 실행할 때 `symbols` 테이블이 비어 있으면 `symbols.txt`를 넣는다. 종목 코드는 한국은 `005930`, 미국은 `SOXL`처럼 적고, `#`으로 시작하는 줄은 무시한다. 그다음부터는 테이블이 기준이다.
+종목 정보는 두 곳에 나뉘어 있다 ([ADR-0022](../docs/adr/0022-stock-list-and-alert-requests.md)).
+
+| 무엇 | 어디 | 누가 쓰나 |
+| --- | --- | --- |
+| 종목 목록 (상장 종목 전체의 코드·이름·거래소) | DB `stocks` 테이블. `--sync-stocks`로 토스 `GET /api/v1/stocks/all`에서 받는다 | 검색 |
+| 알림 요청 (무엇을 검사하고 무엇을 알릴지) | DB `alert_requests` 테이블 (종목은 `stocks.id`로 가리킴, 매매법). `--add-alert`·`--remove-alert`로 넣고 뺀다. 회원 칸은 4~6단계에서 붙인다 | 매일 검사, `--measure`, `GET /` |
+
+`stocks`는 상장 폐지된 종목도 지우지 않고 `is_listed`만 끈다. 받지 못했거나 빈 목록이 온 거래소는 건드리지 않고 어제 목록을 둔다. 배치(plan.md 12번 2-1단계)가 생기기 전까지는 손으로 돌린다.
+
+알림 요청은 종목 목록에 있는 종목만 넣을 수 있고, 상장 폐지된 종목은 거절한다. 그래서 처음에는 `--sync-stocks`를 먼저 돌린다. 검사할 때마다 테이블을 다시 읽으므로 서버를 다시 켜지 않아도 다음 검사에 반영된다. 종목 코드는 한국은 `005930`, 미국은 `SOXL`처럼 적는다.
+
+예전 `symbols` 테이블은 쓰지 않는다. 개발 MySQL에 남아 있으면 지워도 된다 (Alembic은 2-1단계에서 넣는다).
 
 ## 테스트
 

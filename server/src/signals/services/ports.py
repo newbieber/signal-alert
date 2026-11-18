@@ -10,21 +10,51 @@ from datetime import datetime
 from typing import Protocol
 
 from signals.domain.accounts.membership import AccessRecord, Member, VerifiedIdentity
+from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.market import Candle
+from signals.domain.stocks.listing import ListedStock, StoredStock
 
 
 class RepositoryConflict(Exception):
     """유니크 제약에 걸려 저장하지 못했을 때 던진다. 어떤 DB를 쓰든 이 예외 하나로 올라온다."""
 
 
-class SymbolRepository(Protocol):
-    async def list_codes(self) -> tuple[str, ...]:
-        """저장된 종목 코드를 돌려준다."""
+class AlertRequestSource(Protocol):
+    """매일 검사가 볼 알림 요청 목록. 지금은 alert_requests 테이블이 구현한다 (ADR-0022)."""
+
+    async def list_requests(self) -> tuple[AlertRequest, ...]: ...
 
 
-# 열 때마다 새 DB 세션으로 저장소를 만들어 주는 함수. `async with symbols() as repo:`로 쓴다.
-# 시세를 받는 동안 DB 연결을 붙잡고 있지 않도록, 종목을 읽는 짧은 시간에만 연다 (ADR-0020).
-SymbolRepositoryFactory = Callable[[], AbstractAsyncContextManager[SymbolRepository]]
+class AlertRequestRepository(Protocol):
+    """알림 요청을 넣고 빼는 저장소. 쓰기는 commit을 불러야 반영된다."""
+
+    async def stock_by_symbol(self, symbol: str) -> StoredStock | None: ...
+
+    async def add(self, stock_id: int, method: str, at: datetime) -> bool:
+        """넣었으면 True, 이미 있으면 False."""
+
+    async def remove(self, stock_id: int) -> int:
+        """그 종목의 요청을 모두 빼고, 뺀 수를 돌려준다."""
+
+    async def commit(self) -> None: ...
+
+
+class StockRepository(Protocol):
+    """종목 목록(stocks) 저장소. 쓰기는 commit을 불러야 반영된다."""
+
+    async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int]:
+        """그 거래소 목록으로 바꾼다. 새 종목은 넣고, 있던 종목은 고치고, 목록에 없는 종목은 is_listed를 끈다.
+
+        행은 지우지 않는다. (넣은 수, 고친 수, 끈 수)를 돌려준다.
+        """
+
+    async def commit(self) -> None: ...
+
+
+# 열 때마다 새 DB 세션으로 저장소를 만들어 주는 함수. `async with stocks() as repo:`로 쓴다.
+# 외부 API를 기다리는 동안 DB 연결을 붙잡고 있지 않도록, 쓰는 짧은 시간에만 연다 (ADR-0020).
+StockRepositoryFactory = Callable[[], AbstractAsyncContextManager[StockRepository]]
+AlertRequestRepositoryFactory = Callable[[], AbstractAsyncContextManager[AlertRequestRepository]]
 
 
 class AccountRepository(Protocol):
@@ -67,6 +97,13 @@ class MarketDataSource(Protocol):
 
         실패하면 MarketDataError를 던진다.
         """
+
+
+class StockListSource(Protocol):
+    """거래소별 상장 종목 목록 출처. 지금은 토스(`/api/v1/stocks/all`)다."""
+
+    async def fetch_listed(self, exchange: str) -> list[ListedStock]:
+        """그 거래소에 오늘 상장된 종목을 돌려준다. 실패하면 MarketDataError를 던진다."""
 
 
 class NotifyError(Exception):

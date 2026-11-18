@@ -179,6 +179,9 @@ Co-Authored-By: ... (Claude가 쓴 커밋만)
 | 한국어 | 영어 (코드·API) | 비고 |
 | --- | --- | --- |
 | 종목 | `symbol` | 코드(`005930`, `SOXL`) |
+| 종목 목록 (종목 마스터) | `stock` (테이블 `stocks`) | 상장 종목 한 줄: 코드·이름·거래소. 상장 폐지는 `is_listed` 끔 ([ADR-0022](adr/0022-stock-list-and-alert-requests.md)) |
+| 거래소 | `exchange` | `KOSPI`, `KOSDAQ`, `NYSE`, `NASDAQ` 등. 시장(`market`)보다 한 단계 아래 |
+| 알림 요청 | `alert_request` (`AlertRequest`) | 종목 × 매매법 × 알릴 조건. 매일 검사는 이것만 본다 |
 | 시장 | `market` | `KR`, `US` |
 | 일봉 | `candle` (`interval` 1d) | 시가 `open`, 고가 `high`, 저가 `low`, 종가 `close`, 거래량 `volume` |
 | 거래일 | `session_date` | |

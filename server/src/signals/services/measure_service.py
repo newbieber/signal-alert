@@ -10,7 +10,8 @@ from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import SEOUL, completed_candles, market_of
 from signals.domain.checking.measure import DEFAULT_HORIZONS, measure, table_lines
 from signals.domain.checking.system import System
-from signals.services.ports import MarketDataError, MarketDataSource, SymbolRepositoryFactory
+from signals.services.check_service import by_symbol
+from signals.services.ports import AlertRequestSource, MarketDataError, MarketDataSource
 from signals.services.schedule import log
 
 
@@ -43,14 +44,13 @@ async def run_measure(
 
 
 async def execute_measure(
-    symbol_repositories: SymbolRepositoryFactory,
+    alert_requests: AlertRequestSource,
     source: MarketDataSource,
     horizons: tuple[int, ...] = DEFAULT_HORIZONS,
 ) -> list[str]:
-    async with symbol_repositories() as repository:
-        symbols = await repository.list_codes()
+    symbols = tuple(by_symbol(await alert_requests.list_requests()))
     if not symbols:
-        message = "종목이 없습니다."
+        message = "알림 요청이 없습니다."
         log(message)
         return [message]
     return await run_measure(symbols, datetime.now(SEOUL), log, source, horizons)

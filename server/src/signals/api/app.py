@@ -7,11 +7,11 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from signals.adapters.db.symbol_repo import SqlAlchemySymbolRepository, prepare_symbols
+from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests
+from signals.adapters.db.tables import create_tables
 from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
 from signals.adapters.notify.slack import SlackNotifier
@@ -21,6 +21,7 @@ from signals.api.v1.schemas import CheckResponse, HealthResponse, LocalSchedule
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.market import SEOUL
+from signals.services.check_service import by_symbol
 from signals.services.ports import IdentitySource, MarketDataSource, Notifier
 from signals.services.schedule import CHECK_AT, log, next_run, schedule_loop
 from signals.tasks import broker, configure, run_daily_check
@@ -38,6 +39,7 @@ def create_app(
     source = identity_source or GoogleIdentity(settings.google_client_id, settings.google_client_secret)
     candles_from = market_data or build_market_data(settings)
     notify_to = notifier or SlackNotifier(settings.slack_webhook_url)
+    alert_requests = SqlAlchemyAlertRequests(session_factory)
     lock = asyncio.Lock()
 
     async def enqueue() -> None:
@@ -48,8 +50,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await prepare_symbols(engine, settings.symbols_file)
-        configure(session_factory, candles_from, notify_to)
+        await create_tables(engine)
+        configure(alert_requests, candles_from, notify_to)
         if not broker.is_worker_process:
             await broker.startup()
         stop = asyncio.Event()
@@ -78,8 +80,8 @@ def create_app(
     app.include_router(account_router(get_session, source, settings.privacy_contact))
 
     @app.get("/", response_model=HealthResponse)
-    async def health(session: AsyncSession = Depends(get_session)) -> HealthResponse:
-        symbols = await SqlAlchemySymbolRepository(session).list_codes()
+    async def health() -> HealthResponse:
+        symbols = by_symbol(await alert_requests.list_requests())
         upcoming = next_run(CHECK_AT, datetime.now(SEOUL))
         return HealthResponse(
             status="ok",

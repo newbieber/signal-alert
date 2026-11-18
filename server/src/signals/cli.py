@@ -1,24 +1,32 @@
-"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다."""
+"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사·측정·종목 목록 받기·알림 요청 넣고 빼기를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다."""
 
 import argparse
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import uvicorn
 from dotenv import load_dotenv
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from signals.adapters.db.symbol_repo import prepare_symbols, symbol_repositories
-from signals.adapters.market_data import build_market_data
+from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
+from signals.adapters.db.stock_repo import stock_repositories
+from signals.adapters.db.tables import create_tables
+from signals.adapters.market_data import build_market_data, build_stock_list
 from signals.adapters.notify.console import ConsoleNotifier
 from signals.adapters.notify.slack import SlackNotifier
 from signals.api.app import create_app
 from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
-from signals.services.check_service import execute_check
+from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
+from signals.services.check_service import by_symbol, execute_check
 from signals.services.measure_service import execute_measure
 from signals.services.ports import Notifier
 from signals.services.schedule import log
+from signals.services.stock_service import sync_stocks
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,6 +50,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=",".join(str(h) for h in DEFAULT_HORIZONS),
         help="--measure에서 볼 '며칠 뒤'. 쉼표로 나눈다. 기본 5,10,20",
     )
+    parser.add_argument(
+        "--sync-stocks",
+        action="store_true",
+        help="거래소별 상장 종목 목록을 받아 종목 목록(stocks)을 새로 맞춘다. 검색이 이 목록을 찾는다.",
+    )
+    parser.add_argument(
+        "--add-alert",
+        metavar="SYMBOL",
+        help="이 종목을 매일 검사에 넣는다 (알림 요청). 종목 목록에 있어야 한다. 예: 005930, SOXL",
+    )
+    parser.add_argument("--remove-alert", metavar="SYMBOL", help="이 종목을 매일 검사에서 뺀다.")
     return parser
 
 
@@ -55,27 +74,50 @@ def parse_horizons(text: str) -> tuple[int, ...]:
     return values
 
 
-async def run_once_from_db(settings, notify: bool = True) -> None:
+@asynccontextmanager
+async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
+    """없는 테이블을 만들고 세션 팩토리를 준다. 끝나면 연결을 닫는다."""
     engine = make_engine(settings.database_url)
-    session_factory = make_session_factory(engine)
-    await prepare_symbols(engine, settings.symbols_file)
+    try:
+        await create_tables(engine)
+        yield make_session_factory(engine)
+    finally:
+        await engine.dispose()
+
+
+async def run_once_from_requests(settings, notify: bool = True) -> None:
     source = build_market_data(settings)
     notifier: Notifier = SlackNotifier(settings.slack_webhook_url) if notify else ConsoleNotifier(log)
-    try:
-        await execute_check(symbol_repositories(session_factory), source, notifier)
-    finally:
-        await engine.dispose()
+    async with open_database(settings) as session_factory:
+        await execute_check(SqlAlchemyAlertRequests(session_factory), source, notifier)
 
 
-async def run_measure_from_db(settings, horizons: tuple[int, ...]) -> None:
-    engine = make_engine(settings.database_url)
-    session_factory = make_session_factory(engine)
-    await prepare_symbols(engine, settings.symbols_file)
+async def run_measure_from_requests(settings, horizons: tuple[int, ...]) -> None:
     source = build_market_data(settings)
-    try:
-        await execute_measure(symbol_repositories(session_factory), source, horizons)
-    finally:
-        await engine.dispose()
+    async with open_database(settings) as session_factory:
+        await execute_measure(SqlAlchemyAlertRequests(session_factory), source, horizons)
+
+
+async def run_sync_stocks(settings) -> None:
+    async with open_database(settings) as session_factory:
+        await sync_stocks(build_stock_list(settings), stock_repositories(session_factory), datetime.now(UTC), log)
+
+
+async def run_change_alert(settings, add: str | None, remove: str | None) -> None:
+    async with open_database(settings) as session_factory:
+        repositories = alert_request_repositories(session_factory)
+        if add is not None:
+            try:
+                added = await add_alert(repositories, add, datetime.now(UTC))
+            except AlertRequestRejected as error:
+                log(str(error))
+                raise SystemExit(1) from None
+            log(f"{add} 넣음: {', '.join(added)}" if added else f"{add}: 이미 알림 요청이 있습니다.")
+        if remove is not None:
+            removed = await remove_alert(repositories, remove)
+            log(f"{remove} 뺌: {removed}개" if removed else f"{remove}: 알림 요청이 없습니다.")
+        symbols = by_symbol(await SqlAlchemyAlertRequests(session_factory).list_requests())
+        log(f"지금 알림 요청: {', '.join(symbols) or '없음'}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -88,11 +130,17 @@ def main(argv: list[str] | None = None) -> None:
         log(str(error))
         raise SystemExit(1) from None
 
+    if args.add_alert or args.remove_alert:
+        asyncio.run(run_change_alert(settings, args.add_alert, args.remove_alert))
+        return
+    if args.sync_stocks:
+        asyncio.run(run_sync_stocks(settings))
+        return
     if args.measure:
-        asyncio.run(run_measure_from_db(settings, parse_horizons(args.horizons)))
+        asyncio.run(run_measure_from_requests(settings, parse_horizons(args.horizons)))
         return
     if args.once:
-        asyncio.run(run_once_from_db(settings, notify=not args.no_notify))
+        asyncio.run(run_once_from_requests(settings, notify=not args.no_notify))
         return
     if args.no_notify:
         log("--no-notify는 --once와 같이 쓴다.")

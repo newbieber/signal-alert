@@ -26,6 +26,12 @@ def test_measure_flag_and_horizons():
         parse_horizons("0")
 
 
+def test_alert_flags_take_a_symbol():
+    args = build_parser().parse_args(["--add-alert", "005930"])
+    assert args.add_alert == "005930" and args.remove_alert is None
+    assert build_parser().parse_args(["--remove-alert", "SOXL"]).remove_alert == "SOXL"
+
+
 def test_unknown_flag_stops():
     with pytest.raises(SystemExit):
         build_parser().parse_args(["--onse"])

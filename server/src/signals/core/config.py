@@ -20,7 +20,6 @@ class Settings(BaseSettings):
         default="sqlite+aiosqlite:///signal.db",
         validation_alias="SIGNAL_DATABASE_URL",
     )
-    symbols_file: Path = Field(default=Path("symbols.txt"), validation_alias="SIGNAL_SYMBOLS")
     google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
     google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
     privacy_contact: str = Field(default="", validation_alias="SIGNAL_PRIVACY_CONTACT")
@@ -29,7 +28,7 @@ class Settings(BaseSettings):
 def project_root() -> Path:
     here = Path(__file__).resolve()
     for folder in here.parents:
-        if (folder / "pyproject.toml").is_file() and (folder / "symbols.txt").is_file():
+        if (folder / "pyproject.toml").is_file():
             return folder
     return Path.cwd()
 
@@ -50,12 +49,4 @@ def resolve_database_url(url: str, root: Path) -> str:
 def load_settings(root: Path) -> Settings:
     env_file = root / ".env"
     settings = Settings(_env_file=env_file if env_file.is_file() else None)
-    symbols = settings.symbols_file
-    if not symbols.is_absolute():
-        symbols = root / symbols
-    return settings.model_copy(
-        update={
-            "symbols_file": symbols,
-            "database_url": resolve_database_url(settings.database_url, root),
-        }
-    )
+    return settings.model_copy(update={"database_url": resolve_database_url(settings.database_url, root)})

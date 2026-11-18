@@ -6,18 +6,16 @@ await_inplace=True라서 .kiq()를 부르면 같은 프로세스에서 바로 �
 
 from dataclasses import dataclass
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
 from taskiq import InMemoryBroker
 
-from signals.adapters.db.symbol_repo import symbol_repositories
-from signals.services.ports import MarketDataSource, Notifier
+from signals.services.ports import AlertRequestSource, MarketDataSource, Notifier
 
 broker = InMemoryBroker(await_inplace=True)
 
 
 @dataclass(frozen=True)
 class Wiring:
-    session_factory: async_sessionmaker
+    alert_requests: AlertRequestSource
     market_data: MarketDataSource
     notifier: Notifier
 
@@ -25,9 +23,9 @@ class Wiring:
 _wiring: Wiring | None = None
 
 
-def configure(session_factory: async_sessionmaker, market_data: MarketDataSource, notifier: Notifier) -> None:
+def configure(alert_requests: AlertRequestSource, market_data: MarketDataSource, notifier: Notifier) -> None:
     global _wiring
-    _wiring = Wiring(session_factory, market_data, notifier)
+    _wiring = Wiring(alert_requests, market_data, notifier)
 
 
 @broker.task
@@ -36,6 +34,4 @@ async def run_daily_check() -> list[str]:
         raise RuntimeError("작업에 설정이 없습니다.")
     from signals.services import check_service
 
-    return await check_service.execute_check(
-        symbol_repositories(_wiring.session_factory), _wiring.market_data, _wiring.notifier
-    )
+    return await check_service.execute_check(_wiring.alert_requests, _wiring.market_data, _wiring.notifier)

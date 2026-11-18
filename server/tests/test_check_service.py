@@ -6,11 +6,14 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from signals.domain.checking.alert_request import AlertRequest
+from signals.domain.checking.catalog import ready_systems
 from signals.domain.checking.market import Candle
-from signals.services.check_service import run_once
+from signals.services.check_service import execute_check, run_once
 from signals.services.ports import MarketDataError, NotifyError
 
 NOW = datetime(2026, 10, 26, 12, tzinfo=UTC)
+METHOD = ready_systems()[0].key  # 지금은 후지모토 하나
 
 
 def _candle(day: int) -> Candle:
@@ -76,7 +79,56 @@ class FakeNotifier:
 
 
 def _run(source, notifier, symbols=("SOXL", "005930")) -> list[str]:
-    return asyncio.run(run_once(symbols, NOW, lambda _: None, source, notifier))
+    requests = tuple(AlertRequest(symbol=symbol, method=METHOD) for symbol in symbols)
+    return _run_requests(source, notifier, requests)
+
+
+def _run_requests(source, notifier, requests: tuple[AlertRequest, ...]) -> list[str]:
+    return asyncio.run(run_once(requests, NOW, lambda _: None, source, notifier))
+
+
+def _rsi_buy_key() -> str:
+    system = ready_systems()[0]
+    return next(item.key for item in system.conditions if item.name == "RSI 매수")
+
+
+def test_only_requested_conditions_are_sent():
+    other = frozenset({"no-such-condition"})
+    notifier = FakeNotifier()
+    lines = _run_requests(FakeMarketData(first_drop=True), notifier, (AlertRequest("SOXL", METHOD, other),))
+    assert notifier.sent == []
+    assert "SOXL 새로 켜진 조건 없음" in lines
+
+
+def test_requested_condition_is_sent():
+    notifier = FakeNotifier()
+    request = AlertRequest("SOXL", METHOD, frozenset({_rsi_buy_key()}))
+    _run_requests(FakeMarketData(first_drop=True), notifier, (request,))
+    assert len(notifier.sent) == 1
+    assert notifier.sent[0].startswith("[SOXL] RSI 매수")
+
+
+def test_two_requests_on_one_symbol_fetch_candles_once():
+    source = FakeMarketData()
+    requests = (AlertRequest("SOXL", METHOD), AlertRequest("SOXL", METHOD, frozenset({_rsi_buy_key()})))
+    _run_requests(source, FakeNotifier(), requests)
+    assert source.asked == ["SOXL"]
+
+
+def test_request_for_a_method_without_rules_is_reported():
+    lines = _run_requests(FakeMarketData(), FakeNotifier(), (AlertRequest("SOXL", "no-such-method"),))
+    assert lines == ["SOXL 판정 규칙이 없는 매매법: no-such-method"]
+
+
+def test_no_requests_means_nothing_is_checked():
+    class Empty:
+        async def list_requests(self):
+            return ()
+
+    source = FakeMarketData()
+    lines = asyncio.run(execute_check(Empty(), source, FakeNotifier()))
+    assert lines == ["알림 요청이 없습니다."]
+    assert source.asked == []
 
 
 def test_asks_the_source_once_per_symbol():

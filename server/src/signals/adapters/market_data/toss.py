@@ -1,15 +1,19 @@
-"""토스증권 일봉을 조회하는 MarketDataSource 구현체. 주문 API는 호출하지 않는다."""
+"""토스증권 일봉(MarketDataSource)과 거래소별 종목 목록(StockListSource)을 조회하는 구현체. 주문 API는 호출하지 않는다."""
 
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 import httpx
 
 from signals.core.clock import NaiveDatetimeError, to_utc
 from signals.domain.checking.market import Candle
+from signals.domain.stocks.listing import ListedStock
 from signals.services.ports import MarketDataError
 
 TOKEN_URL = "https://openapi.tossinvest.com/oauth2/token"
 CANDLE_URL = "https://openapi.tossinvest.com/api/v1/candles"
+# 거래소별 전체 종목. 페이지 없이 한 번에 준다. 토스 문서는 하루 한 번 받아 저장해 두기를 권한다 (OpenAPI 1.2.28).
+STOCKS_ALL_URL = "https://openapi.tossinvest.com/api/v1/stocks/all"
 
 
 class TossError(MarketDataError):
@@ -96,6 +100,39 @@ async def fetch_daily(client: httpx.AsyncClient, token: str, symbol: str, count:
     return parse_candles(payload)
 
 
+def parse_listed(payload: dict, exchange: str) -> list[ListedStock]:
+    rows = payload.get("result")
+    if not isinstance(rows, list):
+        raise TossError("종목 목록 응답 형식이 예상과 다릅니다.")
+    stocks: list[ListedStock] = []
+    for row in rows:
+        try:
+            stocks.append(
+                ListedStock(
+                    symbol=str(row["symbol"]),
+                    name=str(row["name"]),
+                    exchange=exchange,
+                    security_type=str(row["securityType"]),
+                    is_common_share=bool(row["isCommonShare"]),
+                    isin_code=str(row["isinCode"]),
+                )
+            )
+        except (KeyError, TypeError) as error:
+            raise TossError(f"종목 목록 한 줄에 필요한 값이 없습니다: {error}") from None
+    return stocks
+
+
+async def fetch_listed(client: httpx.AsyncClient, token: str, exchange: str) -> list[ListedStock]:
+    payload = await _request(
+        client,
+        "GET",
+        STOCKS_ALL_URL,
+        params={"market": exchange, "status": "ACTIVE"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    return parse_listed(payload, exchange)
+
+
 class TossMarketData:
     """토큰은 처음 쓸 때 받아 재사용한다. 401이 오면 토큰을 한 번 새로 받아 다시 호출한다."""
 
@@ -106,21 +143,29 @@ class TossMarketData:
         self._token: str | None = None
 
     async def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+        return await self._call(lambda client, token: fetch_daily(client, token, symbol, count))
+
+    async def fetch_listed(self, exchange: str) -> list[ListedStock]:
+        return await self._call(lambda client, token: fetch_listed(client, token, exchange))
+
+    async def _call[T](self, call: Callable[[httpx.AsyncClient, str], Awaitable[T]]) -> T:
         if self._http is not None:
-            return await self._fetch_with(self._http, symbol, count)
+            return await self._with_token(self._http, call)
         async with httpx.AsyncClient(timeout=20) as client:
-            return await self._fetch_with(client, symbol, count)
+            return await self._with_token(client, call)
 
     async def _current_token(self, client: httpx.AsyncClient) -> str:
         if self._token is None:
             self._token = await fetch_token(client, self._client_id, self._client_secret)
         return self._token
 
-    async def _fetch_with(self, client: httpx.AsyncClient, symbol: str, count: int) -> list[Candle]:
+    async def _with_token[T](
+        self, client: httpx.AsyncClient, call: Callable[[httpx.AsyncClient, str], Awaitable[T]]
+    ) -> T:
         try:
-            return await fetch_daily(client, await self._current_token(client), symbol, count)
+            return await call(client, await self._current_token(client))
         except TossError as error:
             if error.status != 401:
                 raise
             self._token = None
-            return await fetch_daily(client, await self._current_token(client), symbol, count)
+            return await call(client, await self._current_token(client))
