@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     subgraph entry["진입점 · 조립 지점"]
-        CLI["cli.py<br/>uv run signal / --once [--no-notify]"]
+        CLI["cli.py<br/>uv run signal / --once / --sync-stocks / --add-alert"]
         APP["api/app.py<br/>create_app()"]
     end
 
@@ -21,7 +21,8 @@ flowchart TD
     subgraph services["services — 유스케이스"]
         CHECK["check_service.py<br/>알림 요청 읽기 → 판정 → 요청한 조건 중 처음 켜진 것만 알림"]
         MEASURE["measure_service.py<br/>알림 요청 읽기 → 과거 판정 → 표"]
-        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기"]
+        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기 (티커 변경은 isin_code로)"]
+        ALERTREQ["alert_request_service.py<br/>알림 요청 넣기·빼기"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10"]
     end
@@ -29,6 +30,7 @@ flowchart TD
     subgraph shapes["services/ports.py — 포트(Protocol)"]
         P1["AlertRequestSource"]
         P6["StockRepository"]
+        P7["AlertRequestRepository"]
         P2["AccountRepository"]
         P3["IdentitySource"]
         P4["MarketDataSource · StockListSource"]
@@ -37,6 +39,7 @@ flowchart TD
 
     subgraph impl["adapters — 구현체"]
         R1["db/alert_request_repo.py<br/>SQLAlchemy"]
+        R7["db/schema.py<br/>DB 버전 확인 (Alembic)"]
         R6["db/stock_repo.py<br/>SQLAlchemy"]
         R2["db/account_repo.py<br/>SQLAlchemy"]
         R3["identity/google.py<br/>httpx"]
@@ -47,15 +50,18 @@ flowchart TD
     subgraph domain["domain — 순수 파이썬"]
         CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure"]
         ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침"]
-        STOCKS["stocks/<br/>ListedStock, 거래소 → 시장"]
+        STOCKS["stocks/<br/>ListedStock·StoredStock, 거래소 → 시장"]
     end
 
     CORE["core — Settings, DB 엔진"]
 
     CLI --> APP
-    CLI --> R4 & R5
+    CLI --> R1 & R4 & R5 & R6 & R7
+    CLI --> ALERTREQ
+    ALERTREQ --> P7
+    R1 -. 구현 .-> P7
     APP --> ROUTER
-    APP --> R3 & R4 & R5
+    APP --> R1 & R3 & R4 & R5 & R7
     APP --> CHECK & SCHED
     ROUTER --> SCHEMA
     ROUTER --> ACCOUNT
@@ -85,6 +91,7 @@ flowchart TD
 
 - **domain은 어디에도 의존하지 않는다.** FastAPI, SQLAlchemy, httpx를 import하지 않으므로 지표 계산과 가입 규칙을 순수 파이썬만으로 테스트한다.
 - **services는 포트에만 의존한다.** `check_service`는 토스나 슬랙 구현체가 아니라 `MarketDataSource`와 `Notifier` 포트를 받는다. 테스트 `test_services_import_only_allowed_modules`가 services의 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. 2026-11-10 전에는 금지 목록 방식이어서 `symbol_repo`를 직접 import한 두 곳을 잡지 못했다 (ADR-0020).
+- **DB 구조는 그림 밖의 `migrations/`(Alembic)가 바꾼다.** 서버와 CLI는 시작할 때 `db/schema.py`로 버전이 맞는지 확인만 한다 (3번의 세 번째 흐름).
 - **어떤 구현체를 쓸지는 조립 지점 두 곳, `create_app`과 `cli`에서만 정한다.** 그래서 시세 출처를 KIS로 바꾸려면 "어댑터 파일 하나 추가 + 조립 지점 한 줄 변경"이면 된다 ([ADR-0001](../../docs/adr/0001-market-data-source.md)).
 
 ## 2. 포트와 구현체의 짝
@@ -102,7 +109,7 @@ flowchart TD
 
 예외도 포트와 함께 정의한다. 서비스는 "토스가 403을 돌려줬다"는 사실 대신 "시세를 못 받았다"는 것만 알고 다음 종목으로 넘어간다.
 
-## 3. 흐름 두 가지
+## 3. 흐름 세 가지
 
 ### 요청 하나: `GET /v1/accounts/me`
 
@@ -138,18 +145,21 @@ sequenceDiagram
     participant Dom as domain/checking
     participant Ntf as Notifier
 
+    participant Req as AlertRequestSource
+
     Clock->>Task: kiq() (지금은 같은 프로세스)
-    Task->>Svc: execute_check(session_factory, source, notifier)
-    Svc->>Svc: 종목 목록 읽기
-    loop 종목마다
+    Task->>Svc: execute_check(alert_requests, source, notifier)
+    Svc->>Req: list_requests()
+    Req-->>Svc: AlertRequest[] (stocks 전체가 아니라 요청한 종목만, ADR-0022)
+    loop 요청이 있는 종목마다 (시세는 종목마다 한 번)
         Svc->>Src: await fetch_daily(symbol)
         Src-->>Svc: Candle[] 또는 MarketDataError
-        loop 판정 규칙이 있는 매매법마다 (catalog.ready_systems)
+        loop 그 종목에 요청한 매매법마다
         Svc->>Dom: completed_candles → System.check(symbol, candles, 수치)
         Dom->>Dom: evaluate(오늘까지) + evaluate(어제까지)
         Dom-->>Svc: Evaluation (조건별 켜짐·어제 켜짐·값)
         Svc->>Dom: report.log_lines / alert_text (템플릿은 매매법이 선언)
-        loop 처음 켜진 조건마다 (newly_fired)
+        loop 요청한 조건 중 처음 켜진 것마다 (newly_fired)
             Svc->>Ntf: await send(글)
         end
         end
@@ -157,7 +167,37 @@ sequenceDiagram
     Svc-->>Task: 로그 줄 목록
 ```
 
+2-1단계(ADR-0019)에서 이 흐름은 API 서버 밖으로 나간다: 스케줄러 → `--once` → `check_runs`로 한 번만 시작 → 판정과 `alerts`(outbox)를 한 트랜잭션에 저장 → 릴레이 → Kafka → 소비자가 보낸다. 그때 이 그림을 바꾼다.
+
 `await fetch_daily`로 기다리는 동안 이벤트 루프가 비어 있으므로, 그사이 들어온 HTTP 요청은 그대로 처리된다. 검사 한 번이 종목 열 개를 각각 30초씩 기다려도 `GET /v1/accounts/me`는 느려지지 않는다. 다만 프로세스가 하나뿐이라 CPU를 오래 쓰는 계산이 들어오면 그때는 응답이 늦어진다. Taskiq에 실제 브로커를 붙일지는 이 점을 기준으로 정한다.
+
+### DB 구조 바꾸기: 마이그레이션 → 서버 시작
+
+```mermaid
+sequenceDiagram
+    participant Dev as 개발자·배포 단계
+    participant Alembic as alembic upgrade head
+    participant DB as MySQL
+    participant Srv as 서버·CLI 시작
+    participant Chk as db/schema.py
+
+    Dev->>Alembic: 배포에서 한 번만
+    Alembic->>DB: 아직 안 한 migrations/versions/* 차례대로
+    Alembic->>DB: alembic_version = head
+    Dev->>Srv: 마이그레이션이 성공하면 새 서버
+    Srv->>Chk: ensure_schema_current(engine)
+    Chk->>DB: SELECT alembic_version
+    alt 코드의 head와 같음
+        Chk-->>Srv: 통과 → 요청 받기 시작
+    else 다르거나 없음
+        Chk-->>Srv: SchemaOutOfDate → 시작하지 않음
+    end
+```
+
+- 서버는 마이그레이션을 **돌리지 않는다.** 여러 대가 동시에 켜지면 같은 마이그레이션이 겹치고, 실패하면 반쯤 바뀐 DB 위에 서버가 뜨기 때문이다. 배포의 한 단계가 한 번만 돌린다 (conventions 12-4).
+- 확인만 해 두면, 마이그레이션을 빠뜨린 배포가 "첫 요청 때 `Table doesn't exist`"가 아니라 "시작할 때 실패"로 드러난다.
+- DB 주소는 서버와 Alembic이 같은 `.env`의 `SIGNAL_DATABASE_URL`을 읽는다. `alembic.ini`에는 적지 않는다.
+- 테스트는 빠르게 돌려고 `create_tables()`(`create_all` + head 표시)를 쓰고, `tests/test_migrations.py`가 `upgrade head` 결과와 테이블 정의가 같은지 따로 확인한다.
 
 ## 4. 이 구조를 고른 이유
 
@@ -178,7 +218,7 @@ sequenceDiagram
 
 여섯 단계 모두 domain과 services의 인터페이스는 바뀌지 않고, 구현체 파일과 경로만 늘어난다. C(기능별 모듈)는 폴더가 요구사항과 1:1로 맞아 보기 좋지만, 4단계 하나만 해도 candles·settings·watchlist·devices·alerts 다섯 저장소를 모두 읽는다. 유스케이스 하나가 모듈 다섯 개에 걸치면 기능별로 나눈 세로 경계는 문서에만 있는 경계가 된다.
 
-**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=, market_data=, notifier=)`의 인자 세 개로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 63개 가운데 네트워크나 실제 DB 파일을 쓰는 테스트는 없다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다. 면접에서 "외부 API를 어떻게 테스트했나"라는 질문에 코드로 답할 수 있다.
+**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=, market_data=, notifier=)`의 인자 세 개로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 가운데 네트워크나 개발 MySQL을 쓰는 테스트는 없다(2026-11-18 기준 124개). DB는 SQLite 메모리나 임시 파일을 쓴다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다. 면접에서 "외부 API를 어떻게 테스트했나"라는 질문에 코드로 답할 수 있다.
 
 **넷째, 첫 버전은 혼자 쓴다.** 이력서에 남는 건 "일봉 5년치 저장, 회원별 조건 검사, 푸시 알림, 테스트 N개" 같은 숫자인데, 폴더 이름을 바꾸는 일은 숫자로 남지 않는다. 그래서 구조는 기능 개발을 막지 않을 만큼만 정하고, 시간은 기능에 쓴다.
 
@@ -190,4 +230,9 @@ sequenceDiagram
 
 ## 6. 아직 정하지 않은 것
 
-ADR-0002의 "다시 볼 때"와 같은 두 가지다. 작업 실행(Taskiq를 어떻게 할지)과 저장(개발 DB는 MySQL로 정함, [ADR-0017](../../docs/adr/0017-mysql-for-development.md). Alembic은 2026-11-18에 넣음)이며, 둘 다 plan.md 12번의 1단계와 4단계 전에 정한다.
+ADR-0002 "다시 볼 때"의 두 가지는 정했다. 저장은 개발 DB MySQL([ADR-0017](../../docs/adr/0017-mysql-for-development.md)) + Alembic(2026-11-18), 작업 실행은 배치 분리 + Outbox + Kafka([ADR-0019](../../docs/adr/0019-batch-outbox-kafka.md), 2-1단계에서 만드는 중)다. Taskiq `InMemoryBroker`는 2-1단계에서 걷어 낸다.
+
+남은 것:
+
+- `stocks`를 가리키는 테이블이 늘 때 티커 재사용(폐지된 티커를 다른 회사가 받음)을 어떻게 구분할지 ([ADR-0022](../../docs/adr/0022-stock-list-and-alert-requests.md) "다시 볼 때").
+- `daily_candles`의 자연키 `(symbol, session_date)`와 알림 요청의 `stock_id`를 맞출지 (3단계).
