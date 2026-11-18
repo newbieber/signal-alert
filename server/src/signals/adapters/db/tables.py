@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -117,3 +117,30 @@ class CheckRunRow(Base):
     status: Mapped[str] = mapped_column(String(16))
     started_at: Mapped[datetime] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)  # running이면 비어 있다
+
+
+class AlertRow(Base):
+    """보낼 알림 (outbox, ADR-0019). 검사는 알림을 보내지 않고 이 행을 넣는다. 보내기는 커밋 뒤 릴레이가 한다.
+
+    check_runs를 succeeded로 고치는 일과 같은 트랜잭션에 넣는다. 따로 커밋하면 그 사이에 죽었을 때
+    "succeeded인데 알림 행이 없음"이 되어 알림이 조용히 사라진다.
+    (stock_id, method, condition, dedupe_key) 유일 제약이 같은 알림을 두 번 넣지 못하게 한다 (ADR-0015 3번).
+    일봉 매매법의 dedupe_key는 거래일(ISO)이다. 다시 돌린 검사가 같은 알림을 넣으려 하면 DB가 막는다.
+    회원 칸(member_id)은 아직 없다. 회원별 검사(plan.md 12번 4~6단계) 때 마이그레이션으로 넣고 유일 제약 맨 앞에 더한다.
+    """
+
+    __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("stock_id", "method", "condition", "dedupe_key"),)
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    # 유일 제약이 stock_id로 시작하므로 stock_id 인덱스를 따로 만들지 않는다 (conventions 12-1-1).
+    stock_id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), ForeignKey("stocks.id"))
+    method: Mapped[str] = mapped_column(String(32))
+    condition: Mapped[str] = mapped_column(String(32))
+    dedupe_key: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)  # 보낼 글. 켜진 그때의 지표 값이 들어 있어 "왜 왔지?"의 근거가 된다
+    check_run_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("check_runs.id"), index=True
+    )
+    fired_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)  # 비어 있으면 아직 안 보냄

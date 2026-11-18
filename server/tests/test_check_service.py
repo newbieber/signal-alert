@@ -84,7 +84,15 @@ def _run(source, notifier, symbols=("SOXL", "005930")) -> list[str]:
 
 
 def _run_requests(source, notifier, requests: tuple[AlertRequest, ...]) -> list[str]:
-    return asyncio.run(run_once(requests, NOW, lambda _: None, source, notifier)).lines
+    """검사는 보낼 알림(PendingAlert)만 만든다. 여기서는 릴레이 대신 바로 notifier에 넘겨 본문을 확인한다."""
+
+    async def go() -> list[str]:
+        report = await run_once(requests, NOW, lambda _: None, source)
+        for alert in report.alerts:
+            await notifier.send(alert.text)
+        return report.lines
+
+    return asyncio.run(go())
 
 
 def _rsi_buy_key() -> str:
@@ -150,7 +158,7 @@ def test_newly_fired_condition_goes_to_the_notifier():
     lines = _run(FakeMarketData(first_drop=True), notifier, symbols=("SOXL",))
     assert len(notifier.sent) == 1
     assert notifier.sent[0].startswith("[SOXL] RSI 매수")
-    assert "SOXL 알림 전송: RSI 매수" in lines
+    assert "SOXL 새로 켜짐: RSI 매수" in lines
 
 
 def test_condition_that_was_already_on_yesterday_is_logged_not_sent():
@@ -168,12 +176,33 @@ def test_console_notifier_writes_instead_of_sending():
     lines = _run(FakeMarketData(first_drop=True), ConsoleNotifier(written.append), symbols=("SOXL",))
     assert len(written) == 1
     assert written[0].startswith("알림 본문 (보내지 않음)\n[SOXL] RSI 매수")
-    assert "SOXL 알림 전송: RSI 매수" in lines
+    assert "SOXL 새로 켜짐: RSI 매수" in lines
 
 
-def test_notifier_failure_is_reported_and_does_not_stop():
-    lines = _run(FakeMarketData(first_drop=True), FakeNotifier(failing=True), symbols=("SOXL", "005930"))
-    assert any(line == "SOXL 알림 실패: 웹훅 거절" for line in lines)
+def test_newly_fired_alert_uses_the_session_date_as_dedupe_key():
+    report = asyncio.run(
+        run_once((AlertRequest("SOXL", METHOD),), NOW, lambda _: None, FakeMarketData(first_drop=True))
+    )
+    [alert] = report.alerts
+    assert (alert.symbol, alert.method, alert.condition) == ("SOXL", METHOD, _rsi_buy_key())
+    assert alert.dedupe_key == "2026-09-15"  # 마지막 봉 09-16 00:00 UTC = 뉴욕 09-15, 그 시장의 거래일
+
+
+def test_checking_does_not_send_anything_itself():
+    """매일 검사는 알림을 보내지 않는다. 보낼 알림은 alerts(outbox)에 넣고 릴레이가 보낸다."""
+    report = asyncio.run(
+        run_once((AlertRequest("SOXL", METHOD),), NOW, lambda _: None, FakeMarketData(first_drop=True))
+    )
+    assert len(report.alerts) == 1
+
+
+def test_preview_notifier_failure_is_reported_and_does_not_stop():
+    class Requests:
+        async def list_requests(self):
+            return (AlertRequest("SOXL", METHOD), AlertRequest("005930", METHOD))
+
+    lines = asyncio.run(execute_check(Requests(), FakeMarketData(first_drop=True), FakeNotifier(failing=True)))
+    assert "SOXL 알림 실패: 웹훅 거절" in lines
     assert any("005930" in line for line in lines)
 
 

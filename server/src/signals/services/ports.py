@@ -4,12 +4,13 @@ services는 이 파일의 인터페이스만 안다. 토스, KIS, 슬랙, FCM, �
 구현체 파일과 조립 지점(create_app·cli)에만 나온다. 테스트에서는 가짜 구현체를 주입한다.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime
 from typing import Protocol
 
 from signals.domain.accounts.membership import AccessRecord, Member, VerifiedIdentity
+from signals.domain.checking.alert import OutboxAlert, PendingAlert
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
@@ -38,6 +39,23 @@ class CheckRunRepository(Protocol):
 
     async def finish(self, run: ClaimedRun, status: str, now: datetime) -> bool:
         """상태를 succeeded·failed로 고친다. 그사이 다른 실행이 넘겨받았으면 고치지 않고 False."""
+
+    async def complete(self, run: ClaimedRun, status: str, alerts: list[PendingAlert], now: datetime) -> int | None:
+        """보낼 알림(alerts outbox)과 상태를 **한 트랜잭션**에 저장하고, 새로 넣은 알림 수를 돌려준다.
+
+        이미 있는 알림(같은 중복 막기 키)은 건너뛴다. 그사이 다른 실행이 넘겨받았으면 아무것도 저장하지 않고 None.
+        """
+
+
+class AlertOutbox(Protocol):
+    """아직 보내지 않은 알림(alerts.published_at이 빈 행)을 하나씩 보내는 저장소 (ADR-0019 릴레이)."""
+
+    async def publish_next(self, send: Callable[[OutboxAlert], Awaitable[None]], now: datetime) -> OutboxAlert | None:
+        """가장 오래된 안 보낸 알림 하나를 잠그고 send를 부른 뒤 보냈다고 기록한다. 없으면 None.
+
+        다른 릴레이가 잠근 행은 건너뛴다. send가 예외를 던지면 기록하지 않고 예외를 그대로 올린다(다음에 다시 보낸다).
+        보낸 뒤 기록 전에 죽으면 다음에 한 번 더 보낸다(at-least-once).
+        """
 
 
 class AlertRequestRepository(Protocol):

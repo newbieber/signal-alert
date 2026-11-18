@@ -1,17 +1,21 @@
-"""매일 검사 실행 기록(check_runs) 저장소 (ADR-0019). 규칙은 domain/checking/check_run.py.
+"""매일 검사 실행 기록(check_runs)과 보낼 알림(alerts outbox) 저장소 (ADR-0019). 규칙은 domain/checking/check_run.py.
 
 "먼저 SELECT로 보고 없으면 INSERT"는 쓰지 않는다. 두 프로세스가 동시에 SELECT하면 둘 다 "없음"을 보고 둘 다 시작한다.
 - 처음 시작은 바로 INSERT하고, (market, session_date) 유일 제약 위반이면 "이미 있음"으로 본다.
 - 넘겨받기는 조건까지 넣은 UPDATE 한 문장으로 하고, 고친 행 수가 1인 쪽만 맡는다.
+- 끝낼 때는 알림 행 넣기와 상태 고치기를 한 트랜잭션에 한다. 따로 커밋하면 "succeeded인데 알림이 없음"이 생길 수 있다.
+- 릴레이는 SELECT ... FOR UPDATE SKIP LOCKED로 행을 하나씩 잠가 보낸다. 릴레이가 둘이어도 같은 행을 같이 보내지 않는다.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from signals.adapters.db.tables import CheckRunRow
+from signals.adapters.db.tables import AlertRow, CheckRunRow, StockRow
+from signals.domain.checking.alert import OutboxAlert, PendingAlert
 from signals.domain.checking.check_run import FAILED, RUNNING, ClaimedRun
 
 
@@ -50,15 +54,83 @@ class SqlAlchemyCheckRuns:
 
     async def finish(self, run: ClaimedRun, status: str, now: datetime) -> bool:
         async with self._session_factory() as session:
-            # started_at이 내가 적은 값과 같을 때만 고친다. 다르면 내 실행이 오래 걸려 다른 실행이 넘겨받은 것이다.
-            result = await session.execute(
-                update(CheckRunRow)
-                .where(
-                    CheckRunRow.id == run.id,
-                    CheckRunRow.status == RUNNING,
-                    CheckRunRow.started_at == run.started_at,
-                )
-                .values(status=status, finished_at=now)
-            )
+            changed = await _set_status(session, run, status, now)
             await session.commit()
-            return result.rowcount == 1
+            return changed
+
+    async def complete(self, run: ClaimedRun, status: str, alerts: list[PendingAlert], now: datetime) -> int | None:
+        async with self._session_factory() as session:
+            # 상태부터 고친다. 다른 실행이 넘겨받았으면 여기서 0행이 되고, 알림도 넣지 않고 되돌린다.
+            if not await _set_status(session, run, status, now):
+                await session.rollback()
+                return None
+            stock_ids = await _stock_ids(session, {alert.symbol for alert in alerts})
+            saved = 0
+            for alert in alerts:
+                stock_id = stock_ids.get(alert.symbol)
+                if stock_id is None:
+                    continue  # 요청은 stocks를 가리키므로 생기지 않는다. 그사이 지워졌으면 넘긴다
+                try:
+                    # 한 행씩 세이브포인트 안에서 넣는다. 중복 막기 키에 걸린 행만 되돌리고 나머지는 그대로 둔다.
+                    async with session.begin_nested():
+                        session.add(
+                            AlertRow(
+                                stock_id=stock_id,
+                                method=alert.method,
+                                condition=alert.condition,
+                                dedupe_key=alert.dedupe_key,
+                                text=alert.text,
+                                check_run_id=run.id,
+                                fired_at=now,
+                                published_at=None,
+                            )
+                        )
+                    saved += 1
+                except IntegrityError:
+                    pass  # 같은 알림이 이미 있다 (다시 돌린 검사). 예상한 결과다
+            await session.commit()
+            return saved
+
+
+async def _set_status(session: AsyncSession, run: ClaimedRun, status: str, now: datetime) -> bool:
+    # started_at이 내가 적은 값과 같을 때만 고친다. 다르면 내 실행이 오래 걸려 다른 실행이 넘겨받은 것이다.
+    result = await session.execute(
+        update(CheckRunRow)
+        .where(CheckRunRow.id == run.id, CheckRunRow.status == RUNNING, CheckRunRow.started_at == run.started_at)
+        .values(status=status, finished_at=now)
+    )
+    return result.rowcount == 1
+
+
+async def _stock_ids(session: AsyncSession, symbols: set[str]) -> dict[str, int]:
+    if not symbols:
+        return {}
+    rows = await session.execute(select(StockRow.symbol, StockRow.id).where(StockRow.symbol.in_(symbols)))
+    return {symbol: stock_id for symbol, stock_id in rows}
+
+
+class SqlAlchemyAlertOutbox:
+    """AlertOutbox 구현체. 행 하나를 잠근 채로 보내고, 보낸 뒤에 published_at을 적어 커밋한다."""
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self._session_factory = session_factory
+
+    async def publish_next(self, send: Callable[[OutboxAlert], Awaitable[None]], now: datetime) -> OutboxAlert | None:
+        query = (
+            select(AlertRow.id, StockRow.symbol, AlertRow.text)
+            .join(StockRow, StockRow.id == AlertRow.stock_id)
+            .where(AlertRow.published_at.is_(None))
+            .order_by(AlertRow.id)
+            .limit(1)
+            # 다른 릴레이가 잠근 행은 기다리지 않고 건너뛴다 (MySQL 8). SQLite는 이 구문을 무시한다(한 번에 하나만 씀).
+            .with_for_update(skip_locked=True, of=AlertRow)
+        )
+        async with self._session_factory() as session:
+            row = (await session.execute(query)).first()
+            if row is None:
+                return None
+            alert = OutboxAlert(id=row.id, symbol=row.symbol, text=row.text)
+            await send(alert)  # 예외가 나면 세션이 닫히며 되돌린다. published_at은 빈 채로 남아 다음에 다시 보낸다
+            await session.execute(update(AlertRow).where(AlertRow.id == alert.id).values(published_at=now))
+            await session.commit()
+            return alert

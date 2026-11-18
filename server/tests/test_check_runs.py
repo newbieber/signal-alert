@@ -1,4 +1,6 @@
-"""매일 검사 실행 기록(check_runs): 같은 시장·거래일 검사는 한 번만 진행한다 (ADR-0019).
+"""매일 검사 실행 기록(check_runs)과 보낼 알림(alerts outbox), 릴레이 (ADR-0019).
+
+같은 시장·거래일 검사는 한 번만 진행하고, 같은 알림은 두 번 넣지 않으며, 알림은 커밋 뒤 릴레이가 보낸다.
 
 진짜 동시 실행은 SQLite 테스트로 재현하기 어렵다. 여기서는 "먼저 잡은 쪽이 있으면 나중 쪽은 못 잡는다"를 순서대로 확인한다.
 동시에 와도 하나만 잡는 건 DB가 보장한다(유일 제약, 조건부 UPDATE의 행 잠금).
@@ -10,12 +12,14 @@ from datetime import UTC, date, timedelta
 import pytest
 from sqlalchemy import select
 
-from signals.adapters.db.check_run_repo import SqlAlchemyCheckRuns
-from signals.adapters.db.tables import CheckRunRow, create_tables
+from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
+from signals.adapters.db.tables import AlertRow, CheckRunRow, StockRow, create_tables
 from signals.core.database import make_engine, make_session_factory
+from signals.domain.checking.alert import PendingAlert
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import FAILED, RUNNING, STALE_AFTER, SUCCEEDED
 from signals.services.check_service import execute_daily_check
+from signals.services.relay_service import relay_alerts
 from tests.test_check_service import METHOD, NOW, FakeMarketData, FakeNotifier
 
 DAY = date(2026, 10, 23)
@@ -26,6 +30,22 @@ def _with_runs(scenario):
         engine = make_engine("sqlite+aiosqlite:///:memory:")
         await create_tables(engine)
         session_factory = make_session_factory(engine)
+        async with session_factory() as session:
+            for symbol, market in (("SOXL", "US"), ("TQQQ", "US"), ("005930", "KR")):
+                session.add(
+                    StockRow(
+                        symbol=symbol,
+                        name=symbol,
+                        market=market,
+                        exchange="NYSE" if market == "US" else "KOSPI",
+                        security_type="STOCK",
+                        is_common_share=True,
+                        isin_code="",
+                        is_listed=True,
+                        updated_at=NOW,
+                    )
+                )
+            await session.commit()
         try:
             return await scenario(SqlAlchemyCheckRuns(session_factory), session_factory)
         finally:
@@ -128,40 +148,61 @@ class Requests:
         return self._requests
 
 
-def _daily(source, *symbols, times: int = 1, clock=lambda: NOW):
+async def _alerts(session_factory) -> list[tuple[str, str, bool]]:
+    async with session_factory() as session:
+        rows = await session.execute(
+            select(StockRow.symbol, AlertRow.dedupe_key, AlertRow.published_at)
+            .join(StockRow, StockRow.id == AlertRow.stock_id)
+            .order_by(AlertRow.id)
+        )
+    return [(symbol, key, published is not None) for symbol, key, published in rows]
+
+
+def _daily(source, *symbols, times: int = 1, clock=lambda: NOW, between=None):
     async def scenario(runs, session_factory):
-        reports = [
-            await execute_daily_check(Requests(*symbols), runs, source, FakeNotifier(), clock=clock)
-            for _ in range(times)
-        ]
-        return reports, await _rows(session_factory)
+        reports = []
+        for index in range(times):
+            if index and between is not None:
+                between()
+            reports.append(await execute_daily_check(Requests(*symbols), runs, source, clock=clock))
+        return reports, await _rows(session_factory), await _alerts(session_factory)
 
     return _with_runs(scenario)
 
 
 def test_daily_check_runs_once_per_market_and_session():
     source = FakeMarketData()
-    reports, rows = _daily(source, "SOXL", "005930", times=2)
+    reports, rows, _ = _daily(source, "SOXL", "005930", times=2)
     assert source.asked == ["SOXL", "005930"]  # 두 번째 실행은 시세를 받지 않는다
     assert "US 2026-10-23 검사는 이미 시작됐거나 끝났습니다. 건너뜁니다." in reports[1].lines
     assert rows == [("US", DAY, SUCCEEDED, True), ("KR", date(2026, 10, 26), SUCCEEDED, True)]
     assert reports[1].failed_markets == []
 
 
-def test_market_with_no_quotes_at_all_is_failed_and_can_be_run_again():
+def test_market_with_no_quotes_is_failed_and_only_that_market_runs_again():
     source = FakeMarketData(failing={"SOXL"})
-    reports, rows = _daily(source, "SOXL", "005930", times=2)
+    reports, rows, _ = _daily(source, "SOXL", "005930", times=2)
     assert reports[0].failed_markets == ["US"]
     assert source.asked == ["SOXL", "005930", "SOXL"]  # US만 다시 돈다. KR은 이미 성공
     assert rows[1] == ("KR", date(2026, 10, 26), SUCCEEDED, True)
 
 
-def test_some_quotes_missing_is_still_succeeded():
-    """일부 종목만 실패하면 성공으로 둔다. 다시 돌리면 다른 종목 알림이 두 번 가기 때문이다."""
-    source = FakeMarketData(failing={"SOXL"})
-    reports, rows = _daily(source, "SOXL", "TQQQ")
-    assert reports[0].failed_markets == []
+def test_newly_fired_alert_is_saved_not_sent():
+    reports, rows, alerts = _daily(FakeMarketData(first_drop=True), "SOXL")
+    assert reports[0].saved_alerts == 1
     assert rows == [("US", DAY, SUCCEEDED, True)]
+    assert alerts == [("SOXL", "2026-09-15", False)]  # 아직 안 보냄 (published_at 비어 있음)
+
+
+def test_rerun_after_partial_failure_does_not_save_the_same_alert_twice():
+    """SOXL은 알림이 생겼고 TQQQ는 시세를 못 받았다 → failed. 다시 돌리면 TQQQ만 새로 생기고 SOXL은 중복 막기 키가 막는다."""
+    failing = {"TQQQ"}
+    source = FakeMarketData(failing=failing, first_drop=True)
+    reports, rows, alerts = _daily(source, "SOXL", "TQQQ", times=2, between=failing.clear)
+    assert reports[0].failed_markets == ["US"]
+    assert (reports[0].saved_alerts, reports[1].saved_alerts) == (1, 1)
+    assert rows == [("US", DAY, SUCCEEDED, True)]
+    assert alerts == [("SOXL", "2026-09-15", False), ("TQQQ", "2026-09-15", False)]
 
 
 def test_unexpected_error_marks_the_run_failed_and_is_raised():
@@ -171,16 +212,33 @@ def test_unexpected_error_marks_the_run_failed_and_is_raised():
 
     async def scenario(runs, session_factory):
         with pytest.raises(RuntimeError):
-            await execute_daily_check(Requests("SOXL"), runs, Broken(), FakeNotifier(), clock=lambda: NOW)
+            await execute_daily_check(Requests("SOXL"), runs, Broken(), clock=lambda: NOW)
         return await _rows(session_factory)
 
     assert _with_runs(scenario) == [("US", DAY, FAILED, True)]
 
 
 def test_no_requests_records_nothing():
-    reports, rows = _daily(FakeMarketData())
+    reports, rows, alerts = _daily(FakeMarketData())
     assert reports[0].lines == ["알림 요청이 없습니다."]
-    assert rows == []
+    assert rows == [] and alerts == []
+
+
+def test_run_that_was_taken_over_saves_no_alerts():
+    """느린 실행이 끝났을 때는 이미 다른 실행이 넘겨받았다. 알림도 상태도 저장하지 않는다(넘겨받은 쪽이 저장한다)."""
+    alert = PendingAlert("SOXL", METHOD, "rsi_buy", "2026-10-23", "글")
+
+    async def scenario(runs, session_factory):
+        slow = await runs.claim("US", DAY, NOW, NOW - STALE_AFTER)
+        late = NOW + STALE_AFTER + timedelta(minutes=1)
+        await runs.claim("US", DAY, late, late - STALE_AFTER)
+        saved = await runs.complete(slow, SUCCEEDED, [alert], late)
+        return saved, await _rows(session_factory), await _alerts(session_factory)
+
+    saved, rows, alerts = _with_runs(scenario)
+    assert saved is None
+    assert rows == [("US", DAY, RUNNING, False)]
+    assert alerts == []
 
 
 def test_check_run_times_are_utc():
@@ -190,3 +248,27 @@ def test_check_run_times_are_utc():
             return (await session.execute(select(CheckRunRow.started_at))).scalar_one()
 
     assert _with_runs(scenario).tzinfo == UTC
+
+
+def _relay_after_check(notifier, times: int = 1):
+    async def scenario(runs, session_factory):
+        await execute_daily_check(Requests("SOXL", "TQQQ"), runs, FakeMarketData(first_drop=True), clock=lambda: NOW)
+        outbox = SqlAlchemyAlertOutbox(session_factory)
+        reports = [await relay_alerts(outbox, notifier, clock=lambda: NOW, write=lambda _: None) for _ in range(times)]
+        return reports, await _alerts(session_factory)
+
+    return _with_runs(scenario)
+
+
+def test_relay_sends_unpublished_alerts_once():
+    notifier = FakeNotifier()
+    reports, alerts = _relay_after_check(notifier, times=2)
+    assert [report.sent for report in reports] == [2, 0]  # 두 번째 릴레이는 보낼 게 없다
+    assert len(notifier.sent) == 2 and notifier.sent[0].startswith("[SOXL] RSI 매수")
+    assert alerts == [("SOXL", "2026-09-15", True), ("TQQQ", "2026-09-15", True)]
+
+
+def test_relay_failure_leaves_the_alert_for_the_next_run():
+    reports, alerts = _relay_after_check(FakeNotifier(failing=True))
+    assert reports[0].failed is True and reports[0].sent == 0
+    assert alerts == [("SOXL", "2026-09-15", False), ("TQQQ", "2026-09-15", False)]

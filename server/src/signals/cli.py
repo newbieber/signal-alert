@@ -18,7 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
-from signals.adapters.db.check_run_repo import SqlAlchemyCheckRuns
+from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.market_data import build_market_data, build_stock_list
@@ -31,7 +31,7 @@ from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
 from signals.services.measure_service import execute_measure
-from signals.services.ports import Notifier
+from signals.services.relay_service import relay_alerts
 from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
 
@@ -50,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-notify",
         action="store_true",
         help="--once와 같이 쓴다. 미리 보기: 슬랙에 보내지 않고 알림 본문을 터미널에만 적으며, 실행 기록도 남기지 않는다.",
+    )
+    parser.add_argument(
+        "--relay",
+        action="store_true",
+        help="alerts에 남은 안 보낸 알림만 보낸다. --once도 검사가 끝나면 이 일을 한다.",
     )
     parser.add_argument(
         "--schedule",
@@ -105,14 +110,22 @@ async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
 
 
 async def run_daily_check(settings) -> bool:
-    """매일 검사 한 번. 모든 시장이 성공했거나 건너뛰었으면 True, 실패로 기록한 시장이 있으면 False."""
+    """매일 검사 한 번 + 릴레이. 검사가 실패로 기록한 시장이 없고 보내기도 실패하지 않았으면 True."""
     source = build_market_data(settings)
-    notifier: Notifier = SlackNotifier(settings.slack_webhook_url)
     async with open_database(settings) as session_factory:
         report = await execute_daily_check(
-            SqlAlchemyAlertRequests(session_factory), SqlAlchemyCheckRuns(session_factory), source, notifier
+            SqlAlchemyAlertRequests(session_factory), SqlAlchemyCheckRuns(session_factory), source
         )
-    return not report.failed_markets
+        relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), SlackNotifier(settings.slack_webhook_url))
+    return not report.failed_markets and not relayed.failed
+
+
+async def run_relay(settings) -> bool:
+    async with open_database(settings) as session_factory:
+        relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), SlackNotifier(settings.slack_webhook_url))
+    if not relayed.sent and not relayed.failed:
+        log("보낼 알림이 없습니다.")
+    return not relayed.failed
 
 
 async def run_preview(settings) -> None:
@@ -222,6 +235,10 @@ def run_command(args: argparse.Namespace, settings) -> None:
         return
     if args.once:
         if not asyncio.run(run_daily_check(settings)):
+            raise SystemExit(1)
+        return
+    if args.relay:
+        if not asyncio.run(run_relay(settings)):
             raise SystemExit(1)
         return
     if args.schedule:
