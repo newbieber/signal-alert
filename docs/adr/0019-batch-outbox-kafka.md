@@ -91,6 +91,18 @@ B, D, H, J. 사용자가 순서는 J, Kafka는 지금 단계에서 넣기로 정
 
 ## 다시 볼 때
 
-- **2단계가 끝났을 때.** 이 ADR대로 시작한다. 시작 전에 `check_runs` 상태 칸(실행 중·성공·실패)과 실패한 날을 다시 돌리는 규칙을 정한다.
+- **2단계가 끝났을 때.** 이 ADR대로 시작한다. 시작 전에 `check_runs` 상태 칸(실행 중·성공·실패)과 실패한 날을 다시 돌리는 규칙을 정한다. → 2026-11-18 정하고 만듦 (아래 "만든 것").
+- **`alerts` outbox가 생길 때.** 지금은 일부 종목만 시세를 못 받으면 succeeded로 둔다(다시 돌리면 다른 종목 알림이 두 번 가므로). 중복 막기 키가 생기면 일부 실패도 failed로 두고 다시 돌릴 수 있는지 본다.
+
+## 만든 것 (2026-11-18)
+
+배치 입구와 `check_runs`. 설계는 면접 노트 Q3~Q4-1에서 사용자와 같이 정했다.
+
+- **`check_runs`** (`adapters/db/tables.py`, 마이그레이션 `df74c86defa8`): `id`, `market`(KR·US, CHECK), `session_date`, `status`(running·succeeded·failed, CHECK), `started_at`, `finished_at`. `(market, session_date)` 유일 제약. 한 행은 "이 시장의 이 거래일 검사를 한 번 돌렸다"이고, 종목·회원 칸은 없다. 받을 사람은 `alerts`가 가진다.
+- **잡기** (`adapters/db/check_run_repo.py` `claim`): SELECT로 먼저 보지 않고 바로 INSERT한다. 유일 제약 위반이면 조건부 UPDATE 한 문장(`status='failed'` 또는 `status='running' AND started_at < 지금-30분`)으로 넘겨받고, 고친 행 수가 1일 때만 진행한다. 개발 MySQL에서 동시에 두 번 잡아 한쪽만 이기는 것을 확인했다.
+- **끝내기** (`finish`): `started_at`이 내가 적은 값일 때만 고친다. 오래 걸려 다른 실행이 넘겨받았으면 덮지 않는다.
+- **규칙** (`domain/checking/check_run.py`, `services/check_service.py` `execute_daily_check`): 시장마다 그 시장의 마지막으로 끝난 거래일로 잡는다. 못 잡으면 "이미 시작됨"으로 정상 종료(exit 0, 장애가 아님). 예외가 나거나 그 시장 시세를 하나도 못 받으면 failed + exit 1. 30분 넘은 running은 죽은 실행으로 본다(`STALE_AFTER`).
+- **입구**: `uv run signal --once`. 로컬 스케줄러는 `uv run signal --schedule`(`services/schedule.py`의 `schedule_loop`가 07:10에 `--once`와 같은 함수를 부른다. 한 번 실패해도 다음 날을 기다린다). `--once --no-notify`는 미리 보기라 기록을 남기지 않는다.
+- **걷어 낸 것**: API 서버 lifespan의 일정 루프, `tasks.py`(Taskiq `InMemoryBroker`)와 `taskiq` 의존성, `POST /checks`(입구를 하나로). `GET /`의 `run_at`·`next_run`은 로컬 스케줄러 기본 시각으로 남겼다.
 - **AWS로 올릴 때 (9주차).** Kafka(MSK)를 유지할지 SQS로 바꿀지 월 비용과 운영 부담을 보고 정한다. 바꾸더라도 릴레이의 발행 대상만 바뀌어야 한다.
 - **실시간으로 갈 때 (ADR-0015).** 검사 시작이 "07:10 한 번"에서 "새 봉마다"로 바뀌고, `check_runs`의 키도 거래일에서 봉 시작 시각으로 바뀐다.

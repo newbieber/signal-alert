@@ -55,7 +55,7 @@
 | 프레임워크 | FastAPI. 비동기로 포트를 열고, `/docs`에 API 문서를 만들어 준다. |
 | 검증 | Pydantic v2. 환경 변수와 HTTP 응답을 검증한다. |
 | 저장 | SQLAlchemy 2.0 비동기. 개발 DB는 Docker MySQL 8.4(`aiomysql`), 테스트는 SQLite 메모리 DB ([ADR-0017](../docs/adr/0017-mysql-for-development.md)). |
-| 작업 | Taskiq. 매일 검사와 `POST /checks`가 같은 작업을 실행한다. 지금은 브로커가 프로세스 안 메모리라서 함수 호출과 다를 게 없다 ([ADR-0002](../docs/adr/0002-server-architecture.md) "다시 볼 때"). |
+| 작업 | 매일 검사는 API 서버 밖의 배치 입구 `--once` 하나다. 로컬은 `--schedule` 프로세스가 07:10에 부르고, 같은 시장·거래일은 `check_runs`가 한 번만 진행시킨다 ([ADR-0019](../docs/adr/0019-batch-outbox-kafka.md)). Taskiq는 2026-11-18에 걷어 냈다. |
 | 외부 HTTP | httpx 비동기. 토스, 슬랙, 구글 모두 같다. 어댑터가 `http` 인자로 클라이언트를 주입받으므로 테스트에서는 가짜 클라이언트를 넣는다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
 | 포맷·린트 | ruff. 설정은 `pyproject.toml`의 `[tool.ruff]`, 규칙은 [컨벤션](../docs/conventions.md) ([ADR-0008](../docs/adr/0008-conventions.md)). |
@@ -75,7 +75,7 @@
 | 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내며, 매일 정해진 시각에 작업을 넣는다. 저장소와 외부 시스템은 `ports.py`의 포트로만 다룬다. 어떤 구현체를 쓸지는 `create_app`·`cli`·`tasks`가 정해서 주입한다. services의 import는 테스트가 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
-`domain/checking`의 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`이고, 트레이더 한 명당 파일이 하나다. 실제 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이며, 이 파일이 수치 기본값(RSI 14·30·70, MACD 12·26·9, 일목 9·26·52)과 조건 다섯 개를 선언한다. 지금은 모든 검사가 기본값으로 돈다. 실적·자산으로 종목을 고르는 가치 공식은 여기에 없다. `tasks.py`에는 Taskiq 작업이 있고, 서버는 `cli.py`가 띄운다.
+`domain/checking`의 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`이고, 트레이더 한 명당 파일이 하나다. 실제 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이며, 이 파일이 수치 기본값(RSI 14·30·70, MACD 12·26·9, 일목 9·26·52)과 조건 다섯 개를 선언한다. 지금은 모든 검사가 기본값으로 돈다. 실적·자산으로 종목을 고르는 가치 공식은 여기에 없다. 서버와 배치는 `cli.py`가 띄운다.
 
 로그인·회원가입 화면은 웹과 앱에 있다. 서버는 구글 인증 코드를 검증하고, 세션 토큰은 해시만 저장한다. 열람·정정·처리정지·탈퇴는 로그인한 뒤 `/v1/accounts/me`에서 하고, 처리방침은 `GET /v1/privacy`로 내려 준다. 지켜야 할 조건은 [`../accounts-privacy.md`](../accounts-privacy.md)에 정리했다. 즐겨찾기 화면은 아직 없다. 회원별 알림이 생기면 `alerts_allowed`가 처리정지 여부를 따른다. 그 화면이 생겨도 시세와 판정은 지금 폴더의 코드를 그대로 호출한다.
 
@@ -107,9 +107,10 @@ DB 주소는 서버와 같은 `.env`의 `SIGNAL_DATABASE_URL`을 읽는다. `ale
 
 ```
 uv sync
-uv run signal
-uv run signal --once
-uv run signal --once --no-notify   # 슬랙에 보내지 않고 터미널에만
+uv run signal                      # API 서버 (검사는 돌리지 않음)
+uv run signal --schedule           # 로컬 스케줄러: 매일 07:10에 --once와 같은 검사
+uv run signal --once               # 매일 검사 지금 한 번 (이미 돌았으면 건너뜀)
+uv run signal --once --no-notify   # 미리 보기: 슬랙에 보내지 않고 터미널에만, 실행 기록도 안 남김
 uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 뒤 5·10·20일 수익률·적중률 표
 uv run signal --measure --horizons 3,7
 uv run signal --sync-stocks        # 거래소별 상장 종목 목록을 받아 stocks 테이블을 새로 맞춤
@@ -117,16 +118,17 @@ uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stoc
 uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
 ```
 
-인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜨고, 켜자마자 슬랙을 보내지는 않는다. 검사는 미국 정규장이 끝난 뒤인 매일 07:10(한국 시간)에 한다. 이 시각은 시장 규칙이라서 설정값으로 빼지 않고 `services/schedule.py`의 `CHECK_AT` 상수로 두었다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C를 누른다.
+인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. API 서버는 검사를 돌리지 않는다. 서버를 여러 대 띄워도 검사가 여러 번 돌지 않게 하려는 것이다. 매일 검사는 `--schedule`을 다른 터미널에 따로 띄우면 미국 정규장이 끝난 뒤인 매일 07:10(한국 시간)에 돈다. 이 시각은 시장 규칙이라서 설정값으로 빼지 않고 `services/schedule.py`의 `CHECK_AT` 상수로 두었다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C를 누른다.
 
 바로 확인하려면 다른 터미널에서 아래 명령으로 호출한다. 명령은 Windows PowerShell과 Mac이 같다.
 
 ```
 curl http://127.0.0.1:8010/
-curl -X POST http://127.0.0.1:8010/checks
 ```
 
-`GET /`는 종목 목록과 다음 검사 시각을 돌려준다. `POST /checks`는 검사를 실행하고 터미널에 찍히는 문장을 JSON으로 돌려주며, 조건이 켜지면 슬랙 알림도 보낸다. `--once`는 서버를 띄우지 않고 검사만 한 번 돌린다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 출력한다 (조건을 고치면서 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려서 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 출력한다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가로 계산한다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하려고 만든 개발용 기능이다. 포트는 `SIGNAL_PORT`로 정한다(기본 8010).
+`GET /`는 알림 요청이 있는 종목 목록과 다음 검사 시각을 돌려준다. 검사를 HTTP로 돌리던 `POST /checks`는 배치 입구를 `--once` 하나로 두려고 없앴다(2026-11-18).
+
+`--once`는 시장(KR·US)마다 그 시장의 마지막으로 끝난 거래일 실행을 `check_runs`에 먼저 잡고, 잡은 시장만 검사한다. 같은 날 이미 성공했거나 다른 실행이 돌고 있으면 "이미 시작됐거나 끝났습니다. 건너뜁니다."를 남기고 정상 종료한다. 실패(예외, 또는 그 시장 시세를 하나도 못 받음)는 `failed`로 남고 exit 1로 끝나며, 다시 `--once`를 돌리면 이어서 검사한다. 30분 넘게 `running`인 행은 죽은 실행으로 보고 넘겨받는다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 출력하는 미리 보기라서 실행 기록을 남기지 않는다 (조건을 고치면서 여러 번 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려서 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 출력한다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가로 계산한다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하려고 만든 개발용 기능이다. 포트는 `SIGNAL_PORT`로 정한다(기본 8010).
 
 키와 웹훅 URL은 `.env`에만 둔다. `.env.example`을 복사해서 값을 채우면 되고, `.env`는 깃에 올라가지 않는다.
 

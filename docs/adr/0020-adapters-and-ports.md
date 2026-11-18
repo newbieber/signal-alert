@@ -47,7 +47,7 @@ C와 E.
 | `repositories/slack.py`, `console.py` | `adapters/notify/` 같은 이름 |
 
 - Repository라는 말은 `adapters/db/`의 클래스 이름(`SqlAlchemySymbolRepository` 등)과 포트 이름(`SymbolRepository`, `AccountRepository`)에 남는다.
-- 구현체는 조립 지점(`create_app`, `cli`, `tasks.py`)에서 만들어 services에 주입한다(의존성 주입). services 안에서는 구현체를 만들지 않는다. 세션이 필요한 저장소는 "열 때마다 새 세션으로 저장소를 주는 함수"(`SymbolRepositoryFactory`)를 넘긴다. 시세를 받는 동안 DB 연결을 붙잡지 않으려고, 종목을 읽는 짧은 동안만 연다.
+- 구현체는 조립 지점(`create_app`, `cli`. `tasks.py`는 2026-11-18에 없앴다)에서 만들어 services에 주입한다(의존성 주입). services 안에서는 구현체를 만들지 않는다. 세션이 필요한 저장소는 "열 때마다 새 세션으로 저장소를 주는 함수"(`SymbolRepositoryFactory`)를 넘긴다. 시세를 받는 동안 DB 연결을 붙잡지 않으려고, 종목을 읽는 짧은 동안만 연다.
 - 커밋은 셋으로 나눈다. 이 ADR → 이름 바꾸기만(동작·테스트 수 그대로) → 위반 고치기 + 허용 목록 테스트.
 - 이 ADR 전에 쓴 ADR·노트의 `repositories/…` 경로는 위 표로 읽는다. 지금 쓰는 문서(README, architecture, conventions, CLAUDE.md, 패키지 docstring)는 새 경로로 고친다.
 

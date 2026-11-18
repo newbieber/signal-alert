@@ -126,7 +126,7 @@ signal이 하는 일은 두 가지다. 가르치지는 않고, 채점도 첫 버
 
 ## 9. 그래서 바뀌는 데이터와 API
 
-새로 기억할 것과 새로 열 엔드포인트만 적는다. 테이블 이름·키·타입은 [conventions.md 12번](docs/conventions.md#12-db)을 따른다 (`settings` → `method_settings`, `watchlist` → `watchlist_items`). 이미 있는 회원 가입(`/v1/accounts/*`)과 일봉 검사(`POST /checks`)는 다시 쓰지 않는다. 표의 이름은 초안이고, 만들 때 바뀔 수 있다.
+새로 기억할 것과 새로 열 엔드포인트만 적는다. 테이블 이름·키·타입은 [conventions.md 12번](docs/conventions.md#12-db)을 따른다 (`settings` → `method_settings`, `watchlist` → `watchlist_items`). 이미 있는 회원 가입(`/v1/accounts/*`)과 일봉 검사(`signal --once`, 2026-11-18 전에는 `POST /checks`)는 다시 쓰지 않는다. 표의 이름은 초안이고, 만들 때 바뀔 수 있다.
 
 | 요구사항 | 기억할 것 | 엔드포인트 | 누가 부르나 |
 | --- | --- | --- | --- |
@@ -163,7 +163,7 @@ signal이 하는 일은 두 가지다. 가르치지는 않고, 채점도 첫 버
 
 1. 앱 틀: 하단 탭 세 개, 홈 자리, 설정 탭, 첫 실행 안내.
 2. 종목 검색 (`GET /v1/symbols?q=`, `stocks` 범위, [ADR-0022](docs/adr/0022-stock-list-and-alert-requests.md)).
-   - 2-1. 배치·알림 기반 ([ADR-0019](docs/adr/0019-batch-outbox-kafka.md)): Alembic → 매일 검사를 API 서버에서 떼어 낸 배치로(`check_runs`로 한 번만 시작) → `alerts` outbox → 릴레이 → Kafka → 소비자(지금은 슬랙). 3단계 `daily_candles` 전에 끝낸다.
+   - 2-1. 배치·알림 기반 ([ADR-0019](docs/adr/0019-batch-outbox-kafka.md)): Alembic → 매일 검사를 API 서버에서 떼어 낸 배치로(`check_runs`로 한 번만 시작) → `alerts` outbox → 릴레이 → Kafka → 소비자(지금은 슬랙). 3단계 `daily_candles` 전에 끝낸다. 2026-11-18: Alembic, 배치 분리(`--once`·`--schedule`)와 `check_runs`까지 됨. 다음은 `alerts` outbox.
 3. 종목 상세와 차트 (요구사항 1). 받은 일봉을 `daily_candles`에 5년치 저장한다. 토스 일봉 API는 한 번에 최대 200봉을 최신순으로 주고, 그 이전 구간은 `nextBefore` 커서로 받는다 (5년 ≈ 종목당 7번).
 4. 매매법 수치와 알림 조건 저장 (요구사항 2).
 5. 즐겨찾기와 매매법 적용 (요구사항 3). 종목 상세의 ☆와 홈 목록.
