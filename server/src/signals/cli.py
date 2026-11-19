@@ -98,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--backfill",
         nargs="*",
         metavar="SYMBOL",
-        help="일봉 5년치를 daily_candles에 채운다 (ADR-0023). 종목을 안 주면 알림 요청이 있는 종목 전부. "
+        help="일봉 5년치를 daily_candles에 채운다 (ADR-0023). 종목을 안 주면 알림 요청 종목과, 차트로 처음 열어 덜 채운 종목. "
         "끊겨도 다시 돌리면 이어 받고, 다 받은 종목은 건너뛴다.",
     )
     parser.add_argument(
@@ -258,6 +258,11 @@ async def run_candles(settings, symbols: list[str], collect: bool) -> bool:
     async with open_database(settings) as session_factory:
         if not symbols:
             symbols = list(by_symbol(await SqlAlchemyAlertRequests(session_factory).list_requests()))
+            if not collect:
+                # 차트로 처음 연 종목: 최신 쪽만 있고 완료 기록이 없다. 따로 적지 않고 데이터에서 찾는다 (ADR-0023).
+                async with candle_repositories(session_factory)() as repo:
+                    pending = await repo.unfinished_backfills("1d")
+                symbols += [stock.symbol for stock in pending if stock.symbol not in symbols]
         stocks = []
         async with alert_request_repositories(session_factory)() as repository:
             for symbol in symbols:

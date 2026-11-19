@@ -15,6 +15,7 @@ from signals.domain.checking.alert import Delivery, OutboxAlert, PendingAlert
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
+from signals.domain.stocks.chart import DailyBar
 from signals.domain.stocks.listing import ListedStock, StoredStock
 
 
@@ -87,6 +88,8 @@ class AlertRequestRepository(Protocol):
 class StockRepository(Protocol):
     """종목 목록(stocks) 저장소. 쓰기는 commit을 불러야 반영된다."""
 
+    async def stock_by_symbol(self, symbol: str) -> StoredStock | None: ...
+
     async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int, int]:
         """그 거래소 목록으로 바꾼다. 새 종목은 넣고, 있던 종목은 고치고, 목록에 없는 종목은 is_listed를 끈다.
 
@@ -116,6 +119,15 @@ class CandleRepository(Protocol):
         """저장된 가장 최신 거래일. 없으면 None. 매일 수집은 받은 쪽이 여기와 겹치면 멈춘다."""
 
     async def is_backfilled(self, stock_id: int, interval: str) -> bool: ...
+
+    async def daily_page(self, stock_id: int, before: date | None, limit: int) -> tuple[list[DailyBar], bool]:
+        """before보다 이전(before 날은 빼고)의 최근 limit개를 오래된 순으로, 그리고 그보다 과거가 더 있는지.
+
+        before가 None이면 가장 최신부터. 차트 API가 과거로 밀 때 쪽 단위로 읽는다.
+        """
+
+    async def unfinished_backfills(self, interval: str) -> list[StoredStock]:
+        """봉은 있는데 백필 완료 기록이 없는 종목. 차트로 처음 연 종목이 여기 들어와 다음 백필이 채운다."""
 
     async def mark_backfilled(self, stock_id: int, interval: str, now: datetime) -> None:
         """백필이 끝났다고 적는다. 이미 있으면 completed_at만 고친다."""

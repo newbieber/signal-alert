@@ -127,7 +127,7 @@ uv run signal --measure --horizons 3,7
 uv run signal --sync-stocks        # 거래소별 상장 종목 목록을 받아 stocks 테이블을 새로 맞춤
 uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stocks에 있어야 함)
 uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
-uv run signal --backfill            # 알림 요청 종목의 일봉 5년치를 daily_candles에 채움 (끊기면 다시 돌리면 이어 받음)
+uv run signal --backfill            # 알림 요청 종목 + 차트로 처음 연 종목의 일봉 5년치를 채움 (끊기면 다시 돌리면 이어 받음)
 uv run signal --backfill 005930    # 이 종목만
 uv run signal --collect            # 매일 수집: 최신 쪽부터, 저장된 가장 최신 거래일과 겹칠 때까지 받아 채움
 ```
@@ -138,7 +138,11 @@ uv run signal --collect            # 매일 수집: 최신 쪽부터, 저장된 
 
 ```
 curl http://127.0.0.1:8010/
+curl http://127.0.0.1:8010/v1/symbols/005930/chart
+curl "http://127.0.0.1:8010/v1/symbols/005930/chart?before=2026-03-02&limit=200"
 ```
+
+`GET /v1/symbols/{symbol}/chart`는 저장한 일봉을 오래된 순으로 최근 `limit`개(기본 200, 최대 1000) 준다. 과거는 응답의 `next_before`를 `before`로 넘겨 더 받는다. `before` 날은 빼고 주므로 쪽끼리 겹치지 않고, 더 없으면 `next_before`가 `null`이다. 처음 여는 종목(저장한 일봉이 없음)만 그 요청 안에서 토스를 한 번 불러 최신 쪽을 저장한다. 그 아래 과거는 다음 `--backfill`이 채운다(`backfilled: false`). 처음 여는 종목에서 토스가 실패하면 기다리지 않고 503이다. 지표와 켜진 날(`method`)은 4단계에서 붙인다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)).
 
 `GET /`는 알림 요청이 있는 종목 목록과 다음 검사 시각을 돌려준다. 검사를 HTTP로 돌리던 `POST /checks`는 배치 입구를 `--once` 하나로 두려고 없앴다(2026-11-18).
 
@@ -170,7 +174,7 @@ SIGNAL_PRIVACY_CONTACT=
 | 무엇 | 어디 | 누가 쓰나 |
 | --- | --- | --- |
 | 종목 목록 (상장 종목 전체의 코드·이름·거래소) | DB `stocks` 테이블. `--sync-stocks`로 토스 `GET /api/v1/stocks/all`에서 받는다 | 검색 |
-| 일봉 (끝난 거래일만, 5년치) | DB `daily_candles` (`(stock_id, session_date)`로 덮어씀). 백필이 끝난 종목은 `candle_backfills`에 적어 다시 묻지 않는다. `--backfill`로 채운다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)) | 아직 없음. 차트 API와 매일 검사가 다음에 읽는다 |
+| 일봉 (끝난 거래일만, 5년치) | DB `daily_candles` (`(stock_id, session_date)`로 덮어씀). 백필이 끝난 종목은 `candle_backfills`에 적어 다시 묻지 않는다. `--backfill`로 채운다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)) | 매일 검사(수집 뒤 판정), 차트 API |
 | 알림 요청 (무엇을 검사하고 무엇을 알릴지) | DB `alert_requests` 테이블 (종목은 `stocks.id`로 가리킴, 매매법). `--add-alert`·`--remove-alert`로 넣고 뺀다. 회원 칸은 4~6단계에서 붙인다 | 매일 검사, `--measure`, `GET /` |
 
 `stocks`는 상장 폐지된 종목도 지우지 않고 `is_listed`만 끈다. 티커가 바뀐 종목(FB → META)은 `isin_code`로 같은 행을 찾아 `symbol`만 고친다. 그래서 그 종목의 알림 요청이 새 티커로 이어진다. 받지 못했거나 빈 목록이 온 거래소는 건드리지 않고 어제 목록을 둔다. 배치(plan.md 12번 2-1단계)가 생기기 전까지는 손으로 돌린다.

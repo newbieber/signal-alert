@@ -14,13 +14,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from signals.adapters.db.tables import StockRow
-from signals.domain.stocks.listing import ListedStock
+from signals.domain.stocks.listing import ListedStock, StoredStock
 from signals.services.ports import StockRepositoryFactory
 
 
 class SqlAlchemyStockRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def stock_by_symbol(self, symbol: str) -> StoredStock | None:
+        row = await self._session.scalar(select(StockRow).where(StockRow.symbol == symbol))
+        if row is None:
+            return None
+        return StoredStock(id=row.id, symbol=row.symbol, name=row.name, is_listed=row.is_listed)
 
     async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int, int]:
         incoming = {stock.symbol: stock for stock in stocks}

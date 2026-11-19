@@ -204,3 +204,18 @@ def test_stored_daily_reads_the_latest_candles_oldest_first_with_the_same_sessio
     assert [c.close for c in latest] == [1023.0, 1024.0, 1025.0]
     assert latest[-1].timestamp == datetime(2026, 3, 24, 15, 0, tzinfo=UTC)  # 서울 0시
     assert latest[-1].currency == "KRW"
+
+
+@pytest.mark.parametrize("url", database_urls())
+def test_unfinished_backfills_are_stocks_with_candles_but_no_completion_mark(url):
+    async def scenario(candles, factory, ids):
+        async with candles() as repo:
+            await repo.save_daily(ids["005930"], "KR", [_candle(date(2026, 3, 25))], NOW)
+            await repo.save_daily(ids["000660"], "KR", [_candle(date(2026, 3, 25))], NOW)
+            await repo.mark_backfilled(ids["000660"], "1d", NOW)
+            await repo.commit()
+            pending = await repo.unfinished_backfills("1d")
+            minute = await repo.unfinished_backfills("1m")
+        return [s.symbol for s in pending], sorted(s.symbol for s in minute)
+
+    assert _run(url, scenario) == (["005930"], ["000660", "005930"])

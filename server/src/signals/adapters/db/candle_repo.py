@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow, StockRow
 from signals.domain.checking.market import NEW_YORK, SEOUL, Candle, market_of
+from signals.domain.stocks.chart import DailyBar
+from signals.domain.stocks.listing import StoredStock
 from signals.services.ports import CandleRepositoryFactory, MarketDataError
 
 
@@ -65,6 +67,30 @@ class SqlAlchemyCandleRepository:
             CandleBackfillRow.stock_id == stock_id, CandleBackfillRow.interval == interval
         )
         return await self._session.scalar(query) is not None
+
+    async def daily_page(self, stock_id: int, before: date | None, limit: int) -> tuple[list[DailyBar], bool]:
+        query = select(DailyCandleRow).where(DailyCandleRow.stock_id == stock_id)
+        if before is not None:
+            query = query.where(DailyCandleRow.session_date < before)
+        # 하나 더 읽어 그보다 과거가 있는지 본다. 기본키 (stock_id, session_date) 순서 그대로 역순으로 읽는다.
+        query = query.order_by(DailyCandleRow.session_date.desc()).limit(limit + 1)
+        rows = list(await self._session.scalars(query))
+        has_more = len(rows) > limit
+        bars = [
+            DailyBar(row.session_date, row.open, row.high, row.low, row.close, row.volume, row.currency)
+            for row in reversed(rows[:limit])
+        ]
+        return bars, has_more
+
+    async def unfinished_backfills(self, interval: str) -> list[StoredStock]:
+        done = select(CandleBackfillRow.stock_id).where(CandleBackfillRow.interval == interval)
+        query = (
+            select(StockRow)
+            .where(StockRow.id.in_(select(DailyCandleRow.stock_id).distinct()), StockRow.id.not_in(done))
+            .order_by(StockRow.id)
+        )
+        rows = await self._session.scalars(query)
+        return [StoredStock(id=row.id, symbol=row.symbol, name=row.name, is_listed=row.is_listed) for row in rows]
 
     async def mark_backfilled(self, stock_id: int, interval: str, now: datetime) -> None:
         await _upsert(

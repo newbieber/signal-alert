@@ -1,6 +1,6 @@
 """HTTP 요청·응답 스키마. 도메인 객체를 그대로 내보내지 않는다."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
@@ -83,3 +83,30 @@ class MemberResponse(BaseModel):
 class SessionResponse(BaseModel):
     token: str
     member: MemberResponse
+
+
+class ChartBar(BaseModel):
+    """일봉 하나. 가격은 JSON 숫자이고 통화는 응답의 currency 하나에 둔다 (conventions 7번)."""
+
+    session_date: date  # 그 시장 기준 거래일, YYYY-MM-DD
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class ChartResponse(BaseModel):
+    """차트 한 쪽. candles는 오래된 순. 과거를 더 그리려면 next_before를 before로 넘긴다. 더 없으면 null.
+
+    backfilled가 false면 5년치를 아직 다 채우지 않았다(처음 연 종목). 다음 백필이 채운 뒤 다시 부르면 더 나온다.
+    """
+
+    symbol: str
+    name: str
+    market: Literal["KR", "US"]
+    is_listed: bool
+    currency: str | None
+    candles: list[ChartBar]
+    next_before: date | None
+    backfilled: bool
