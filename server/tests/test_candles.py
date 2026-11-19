@@ -219,3 +219,35 @@ def test_unfinished_backfills_are_stocks_with_candles_but_no_completion_mark(url
         return [s.symbol for s in pending], sorted(s.symbol for s in minute)
 
     assert _run(url, scenario) == (["005930"], ["000660", "005930"])
+
+
+@pytest.mark.parametrize("url", database_urls())
+def test_drop_history_before_removes_older_days_and_the_completion_mark_of_that_stock_only(url):
+    async def scenario(candles, factory, ids):
+        days = [date(2026, 3, d) for d in (19, 20, 23, 24, 25)]
+        async with candles() as repo:
+            for symbol in ("005930", "000660"):
+                await repo.save_daily(ids[symbol], "KR", [_candle(day) for day in days], NOW)
+                await repo.mark_backfilled(ids[symbol], "1d", NOW)
+            await repo.commit()
+        async with candles() as repo:
+            dropped = await repo.drop_history_before(ids["005930"], date(2026, 3, 24), "1d")
+            await repo.commit()
+        async with candles() as repo:
+            return (
+                dropped,
+                [row.session_date for row in await _rows(factory, ids["005930"])],
+                await repo.is_backfilled(ids["005930"], "1d"),
+                len(await _rows(factory, ids["000660"])),
+                await repo.is_backfilled(ids["000660"], "1d"),
+                await repo.daily_close(ids["005930"], date(2026, 3, 25)),
+                await repo.daily_close(ids["005930"], date(2026, 3, 19)),
+            )
+
+    dropped, kept, done, other_rows, other_done, close, gone = _run(url, scenario)
+
+    assert dropped == 3
+    assert kept == [date(2026, 3, 24), date(2026, 3, 25)]
+    assert done is False
+    assert (other_rows, other_done) == (5, True)  # 다른 종목은 그대로
+    assert close == Decimal("72000") and gone is None

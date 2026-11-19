@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Protocol
 
 from signals.domain.accounts.membership import AccessRecord, Member, VerifiedIdentity
@@ -117,6 +118,16 @@ class CandleRepository(Protocol):
 
     async def newest_session_date(self, stock_id: int) -> date | None:
         """저장된 가장 최신 거래일. 없으면 None. 매일 수집은 받은 쪽이 여기와 겹치면 멈춘다."""
+
+    async def daily_close(self, stock_id: int, session_date: date) -> Decimal | None:
+        """저장한 그날 종가. 없으면 None. 매일 수집이 겹치는 봉을 새로 받은 값과 비교해 보정(분할·배당)을 알아챈다."""
+
+    async def drop_history_before(self, stock_id: int, session_date: date, interval: str) -> int:
+        """그날보다 과거의 봉과 그 종목의 백필 완료 기록을 지운다. 지운 봉 수를 돌려준다.
+
+        보정이 생겨 옛 기준으로 남은 과거를 지울 때 쓴다. 새 기준 최신 쪽과 같은 트랜잭션에서 부른다.
+        그러면 옛 기준과 새 기준이 섞이는 순간이 없고, 다음 백필이 가장 오래된 거래일부터 새 기준으로 다시 채운다.
+        """
 
     async def is_backfilled(self, stock_id: int, interval: str) -> bool: ...
 

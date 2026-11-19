@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 
-from sqlalchemy import Table, func, select
+from sqlalchemy import Table, delete, func, select
 from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -57,6 +57,25 @@ class SqlAlchemyCandleRepository:
     async def oldest_session_date(self, stock_id: int) -> date | None:
         query = select(func.min(DailyCandleRow.session_date)).where(DailyCandleRow.stock_id == stock_id)
         return await self._session.scalar(query)
+
+    async def daily_close(self, stock_id: int, session_date: date) -> Decimal | None:
+        query = select(DailyCandleRow.close).where(
+            DailyCandleRow.stock_id == stock_id, DailyCandleRow.session_date == session_date
+        )
+        return await self._session.scalar(query)
+
+    async def drop_history_before(self, stock_id: int, session_date: date, interval: str) -> int:
+        dropped = await self._session.execute(
+            delete(DailyCandleRow).where(
+                DailyCandleRow.stock_id == stock_id, DailyCandleRow.session_date < session_date
+            )
+        )
+        await self._session.execute(
+            delete(CandleBackfillRow).where(
+                CandleBackfillRow.stock_id == stock_id, CandleBackfillRow.interval == interval
+            )
+        )
+        return dropped.rowcount
 
     async def newest_session_date(self, stock_id: int) -> date | None:
         query = select(func.max(DailyCandleRow.session_date)).where(DailyCandleRow.stock_id == stock_id)

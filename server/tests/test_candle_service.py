@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import func, select
 
@@ -10,7 +11,14 @@ from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow, StockR
 from signals.core.database import make_session_factory
 from signals.domain.checking.market import Candle
 from signals.domain.stocks.listing import StoredStock
-from signals.services.candle_service import FALLBACK_WAITS, RETRY_LIMIT, backfill_daily, collect_daily, refresh_daily
+from signals.services.candle_service import (
+    FALLBACK_WAITS,
+    RETRY_LIMIT,
+    backfill_daily,
+    collect_daily,
+    refresh_daily,
+    was_adjusted,
+)
 from signals.services.ports import CandlePage, MarketDataError, RateLimited
 from tests.databases import SQLITE_URL, fresh_engine
 
@@ -359,3 +367,72 @@ def test_refresh_returns_only_stocks_whose_candles_caught_up():
     fresh = _run(scenario, symbols=("005930", "000660", "035420"))
 
     assert fresh == {"005930"}
+
+
+# ── 수정주가 (분할·배당 보정) ──────────────────────────────
+
+
+def _scaled(day: date, factor: float) -> Candle:
+    """옛 기준으로 저장해 둔 봉. 1:50 분할 전이면 가격이 50배다."""
+    c = _candle(day)
+    return Candle(c.timestamp, c.open * factor, c.high * factor, c.low * factor, c.close * factor, c.volume, c.currency)
+
+
+def _seed_scaled(repos, stock, days, factor):
+    async def go():
+        async with repos() as repo:
+            await repo.save_daily(stock.id, "KR", [_scaled(day, factor) for day in days], NOW)
+            await repo.mark_backfilled(stock.id, "1d", NOW)
+            await repo.commit()
+
+    return go()
+
+
+def test_split_noticed_on_the_overlapping_day_drops_the_old_past_and_backfill_refills_it():
+    """1월에 5년치를 받아 두었다(옛 기준, 50배). 그 뒤 1:50 분할 → 토스는 과거 전체를 새 기준으로 준다."""
+    source = FakeToss({"005930": HISTORY})
+    stored = [d for d in HISTORY if date(2021, 1, 1) <= d <= date(2026, 11, 17)]
+
+    async def scenario(stocks, repos, counts):
+        await _seed_scaled(repos, stocks[0], stored, 50)
+        lines: list[str] = []
+        collected = await _collect(stocks, source, repos, lines)
+        after_collect = await counts()
+        backfilled = await _backfill(stocks, source, repos)
+        async with repos() as repo:
+            closes = {await repo.daily_close(stocks[0].id, d) for d in (await counts())[0]}
+        return collected, lines, after_collect, backfilled, await counts(), closes
+
+    collected, lines, (dates_after_collect, marks_after_collect), backfilled, (dates, marks), closes = _run(scenario)
+
+    assert collected.adjusted == ["005930"]
+    assert any("분할·배당 보정" in line for line in lines)
+    # 수집 직후: 새 기준 최신 쪽(199봉)만 남고, 옛 기준 과거와 완료 기록은 지워졌다. 섞인 순간이 없다.
+    assert len(dates_after_collect) == 199 and marks_after_collect == 0
+    # 백필이 가장 오래된 거래일부터 새 기준으로 다시 채운다.
+    assert backfilled.completed == 1 and marks == 1
+    assert dates == [d for d in HISTORY if dates[0] <= d <= LAST_DONE]
+    assert dates[0] <= FIVE_YEARS_AGO
+    assert closes == {Decimal("105")}  # 전부 새 기준
+
+
+def test_same_close_on_the_overlapping_day_keeps_the_past():
+    source = FakeToss({"005930": HISTORY})
+    stored = [d for d in HISTORY if date(2021, 1, 1) <= d <= date(2026, 11, 17)]
+
+    async def scenario(stocks, repos, counts):
+        await _seed_scaled(repos, stocks[0], stored, 1)
+        report = await _collect(stocks, source, repos)
+        return report, await counts()
+
+    report, (dates, marks) = _run(scenario)
+
+    assert report.adjusted == []
+    assert marks == 1
+    assert dates[0] == date(2021, 1, 1)
+
+
+def test_was_adjusted_ignores_rounding_but_catches_a_split_and_a_dividend():
+    assert not was_adjusted(Decimal("105.000001"), 105.0)  # 저장할 때 소수 6자리 반올림
+    assert was_adjusted(Decimal("5250"), 105.0)  # 1:50 분할
+    assert was_adjusted(Decimal("107.1"), 105.0)  # 배당 약 2% 보정
