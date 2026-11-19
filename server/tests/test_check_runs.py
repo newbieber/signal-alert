@@ -1,6 +1,6 @@
 """매일 검사 실행 기록(check_runs)과 보낼 알림(alerts outbox), 릴레이 (ADR-0019).
 
-같은 시장·거래일 검사는 한 번만 진행하고, 같은 알림은 두 번 넣지 않으며, 알림은 커밋 뒤 릴레이가 보낸다.
+같은 시장·거래일 검사는 한 번만 진행하고, 같은 알림은 두 번 넣지 않으며, 알림은 커밋 뒤 릴레이가 큐에 넣는다.
 
 진짜 동시 실행은 SQLite 테스트로 재현하기 어렵다. 여기서는 "먼저 잡은 쪽이 있으면 나중 쪽은 못 잡는다"를 순서대로 확인한다.
 동시에 와도 하나만 잡는 건 DB가 보장한다(유일 제약, 조건부 UPDATE의 행 잠금).
@@ -15,12 +15,13 @@ from sqlalchemy import select
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
 from signals.adapters.db.tables import AlertRow, CheckRunRow, StockRow, create_tables
 from signals.core.database import make_engine, make_session_factory
-from signals.domain.checking.alert import PendingAlert
+from signals.domain.checking.alert import PendingAlert, decode_alert_message
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import FAILED, RUNNING, STALE_AFTER, SUCCEEDED
 from signals.services.check_service import execute_daily_check
+from signals.services.ports import QueueError
 from signals.services.relay_service import relay_alerts
-from tests.test_check_service import METHOD, NOW, FakeMarketData, FakeNotifier
+from tests.test_check_service import METHOD, NOW, FakeMarketData
 
 DAY = date(2026, 10, 23)
 
@@ -250,25 +251,38 @@ def test_check_run_times_are_utc():
     assert _with_runs(scenario).tzinfo == UTC
 
 
-def _relay_after_check(notifier, times: int = 1):
+class FakePublisher:
+    """큐 대신 넣은 메시지를 모아 둔다. 소비자 테스트(test_consumer.py)가 이 메시지를 그대로 읽는다."""
+
+    def __init__(self, failing: bool = False) -> None:
+        self.messages: list[bytes] = []
+        self._failing = failing
+
+    async def publish(self, message: bytes) -> None:
+        if self._failing:
+            raise QueueError("브로커가 답하지 않음")
+        self.messages.append(message)
+
+
+def _relay_after_check(publisher, times: int = 1):
     async def scenario(runs, session_factory):
         await execute_daily_check(Requests("SOXL", "TQQQ"), runs, FakeMarketData(first_drop=True), clock=lambda: NOW)
         outbox = SqlAlchemyAlertOutbox(session_factory)
-        reports = [await relay_alerts(outbox, notifier, clock=lambda: NOW, write=lambda _: None) for _ in range(times)]
+        reports = [await relay_alerts(outbox, publisher, clock=lambda: NOW, write=lambda _: None) for _ in range(times)]
         return reports, await _alerts(session_factory)
 
     return _with_runs(scenario)
 
 
-def test_relay_sends_unpublished_alerts_once():
-    notifier = FakeNotifier()
-    reports, alerts = _relay_after_check(notifier, times=2)
-    assert [report.sent for report in reports] == [2, 0]  # 두 번째 릴레이는 보낼 게 없다
-    assert len(notifier.sent) == 2 and notifier.sent[0].startswith("[SOXL] RSI 매수")
+def test_relay_publishes_unpublished_alerts_once():
+    publisher = FakePublisher()
+    reports, alerts = _relay_after_check(publisher, times=2)
+    assert [report.published for report in reports] == [2, 0]  # 두 번째 릴레이는 넣을 게 없다
+    assert [decode_alert_message(message) for message in publisher.messages] == [1, 2]  # 번호만 담는다
     assert alerts == [("SOXL", "2026-09-15", True), ("TQQQ", "2026-09-15", True)]
 
 
 def test_relay_failure_leaves_the_alert_for_the_next_run():
-    reports, alerts = _relay_after_check(FakeNotifier(failing=True))
-    assert reports[0].failed is True and reports[0].sent == 0
+    reports, alerts = _relay_after_check(FakePublisher(failing=True))
+    assert reports[0].failed is True and reports[0].published == 0
     assert alerts == [("SOXL", "2026-09-15", False), ("TQQQ", "2026-09-15", False)]

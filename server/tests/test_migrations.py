@@ -11,7 +11,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 import signals.adapters.db.tables  # noqa: F401
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
@@ -96,3 +96,35 @@ def test_test_tables_are_marked_as_head():
             await engine.dispose()
 
     asyncio.run(scenario())
+
+
+async def _alert_times(url: str) -> list[tuple[bool, bool]]:
+    engine = make_engine(url)
+    async with engine.connect() as connection:
+        rows = await connection.execute(text("SELECT published_at, sent_at FROM alerts ORDER BY id"))
+        found = [(published is not None, sent is not None) for published, sent in rows]
+    await engine.dispose()
+    return found
+
+
+async def _insert_alerts(url: str) -> None:
+    """sent_at이 생기기 전의 alerts. 하나는 옛 릴레이가 슬랙에 바로 보냈고, 하나는 아직 안 보냈다."""
+    engine = make_engine(url)
+    async with engine.begin() as connection:
+        for published_at in ("2026-11-18 22:10:00.000000", None):
+            await connection.execute(
+                text(
+                    "INSERT INTO alerts (stock_id, method, condition, dedupe_key, text, check_run_id, fired_at, published_at)"
+                    " VALUES (1, 'fujimoto', 'rsi_buy', :key, '글', 1, '2026-11-18 22:10:00.000000', :published_at)"
+                ),
+                {"key": published_at or "pending", "published_at": published_at},
+            )
+    await engine.dispose()
+
+
+def test_sent_at_is_filled_for_alerts_the_old_relay_already_sent(tmp_path):
+    url = "sqlite+aiosqlite:///" + (tmp_path / "migrate.db").as_posix()
+    command.upgrade(_config(url), "e18d0453ba7c")  # alerts는 있고 sent_at은 없는 버전
+    asyncio.run(_insert_alerts(url))
+    command.upgrade(_config(url), "head")
+    assert asyncio.run(_alert_times(url)) == [(True, True), (False, False)]

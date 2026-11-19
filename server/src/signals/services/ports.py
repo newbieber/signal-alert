@@ -6,11 +6,12 @@ services는 이 파일의 인터페이스만 안다. 토스, KIS, 슬랙, FCM, �
 
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
 from signals.domain.accounts.membership import AccessRecord, Member, VerifiedIdentity
-from signals.domain.checking.alert import OutboxAlert, PendingAlert
+from signals.domain.checking.alert import Delivery, OutboxAlert, PendingAlert
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
@@ -55,6 +56,17 @@ class AlertOutbox(Protocol):
 
         다른 릴레이가 잠근 행은 건너뛴다. send가 예외를 던지면 기록하지 않고 예외를 그대로 올린다(다음에 다시 보낸다).
         보낸 뒤 기록 전에 죽으면 다음에 한 번 더 보낸다(at-least-once).
+        """
+
+
+class AlertDeliveries(Protocol):
+    """소비자가 알림 한 건을 정확히 한 번 보낸 것으로 기록하는 저장소 (alerts.sent_at, ADR-0019 소비자)."""
+
+    async def deliver(self, alert_id: int, send: Callable[[OutboxAlert], Awaitable[None]], now: datetime) -> Delivery:
+        """그 알림 행을 잠그고, sent_at이 비어 있을 때만 send를 부른 뒤 sent_at을 적어 커밋한다.
+
+        이미 sent_at이 있으면 send를 부르지 않는다. 같은 메시지를 두 번 읽어도 슬랙에는 한 번 간다(멱등 소비자).
+        send가 예외를 던지면 기록하지 않고 예외를 그대로 올린다.
         """
 
 
@@ -149,3 +161,32 @@ class Notifier(Protocol):
 
     async def send(self, text: str) -> None:
         """실패하면 NotifyError를 던진다."""
+
+
+class QueueError(Exception):
+    """큐에 넣거나 큐에서 읽지 못했을 때 던진다. 큐가 무엇이든(Kafka, 나중에 SQS) 이 예외 하나로 올라온다."""
+
+
+class AlertPublisher(Protocol):
+    """릴레이가 알림 메시지를 넣는 큐. 지금은 Kafka 토픽이다 (ADR-0019)."""
+
+    async def publish(self, message: bytes) -> None:
+        """큐가 받았다고 답할 때까지 기다린다. 답이 없거나 거절하면 QueueError를 던진다."""
+
+
+@dataclass(frozen=True)
+class QueuedMessage:
+    """큐에서 읽은 메시지 하나. handle은 구현체가 ack할 때 쓰는 값이다(Kafka면 오프셋이 든 메시지)."""
+
+    value: bytes | None
+    handle: object
+
+
+class AlertQueue(Protocol):
+    """소비자가 알림 메시지를 읽는 큐."""
+
+    async def receive(self) -> QueuedMessage | None:
+        """잠깐 기다려도 메시지가 없으면 None. 읽지 못하면 QueueError를 던진다."""
+
+    async def ack(self, message: QueuedMessage) -> None:
+        """이 메시지까지 처리했다고 큐에 적는다(Kafka 오프셋 커밋). ack한 메시지는 다시 오지 않는다."""

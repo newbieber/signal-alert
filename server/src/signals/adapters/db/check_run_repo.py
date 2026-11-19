@@ -4,7 +4,9 @@
 - 처음 시작은 바로 INSERT하고, (market, session_date) 유일 제약 위반이면 "이미 있음"으로 본다.
 - 넘겨받기는 조건까지 넣은 UPDATE 한 문장으로 하고, 고친 행 수가 1인 쪽만 맡는다.
 - 끝낼 때는 알림 행 넣기와 상태 고치기를 한 트랜잭션에 한다. 따로 커밋하면 "succeeded인데 알림이 없음"이 생길 수 있다.
-- 릴레이는 SELECT ... FOR UPDATE SKIP LOCKED로 행을 하나씩 잠가 보낸다. 릴레이가 둘이어도 같은 행을 같이 보내지 않는다.
+- 릴레이는 SELECT ... FOR UPDATE SKIP LOCKED로 행을 하나씩 잠가 큐에 넣는다. 릴레이가 둘이어도 같은 행을 같이 넣지 않는다.
+- 소비자는 번호로 그 행을 SELECT ... FOR UPDATE로 잠그고(기다린다), sent_at이 비어 있을 때만 보낸다.
+  같은 메시지를 두 소비자가 동시에 읽어도 뒤에 온 쪽은 앞쪽 커밋을 기다렸다가 sent_at이 찬 것을 본다.
 """
 
 from collections.abc import Awaitable, Callable
@@ -15,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from signals.adapters.db.tables import AlertRow, CheckRunRow, StockRow
-from signals.domain.checking.alert import OutboxAlert, PendingAlert
+from signals.domain.checking.alert import Delivery, OutboxAlert, PendingAlert
 from signals.domain.checking.check_run import FAILED, RUNNING, ClaimedRun
 
 
@@ -110,7 +112,7 @@ async def _stock_ids(session: AsyncSession, symbols: set[str]) -> dict[str, int]
 
 
 class SqlAlchemyAlertOutbox:
-    """AlertOutbox 구현체. 행 하나를 잠근 채로 보내고, 보낸 뒤에 published_at을 적어 커밋한다."""
+    """AlertOutbox·AlertDeliveries 구현체. 릴레이 쪽은 published_at, 소비자 쪽은 sent_at을 적는다."""
 
     def __init__(self, session_factory: async_sessionmaker) -> None:
         self._session_factory = session_factory
@@ -134,3 +136,22 @@ class SqlAlchemyAlertOutbox:
             await session.execute(update(AlertRow).where(AlertRow.id == alert.id).values(published_at=now))
             await session.commit()
             return alert
+
+    async def deliver(self, alert_id: int, send: Callable[[OutboxAlert], Awaitable[None]], now: datetime) -> Delivery:
+        query = (
+            select(AlertRow.id, StockRow.symbol, AlertRow.text, AlertRow.sent_at)
+            .join(StockRow, StockRow.id == AlertRow.stock_id)
+            .where(AlertRow.id == alert_id)
+            # 건너뛰지 않고 기다린다. 앞 소비자가 보내고 커밋하면 sent_at이 찬 행을 보게 된다.
+            .with_for_update(of=AlertRow)
+        )
+        async with self._session_factory() as session:
+            row = (await session.execute(query)).first()
+            if row is None:
+                return Delivery.MISSING
+            if row.sent_at is not None:
+                return Delivery.ALREADY_SENT
+            await send(OutboxAlert(id=row.id, symbol=row.symbol, text=row.text))  # 예외면 되돌린다. sent_at은 빈 채로
+            await session.execute(update(AlertRow).where(AlertRow.id == alert_id).values(sent_at=now))
+            await session.commit()
+            return Delivery.SENT

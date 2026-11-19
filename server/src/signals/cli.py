@@ -2,12 +2,14 @@
 
 매일 검사의 입구는 `--once` 하나다 (ADR-0019). 로컬 스케줄러(`--schedule`)도, 수동 실행·다시 돌리기도 이것을 부른다.
 같은 시장·거래일 검사는 check_runs가 한 번만 진행시킨다.
+알림은 검사 → alerts(outbox) → 릴레이 → Kafka → 소비자(`--consume`) → 슬랙 순서로 간다.
 """
 
 import argparse
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import signal
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
 
 import uvicorn
@@ -24,13 +26,16 @@ from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.market_data import build_market_data, build_stock_list
 from signals.adapters.notify.console import ConsoleNotifier
 from signals.adapters.notify.slack import SlackNotifier
+from signals.adapters.queue.kafka import KafkaAlertPublisher, KafkaAlertQueue, ensure_topic
 from signals.api.app import create_app
 from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
+from signals.services.consumer_service import consume_alerts
 from signals.services.measure_service import execute_measure
+from signals.services.ports import QueueError
 from signals.services.relay_service import relay_alerts
 from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
@@ -54,7 +59,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--relay",
         action="store_true",
-        help="alerts에 남은 안 보낸 알림만 보낸다. --once도 검사가 끝나면 이 일을 한다.",
+        help="alerts에 남은, 큐에 안 넣은 알림만 Kafka에 넣는다. --once도 검사가 끝나면 이 일을 한다.",
+    )
+    parser.add_argument(
+        "--consume",
+        action="store_true",
+        help="소비자. Kafka에서 알림을 읽어 슬랙에 보낸다. 끌 때까지 돈다. API 서버·스케줄러와 따로 띄운다.",
     )
     parser.add_argument(
         "--schedule",
@@ -109,23 +119,72 @@ async def open_database(settings) -> AsyncIterator[async_sessionmaker]:
         await engine.dispose()
 
 
+@contextmanager
+def open_publisher(settings) -> Iterator[KafkaAlertPublisher]:
+    """토픽을 준비하고 넣는 쪽을 준다. 끝나면 남은 메시지를 내보낸다. Kafka에 닿지 않으면 QueueError."""
+    ensure_topic(settings.kafka_bootstrap)
+    publisher = KafkaAlertPublisher(settings.kafka_bootstrap)
+    try:
+        yield publisher
+    finally:
+        publisher.close()
+
+
 async def run_daily_check(settings) -> bool:
-    """매일 검사 한 번 + 릴레이. 검사가 실패로 기록한 시장이 없고 보내기도 실패하지 않았으면 True."""
+    """매일 검사 한 번 + 릴레이. 검사가 실패로 기록한 시장이 없고 큐에 넣기도 실패하지 않았으면 True.
+
+    Kafka가 꺼져 있어도 검사는 돌고 알림은 alerts에 남는다. 큐에 넣기만 실패로 끝나고, 다음 --relay가 넣는다.
+    """
     source = build_market_data(settings)
     async with open_database(settings) as session_factory:
         report = await execute_daily_check(
             SqlAlchemyAlertRequests(session_factory), SqlAlchemyCheckRuns(session_factory), source
         )
-        relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), SlackNotifier(settings.slack_webhook_url))
+        try:
+            with open_publisher(settings) as publisher:
+                relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), publisher)
+        except QueueError as error:
+            log(f"{error}. 알림은 alerts에 남았습니다. Kafka를 켠 뒤 --relay로 넣으세요: docker compose up -d")
+            return False
     return not report.failed_markets and not relayed.failed
 
 
 async def run_relay(settings) -> bool:
     async with open_database(settings) as session_factory:
-        relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), SlackNotifier(settings.slack_webhook_url))
-    if not relayed.sent and not relayed.failed:
-        log("보낼 알림이 없습니다.")
+        with open_publisher(settings) as publisher:
+            relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), publisher)
+    if not relayed.published and not relayed.failed:
+        log("큐에 넣을 알림이 없습니다.")
     return not relayed.failed
+
+
+async def run_consumer(settings) -> None:
+    """끌 때까지 Kafka에서 알림을 읽어 슬랙에 보낸다. Ctrl+C나 SIGTERM으로 끈다.
+
+    끌 때는 소비자 그룹에서 나간다고 알리고(close) 끝낸다. 알리지 않고 죽으면 Kafka는 세션 타임아웃(기본 45초)이
+    지날 때까지 죽은 소비자에게 파티션을 쥐여 두어, 다시 켠 소비자가 그동안 아무것도 못 읽는다(2026-11-19 실측 45초).
+    컨테이너를 내릴 때 오는 신호가 SIGTERM이라 배포 때마다 이 일이 생긴다.
+    """
+    ensure_topic(settings.kafka_bootstrap)
+    queue = KafkaAlertQueue(settings.kafka_bootstrap)
+    stop = asyncio.Event()
+    try:
+        # SIGTERM이면 지금 메시지까지 끝내고 멈춘다. Windows는 이 방식을 지원하지 않아 Ctrl+C로만 끈다.
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
+    except (NotImplementedError, AttributeError):
+        pass
+    try:
+        async with open_database(settings) as session_factory:
+            log(f"소비자 시작. Kafka({settings.kafka_bootstrap})에서 알림을 읽어 슬랙에 보냅니다.")
+            await consume_alerts(
+                queue,
+                SqlAlchemyAlertOutbox(session_factory),
+                SlackNotifier(settings.slack_webhook_url),
+                stop,
+            )
+    finally:
+        queue.close()
+    log("소비자 종료.")
 
 
 async def run_preview(settings) -> None:
@@ -211,6 +270,9 @@ def main(argv: list[str] | None = None) -> None:
     except SchemaOutOfDate as error:
         log(str(error))
         raise SystemExit(1) from None
+    except QueueError as error:
+        log(f"{error}. Kafka가 켜져 있는지 확인하세요: docker compose up -d")
+        raise SystemExit(1) from None
     except DBAPIError as error:
         if not is_connection_failure(error):
             raise
@@ -240,6 +302,12 @@ def run_command(args: argparse.Namespace, settings) -> None:
     if args.relay:
         if not asyncio.run(run_relay(settings)):
             raise SystemExit(1)
+        return
+    if args.consume:
+        try:
+            asyncio.run(run_consumer(settings))
+        except KeyboardInterrupt:
+            log("소비자 종료.")
         return
     if args.schedule:
         try:

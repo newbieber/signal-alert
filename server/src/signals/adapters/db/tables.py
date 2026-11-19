@@ -120,7 +120,8 @@ class CheckRunRow(Base):
 
 
 class AlertRow(Base):
-    """보낼 알림 (outbox, ADR-0019). 검사는 알림을 보내지 않고 이 행을 넣는다. 보내기는 커밋 뒤 릴레이가 한다.
+    """보낼 알림 (outbox, ADR-0019). 검사는 알림을 보내지 않고 이 행을 넣는다.
+    커밋 뒤 릴레이가 번호를 Kafka에 넣고(published_at), 소비자가 읽어 슬랙에 보낸다(sent_at).
 
     check_runs를 succeeded로 고치는 일과 같은 트랜잭션에 넣는다. 따로 커밋하면 그 사이에 죽었을 때
     "succeeded인데 알림 행이 없음"이 되어 알림이 조용히 사라진다.
@@ -143,4 +144,7 @@ class AlertRow(Base):
         BigInteger().with_variant(Integer, "sqlite"), ForeignKey("check_runs.id"), index=True
     )
     fired_at: Mapped[datetime] = mapped_column(UtcDateTime)
-    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)  # 비어 있으면 아직 안 보냄
+    published_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)  # 비어 있으면 아직 큐에 안 넣음
+    # 비어 있으면 아직 슬랙에 안 보냄. 소비자가 번호(PK)로 찾으므로 인덱스는 없다.
+    # 같은 메시지를 두 번 읽어도 이 칸이 차 있으면 다시 보내지 않는다 (멱등 소비자).
+    sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
