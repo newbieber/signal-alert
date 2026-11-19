@@ -20,7 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
-from signals.adapters.db.candle_repo import candle_repositories
+from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_repositories
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
@@ -33,7 +33,7 @@ from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
-from signals.services.candle_service import backfill_daily, collect_daily
+from signals.services.candle_service import backfill_daily, collect_daily, refresh_daily
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
 from signals.services.consumer_service import consume_alerts
 from signals.services.measure_service import execute_measure
@@ -153,8 +153,25 @@ async def run_daily_check(settings) -> bool:
     """
     source = build_market_data(settings)
     async with open_database(settings) as session_factory:
+
+        async def refresh(symbols: list[str], now: datetime) -> set[str]:
+            # 종목을 먼저 다 찾고 세션을 닫는다. 토스를 기다리는 동안 DB 연결을 붙잡지 않는다 (ADR-0020).
+            async with alert_request_repositories(session_factory)() as repository:
+                found = {symbol: await repository.stock_by_symbol(symbol) for symbol in symbols}
+
+            async def find_stock(symbol: str):
+                return found.get(symbol)
+
+            return await refresh_daily(
+                symbols, find_stock, source, candle_repositories(session_factory), now, log, asyncio.sleep
+            )
+
+        # 판정은 수집한 뒤 저장한 일봉으로 한다 (ADR-0023). 미리 보기(--no-notify)는 DB에 쓰지 않으므로 토스를 바로 읽는다.
         report = await execute_daily_check(
-            SqlAlchemyAlertRequests(session_factory), SqlAlchemyCheckRuns(session_factory), source
+            SqlAlchemyAlertRequests(session_factory),
+            SqlAlchemyCheckRuns(session_factory),
+            SqlAlchemyStoredDaily(session_factory),
+            refresh=refresh,
         )
         try:
             with open_publisher(settings) as publisher:

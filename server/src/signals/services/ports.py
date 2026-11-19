@@ -181,6 +181,13 @@ class CandlePage:
     next_before: datetime | None
 
 
+class DailyCandleReader(Protocol):
+    """매일 검사가 판정에 쓸 일봉을 읽는 곳. 매일 검사는 저장한 일봉(daily_candles)을, 미리 보기는 토스를 바로 쓴다."""
+
+    async def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+        """일봉을 오래된 순으로 최근 count개. 실패하면 MarketDataError."""
+
+
 class MarketDataSource(Protocol):
     """일봉 시세 출처. 토큰 발급과 인증은 구현체가 내부에서 처리한다."""
 

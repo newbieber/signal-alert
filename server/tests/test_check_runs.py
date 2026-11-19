@@ -286,3 +286,30 @@ def test_relay_failure_leaves_the_alert_for_the_next_run():
     reports, alerts = _relay_after_check(FakePublisher(failing=True))
     assert reports[0].failed is True and reports[0].published == 0
     assert alerts == [("SOXL", "2026-09-15", False), ("TQQQ", "2026-09-15", False)]
+
+
+def test_stock_whose_candles_were_not_collected_is_not_judged_and_fails_the_market():
+    """수집이 실패해 DB 일봉이 어제까지뿐인 종목을 그대로 판정하면, 오늘 켜진 조건을 못 보고 succeeded로 끝난다."""
+    source = FakeMarketData(first_drop=True)
+    missing = {"TQQQ"}
+    asked: list[tuple[list[str], object]] = []
+
+    async def refresh(symbols, now):
+        asked.append((symbols, now))
+        return set(symbols) - missing
+
+    async def scenario(runs, session_factory):
+        first = await execute_daily_check(Requests("SOXL", "TQQQ"), runs, source, clock=lambda: NOW, refresh=refresh)
+        missing.clear()
+        second = await execute_daily_check(Requests("SOXL", "TQQQ"), runs, source, clock=lambda: NOW, refresh=refresh)
+        return first, second, await _rows(session_factory), await _alerts(session_factory)
+
+    first, second, rows, alerts = _with_runs(scenario)
+
+    assert asked[0] == (["SOXL", "TQQQ"], NOW)
+    assert "TQQQ 일봉 수집 실패, 판정하지 않음" in first.lines
+    assert first.failed_markets == ["US"]
+    assert source.asked == ["SOXL", "SOXL", "TQQQ"]  # 첫 실행에서 TQQQ는 읽지도 않는다
+    assert second.failed_markets == []
+    assert rows == [("US", DAY, SUCCEEDED, True)]
+    assert alerts == [("SOXL", "2026-09-15", False), ("TQQQ", "2026-09-15", False)]

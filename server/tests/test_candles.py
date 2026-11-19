@@ -10,10 +10,11 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from signals.adapters.db.candle_repo import candle_repositories
+from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_repositories
 from signals.adapters.db.tables import DailyCandleRow, StockRow
 from signals.core.database import make_session_factory
 from signals.domain.checking.market import Candle
+from signals.services.ports import MarketDataError
 from tests.databases import database_urls, fresh_engine
 
 NOW = datetime(2026, 11, 19, 7, 0, tzinfo=UTC)
@@ -182,3 +183,24 @@ def test_two_runs_saving_the_same_page_at_once_both_succeed(url):
 
     assert results == [200, 200, 200, 200]
     assert count == 200
+
+
+@pytest.mark.parametrize("url", database_urls())
+def test_stored_daily_reads_the_latest_candles_oldest_first_with_the_same_session_date(url):
+    async def scenario(candles, factory, ids):
+        days = [date(2026, 3, d) for d in (19, 20, 23, 24, 25)]
+        async with candles() as repo:
+            await repo.save_daily(ids["005930"], "KR", [_candle(day, close=1000.0 + day.day) for day in days], NOW)
+            await repo.commit()
+        reader = SqlAlchemyStoredDaily(factory)
+        latest = await reader.fetch_daily("005930", count=3)
+        with pytest.raises(MarketDataError):
+            await reader.fetch_daily("000660")
+        return latest
+
+    latest = _run(url, scenario)
+
+    assert [c.session_date("KR") for c in latest] == [date(2026, 3, 23), date(2026, 3, 24), date(2026, 3, 25)]
+    assert [c.close for c in latest] == [1023.0, 1024.0, 1025.0]
+    assert latest[-1].timestamp == datetime(2026, 3, 24, 15, 0, tzinfo=UTC)  # 서울 0시
+    assert latest[-1].currency == "KRW"

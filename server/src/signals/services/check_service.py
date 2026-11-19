@@ -17,7 +17,7 @@
 미리 보기(execute_check, `signal --once --no-notify`)는 DB에 아무것도 쓰지 않고 알림 본문을 Notifier(터미널)로 바로 낸다.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -37,8 +37,8 @@ from signals.domain.checking.system import System
 from signals.services.ports import (
     AlertRequestSource,
     CheckRunRepository,
+    DailyCandleReader,
     MarketDataError,
-    MarketDataSource,
     Notifier,
     NotifyError,
 )
@@ -66,7 +66,7 @@ async def run_once(
     requests: tuple[AlertRequest, ...],
     now: datetime,
     write: Callable[[str], None],
-    source: MarketDataSource,
+    source: DailyCandleReader,
     systems: tuple[System, ...] | None = None,
 ) -> CheckReport:
     report = CheckReport()
@@ -133,7 +133,7 @@ def _check_one(
 
 async def execute_check(
     alert_requests: AlertRequestSource,
-    source: MarketDataSource,
+    source: DailyCandleReader,
     notifier: Notifier,
 ) -> list[str]:
     """DB에 쓰지 않고 한 번 검사해 알림 본문을 notifier로 바로 낸다. 미리 보기(--no-notify)용이다."""
@@ -169,10 +169,15 @@ def by_market(requests: tuple[AlertRequest, ...]) -> dict[str, tuple[AlertReques
 async def execute_daily_check(
     alert_requests: AlertRequestSource,
     check_runs: CheckRunRepository,
-    source: MarketDataSource,
+    source: DailyCandleReader,
     clock: Callable[[], datetime] = lambda: datetime.now(SEOUL),
+    refresh: Callable[[list[str], datetime], Awaitable[set[str]]] | None = None,
 ) -> DailyCheckReport:
     """매일 검사. 시장마다 그 시장의 마지막으로 끝난 거래일 실행을 잡고, 잡은 시장만 검사한다.
+
+    refresh가 있으면 실행을 잡은 뒤 먼저 그 시장 종목의 일봉을 수집하고(daily_candles), source는 저장한 일봉을 읽는다.
+    수집하지 못한 종목은 판정하지 않고 시세 실패로 센다. 어제까지의 봉으로 판정하면 오늘 켜진 조건을 못 보고
+    succeeded로 끝나 다시 돌리지도 않는다. 실패로 남기면 다시 돌릴 때 수집부터 다시 한다.
 
     끝나면 보낼 알림(alerts)과 실행 상태를 한 트랜잭션에 저장한다(check_runs.complete).
     실패(failed)로 남기는 경우: 예외가 났을 때(알림 없이 기록하고 다시 올린다), 종목 하나라도 시세를 받지 못했을 때.
@@ -197,7 +202,16 @@ async def execute_daily_check(
             continue
         emit(f"{market} {session.isoformat()} 검사 시작")
         try:
+            missed: list[str] = []
+            if refresh is not None:
+                symbols = list(by_symbol(wanted))
+                fresh = await refresh(symbols, started)
+                missed = [symbol for symbol in symbols if symbol not in fresh]
+                for symbol in missed:
+                    emit(f"{symbol} 일봉 수집 실패, 판정하지 않음")
+                wanted = tuple(request for request in wanted if request.symbol in fresh)
             report = await run_once(wanted, started, log, source)
+            report.unfetched = missed + report.unfetched
         except Exception:
             await check_runs.finish(run, FAILED, clock())
             log(f"{market} {session.isoformat()} 검사 실패로 기록. 다시 돌리면 이어서 검사합니다.")

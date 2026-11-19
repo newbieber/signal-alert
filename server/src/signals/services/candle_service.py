@@ -25,7 +25,7 @@
 """
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
 from signals.domain.checking.market import (
@@ -65,6 +65,8 @@ class CandleReport:
     requests: int = 0  # 토스에 보낸 요청 (다시 한 것 포함)
     candles: int = 0  # 넣은 봉 (경계 겹침 포함)
     stopped: bool = False  # 429가 계속돼 실행 전체를 멈췄으면 True
+    # 끝내지 못한 종목: 실패한 종목과, 429로 멈춰 손대지 못한 종목. 매일 검사는 이 종목을 판정하지 않는다.
+    unfinished: list[str] = field(default_factory=list)
 
 
 class _Stop(Exception):
@@ -120,15 +122,17 @@ async def _each(
     stocks: list[StoredStock], one: Callable[[StoredStock, CandleReport], Awaitable[None]], write: Write
 ) -> CandleReport:
     report = CandleReport()
-    for stock in stocks:
+    for index, stock in enumerate(stocks):
         try:
             await one(stock, report)
         except _Stop:
             report.stopped = True
+            report.unfinished += [left.symbol for left in stocks[index:]]
             write(f"{stock.symbol}: 429가 계속돼 멈춤. 다음 실행이 이 종목부터 이어 받는다")
             break
         except MarketDataError as error:
             report.failed += 1
+            report.unfinished.append(stock.symbol)
             write(f"{stock.symbol}: 실패, 다음 종목으로 넘어감: {error}")
     return report
 
@@ -224,3 +228,29 @@ async def _fetch(
             write(f"{symbol}: 429, {wait:g}초 뒤 다시 ({attempt + 1}/{RETRY_LIMIT})")
             await sleep(wait)
     raise AssertionError("unreachable")
+
+
+async def refresh_daily(
+    symbols: list[str],
+    find_stock: Callable[[str], Awaitable[StoredStock | None]],
+    source: MarketDataSource,
+    repositories: CandleRepositoryFactory,
+    now: datetime,
+    write: Write,
+    sleep: Sleep,
+) -> set[str]:
+    """매일 검사 앞단계. 그 종목들의 일봉을 수집하고, 저장한 일봉이 토스만큼 최신이 된 종목을 돌려준다.
+
+    여기 없는 종목은 판정하지 않고 시세 실패로 본다. "DB의 마지막 날짜가 판정할 거래일보다 이전이면 실패"로
+    판단하지 않는 이유: 거래일은 평일로만 계산해서(공휴일 달력 없음) 공휴일마다 실패가 난다.
+    수집이 성공했다면 DB는 토스가 가진 만큼은 최신이다.
+    """
+    stocks: list[StoredStock] = []
+    for symbol in symbols:
+        stock = await find_stock(symbol)
+        if stock is None:
+            write(f"{symbol}: 종목 목록에 없어 일봉을 수집하지 못함")
+            continue
+        stocks.append(stock)
+    report = await collect_daily(stocks, source, repositories, now, write, sleep)
+    return {stock.symbol for stock in stocks} - set(report.unfinished)

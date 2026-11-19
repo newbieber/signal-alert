@@ -9,16 +9,16 @@ upsert 문법은 DB마다 다르다(MySQL `ON DUPLICATE KEY UPDATE`, SQLite `ON 
 
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 
 from sqlalchemy import Table, func, select
 from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow
-from signals.domain.checking.market import Candle
-from signals.services.ports import CandleRepositoryFactory
+from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow, StockRow
+from signals.domain.checking.market import NEW_YORK, SEOUL, Candle, market_of
+from signals.services.ports import CandleRepositoryFactory, MarketDataError
 
 
 class SqlAlchemyCandleRepository:
@@ -96,6 +96,44 @@ async def _upsert(
     else:
         raise NotImplementedError(f"upsert를 만들지 않은 DB: {dialect}")
     await session.execute(statement)
+
+
+class SqlAlchemyStoredDaily:
+    """저장한 일봉을 읽어 Candle로 돌려준다 (DailyCandleReader). 매일 검사가 수집 뒤에 판정할 때 쓴다.
+
+    거래일만 저장하므로 시각은 그 시장의 그날 0시로 되돌린다. 토스 일봉 시각이 이 모양이라
+    Candle.session_date가 저장한 거래일과 같게 나온다.
+    """
+
+    def __init__(self, session_factory: async_sessionmaker) -> None:
+        self._session_factory = session_factory
+
+    async def fetch_daily(self, symbol: str, count: int = 200) -> list[Candle]:
+        market = market_of(symbol)
+        zone = SEOUL if market == "KR" else NEW_YORK
+        query = (
+            select(DailyCandleRow)
+            .join(StockRow, StockRow.id == DailyCandleRow.stock_id)
+            .where(StockRow.symbol == symbol)
+            .order_by(DailyCandleRow.session_date.desc())
+            .limit(count)
+        )
+        async with self._session_factory() as session:
+            rows = list(await session.scalars(query))
+        if not rows:
+            raise MarketDataError(f"저장한 일봉이 없습니다: {symbol} (--backfill 또는 --collect 먼저)")
+        return [
+            Candle(
+                timestamp=datetime.combine(row.session_date, time(), tzinfo=zone).astimezone(UTC),
+                open=float(row.open),
+                high=float(row.high),
+                low=float(row.low),
+                close=float(row.close),
+                volume=row.volume,
+                currency=row.currency,
+            )
+            for row in reversed(rows)
+        ]
 
 
 def candle_repositories(session_factory: async_sessionmaker) -> CandleRepositoryFactory:

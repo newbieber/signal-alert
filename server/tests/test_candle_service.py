@@ -10,7 +10,7 @@ from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow, StockR
 from signals.core.database import make_session_factory
 from signals.domain.checking.market import Candle
 from signals.domain.stocks.listing import StoredStock
-from signals.services.candle_service import FALLBACK_WAITS, RETRY_LIMIT, backfill_daily, collect_daily
+from signals.services.candle_service import FALLBACK_WAITS, RETRY_LIMIT, backfill_daily, collect_daily, refresh_daily
 from signals.services.ports import CandlePage, MarketDataError, RateLimited
 from tests.databases import SQLITE_URL, fresh_engine
 
@@ -333,3 +333,29 @@ def test_collect_cut_by_429_saves_nothing_so_the_next_run_still_sees_the_gap():
     assert after_first[-1] == stored_until  # 최신 쪽도 넣지 않았다
     assert not second.stopped
     assert dates == [d for d in HISTORY if date(2021, 1, 1) <= d <= LAST_DONE]
+
+
+def test_refresh_returns_only_stocks_whose_candles_caught_up():
+    """429로 멈추면 그 종목과 아직 손대지 못한 종목이 빠진다. 종목 목록에 없는 종목도 빠진다."""
+    history = _weekdays(date(2026, 1, 1), date(2026, 11, 19))
+    source = FakeToss(
+        {"005930": history, "000660": history, "035420": history},
+        errors={"000660": [RateLimited("429") for _ in range(RETRY_LIMIT + 1)]},
+    )
+
+    async def scenario(stocks, repos, counts):
+        found = {stock.symbol: stock for stock in stocks}
+
+        async def find_stock(symbol):
+            return found.get(symbol)
+
+        async def sleep(seconds):
+            return None
+
+        return await refresh_daily(
+            ["005930", "000660", "035420", "999999"], find_stock, source, repos, NOW, lambda _: None, sleep
+        )
+
+    fresh = _run(scenario, symbols=("005930", "000660", "035420"))
+
+    assert fresh == {"005930"}
