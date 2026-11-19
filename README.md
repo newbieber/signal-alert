@@ -53,7 +53,7 @@ signal은 보여 주고 알린다. 가르치지 않고, 채점은 첫 버전에�
 
 | 폴더 | 하는 일 | 주소 | 실행 방법 |
 | --- | --- | --- | --- |
-| [server](server/README.md) | API, 일봉 검사, 슬랙 알림, 회원 | <http://127.0.0.1:8010> | `server`에서 `uv run signal` |
+| [server](server/README.md) | API, 일봉 검사, 슬랙 알림, 회원 | <http://127.0.0.1:8010> | `server`에서 `docker compose up -d`(MySQL·Kafka) 뒤 `uv run signal`. 매일 검사는 `--schedule`, 알림 보내기는 `--consume`을 각각 다른 터미널에 |
 | [web](web/README.md) | 브라우저 로그인·개인정보 화면 | <http://127.0.0.1:5173> | `web`에서 `npm run dev` |
 | [app](app/README.md) | 아이폰·안드로이드 화면 | 기기 | `app`에서 `flutter run` |
 

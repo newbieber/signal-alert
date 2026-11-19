@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     subgraph entry["진입점 · 조립 지점"]
-        CLI["cli.py<br/>uv run signal / --once / --schedule / --sync-stocks / --add-alert"]
+        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert"]
         APP["api/app.py<br/>create_app()"]
     end
 
@@ -25,14 +25,16 @@ flowchart TD
         ALERTREQ["alert_request_service.py<br/>알림 요청 넣기·빼기"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10 (로컬 스케줄러 --schedule)"]
-        RELAY["relay_service.py<br/>안 보낸 alerts → Notifier"]
+        RELAY["relay_service.py<br/>큐에 안 넣은 alerts → AlertPublisher"]
+        CONSUMER["consumer_service.py<br/>AlertQueue → sent_at 확인 → Notifier → ack"]
     end
 
     subgraph shapes["services/ports.py — 포트(Protocol)"]
         P1["AlertRequestSource"]
         P6["StockRepository"]
         P7["AlertRequestRepository"]
-        P8["CheckRunRepository · AlertOutbox"]
+        P8["CheckRunRepository · AlertOutbox · AlertDeliveries"]
+        P9["AlertPublisher · AlertQueue"]
         P2["AccountRepository"]
         P3["IdentitySource"]
         P4["MarketDataSource · StockListSource"]
@@ -48,6 +50,7 @@ flowchart TD
         R3["identity/google.py<br/>httpx"]
         R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
         R5["notify/slack.py · console.py (다음 fcm.py)<br/>httpx"]
+        R9["queue/kafka.py (AWS에서는 SQS도 후보)<br/>confluent-kafka"]
     end
 
     subgraph domain["domain — 순수 파이썬"]
@@ -59,7 +62,7 @@ flowchart TD
     CORE["core — Settings, DB 엔진"]
 
     CLI --> APP
-    CLI --> R1 & R4 & R5 & R6 & R7 & R8
+    CLI --> R1 & R4 & R5 & R6 & R7 & R8 & R9
     CLI --> CHECK & SCHED
     CLI --> ALERTREQ
     ALERTREQ --> P7
@@ -71,8 +74,11 @@ flowchart TD
     ROUTER --> ACCOUNT
     ROUTER --> R2
     CHECK --> P1 & P4 & P8
-    RELAY --> P8 & P5
+    RELAY --> P8 & P9
     CLI --> RELAY
+    CONSUMER --> P8 & P9 & P5
+    CLI --> CONSUMER
+    R9 -. 구현 .-> P9
     R8 -. 구현 .-> P8
     MEASURE --> P1 & P4
     STOCK --> P4 & P6
@@ -108,7 +114,10 @@ flowchart TD
 | `AlertRequestSource` | 매일 검사가 볼 알림 요청 (종목·매매법·조건) | `SqlAlchemyAlertRequests` (`alert_requests`) | 회원 칸이 붙은 테이블 (4~6단계) | — |
 | `AlertRequestRepository` | 알림 요청 넣기·빼기, commit | `SqlAlchemyAlertRequestRepository` | — | — |
 | `CheckRunRepository` | 매일 검사 실행 잡기(`claim`)·끝내기(`finish`, 알림과 같이 `complete`). 같은 시장·거래일은 한 번만 | `SqlAlchemyCheckRuns` (`check_runs`, `alerts`) | — | — (못 잡으면 `None`) |
-| `AlertOutbox` | 안 보낸 알림 하나를 잠그고 보낸 뒤 기록 (`publish_next`) | `SqlAlchemyAlertOutbox` (`alerts`) | Kafka 발행 | 보내기 예외를 그대로 올림 |
+| `AlertOutbox` | 큐에 안 넣은 알림 하나를 잠그고 넣은 뒤 `published_at` 기록 (`publish_next`) | `SqlAlchemyAlertOutbox` (`alerts`) | — | 넣기 예외를 그대로 올림 |
+| `AlertDeliveries` | 번호로 알림을 잠그고 `sent_at`이 빌 때만 보낸 뒤 기록 (`deliver`) | `SqlAlchemyAlertOutbox` (`alerts`) | — | 보내기 예외를 그대로 올림 |
+| `AlertPublisher` | 알림 메시지를 큐에 넣고 받았다는 답까지 기다림 | `KafkaAlertPublisher` | SQS (9주차에 정함) | `QueueError` |
+| `AlertQueue` | 큐에서 메시지 하나 읽기·ack(오프셋 커밋) | `KafkaAlertQueue` | SQS (9주차에 정함) | `QueueError` |
 | `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
 | `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `AccountRepository` | 회원·세션·접속기록, commit | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
@@ -143,7 +152,7 @@ sequenceDiagram
     API-->>App: MemberResponse (JSON)
 ```
 
-### 매일 검사: 스케줄러 → `--once` → `check_runs` → `alerts` → 릴레이
+### 매일 검사: 스케줄러 → `--once` → `check_runs` → `alerts` → 릴레이 → Kafka → 소비자
 
 ```mermaid
 sequenceDiagram
@@ -155,7 +164,9 @@ sequenceDiagram
     participant Src as MarketDataSource
     participant Dom as domain/checking
     participant Box as AlertOutbox (릴레이)
-    participant Ntf as Notifier
+    participant Q as Kafka signal.alerts
+    participant Con as 소비자 (--consume)
+    participant Ntf as Notifier (슬랙)
 
     Clock->>CLI: 07:10 한국시간 (수동 실행·다시 돌리기도 같은 입구)
     CLI->>Svc: execute_daily_check(alert_requests, check_runs, source, notifier)
@@ -178,19 +189,28 @@ sequenceDiagram
     end
     CLI->>Box: relay_alerts
     loop published_at이 빈 행마다 (FOR UPDATE SKIP LOCKED)
-        Box->>Ntf: await send(글)
+        Box->>Q: {"alert_id": N} (acks=all, 받았다는 답까지 기다림)
         Box->>Box: published_at 기록 → 커밋
     end
-    CLI-->>Clock: 실패한 시장이나 보내기 실패가 있으면 exit 1
+    CLI-->>Clock: 실패한 시장이나 큐 넣기 실패가 있으면 exit 1
+    loop 따로 떠 있는 프로세스, 메시지마다
+        Con->>Q: poll
+        Q-->>Con: {"alert_id": N}
+        Con->>Con: alerts N을 FOR UPDATE로 잠금. sent_at이 차 있으면 건너뜀
+        Con->>Ntf: await send(글) (실패하면 같은 메시지를 기다렸다 다시)
+        Con->>Con: sent_at 기록 → 커밋
+        Con->>Q: 오프셋 커밋 (맨 뒤)
+    end
 ```
 
 - 판단은 DB가 한다. 처음 시작은 `(market, session_date)` 유일 제약에 걸리면 진 것이고, 넘겨받기는 조건까지 넣은 UPDATE 한 문장의 고친 행 수가 1이면 이긴 것이다. SELECT로 먼저 보지 않는다 (동시에 보면 둘 다 "없음"을 본다).
 - failed: 예외가 났거나 종목 하나라도 시세를 못 받았을 때. 다시 돌리면 못 받은 종목만 새 알림이 생긴다. 이미 넣은 알림은 `alerts`의 중복 막기 키 `(stock_id, method, condition, dedupe_key)`가 막는다.
-- 검사는 알림을 보내지 않는다. `alerts`에 넣는 것이 "보낼 일을 적는 것"이고, 커밋 뒤 릴레이가 보낸다. 그래서 "succeeded인데 알림이 없음"이나 "보냈는데 기록이 없음"이 DB 안에서 생기지 않는다. 릴레이는 보낸 뒤 기록 전에 죽으면 한 번 더 보낸다(at-least-once).
+- 검사는 알림을 보내지 않는다. `alerts`에 넣는 것이 "보낼 일을 적는 것"이고, 커밋 뒤 릴레이가 큐에 넣는다. 그래서 "succeeded인데 알림이 없음"이나 "큐에는 있는데 기록이 없음"이 DB 안에서 생기지 않는다. 릴레이는 넣은 뒤 기록 전에 죽으면 한 번 더 넣는다(at-least-once).
+- 소비자는 오프셋을 맨 뒤에 커밋한다. 같은 메시지를 다시 읽는 일은 생기지만 `sent_at`이 막아서, 슬랙에 한 번 더 가는 건 "보낸 뒤 `sent_at` 기록 전"에 죽었을 때뿐이다. 메시지에는 번호만 담고 글은 보내기 직전에 DB에서 읽는다 (ADR-0019 "만든 것 (2026-11-19)").
 - 끝낼 때는 `started_at`이 내가 적은 값일 때만 고친다. 오래 걸려 다른 실행이 넘겨받았으면 그쪽 기록을 덮지 않는다.
 - `--once --no-notify`는 미리 보기라서 DB에 쓰지 않고 알림 본문을 터미널에 바로 낸다(`execute_check`).
 
-API 서버는 검사를 돌리지 않는다(2026-11-18, ADR-0019). 예전에는 API 서버 lifespan의 일정 루프가 07:10에 Taskiq `InMemoryBroker`(같은 프로세스 함수 호출)로 검사를 돌렸고, 서버가 2대면 검사도 두 번 돌았다. `POST /checks`도 같이 없앴다. 배치 입구를 `--once` 하나로 두려는 것이다. 다음은 릴레이가 보내는 곳을 Kafka로 바꾸고 소비자가 슬랙에 보내는 것이다.
+API 서버는 검사를 돌리지 않는다(2026-11-18, ADR-0019). 예전에는 API 서버 lifespan의 일정 루프가 07:10에 Taskiq `InMemoryBroker`(같은 프로세스 함수 호출)로 검사를 돌렸고, 서버가 2대면 검사도 두 번 돌았다. `POST /checks`도 같이 없앴다. 배치 입구를 `--once` 하나로 두려는 것이다. 2026-11-19에 릴레이가 보내는 곳을 Kafka로 바꾸고 소비자(`--consume`)가 슬랙에 보내게 했다. 로컬에서 띄우는 프로세스는 API 서버, 스케줄러, 소비자 셋이다.
 
 `await fetch_daily`로 기다리는 동안 이벤트 루프가 비어 있으므로, 같은 프로세스에서 CPU를 쓰지 않는 다른 일은 막히지 않는다. 이제 검사는 API 서버와 다른 프로세스라서, 검사가 오래 걸려도 `GET /v1/accounts/me`에는 영향이 없다.
 
@@ -253,7 +273,7 @@ sequenceDiagram
 
 ## 6. 아직 정하지 않은 것
 
-ADR-0002 "다시 볼 때"의 두 가지는 정했다. 저장은 개발 DB MySQL([ADR-0017](../../docs/adr/0017-mysql-for-development.md)) + Alembic(2026-11-18), 작업 실행은 배치 분리 + Outbox + Kafka([ADR-0019](../../docs/adr/0019-batch-outbox-kafka.md), 2-1단계에서 만드는 중)다. 배치 분리와 `check_runs`, Taskiq 걷어 내기, `alerts` outbox와 릴레이는 2026-11-18에 했다. Kafka와 소비자가 남았다.
+ADR-0002 "다시 볼 때"의 두 가지는 정했다. 저장은 개발 DB MySQL([ADR-0017](../../docs/adr/0017-mysql-for-development.md)) + Alembic(2026-11-18), 작업 실행은 배치 분리 + Outbox + Kafka([ADR-0019](../../docs/adr/0019-batch-outbox-kafka.md))다. 배치 분리와 `check_runs`, Taskiq 걷어 내기, `alerts` outbox와 릴레이는 2026-11-18에, Kafka와 소비자는 2026-11-19에 했다.
 
 남은 것:
 

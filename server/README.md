@@ -55,7 +55,7 @@
 | 프레임워크 | FastAPI. 비동기로 포트를 열고, `/docs`에 API 문서를 만들어 준다. |
 | 검증 | Pydantic v2. 환경 변수와 HTTP 응답을 검증한다. |
 | 저장 | SQLAlchemy 2.0 비동기. 개발 DB는 Docker MySQL 8.4(`aiomysql`), 테스트는 SQLite 메모리 DB ([ADR-0017](../docs/adr/0017-mysql-for-development.md)). |
-| 작업 | 매일 검사는 API 서버 밖의 배치 입구 `--once` 하나다. 로컬은 `--schedule` 프로세스가 07:10에 부르고, 같은 시장·거래일은 `check_runs`가 한 번만 진행시킨다. 검사는 알림을 보내지 않고 `alerts`(outbox)에 넣고, 릴레이가 보낸다 ([ADR-0019](../docs/adr/0019-batch-outbox-kafka.md)). Taskiq는 2026-11-18에 걷어 냈다. |
+| 작업 | 매일 검사는 API 서버 밖의 배치 입구 `--once` 하나다. 로컬은 `--schedule` 프로세스가 07:10에 부르고, 같은 시장·거래일은 `check_runs`가 한 번만 진행시킨다. 검사는 알림을 보내지 않고 `alerts`(outbox)에 넣고, 릴레이가 Kafka에 넣고, 소비자(`--consume`)가 슬랙에 보낸다 ([ADR-0019](../docs/adr/0019-batch-outbox-kafka.md)). Taskiq는 2026-11-18에 걷어 냈다. |
 | 외부 HTTP | httpx 비동기. 토스, 슬랙, 구글 모두 같다. 어댑터가 `http` 인자로 클라이언트를 주입받으므로 테스트에서는 가짜 클라이언트를 넣는다. |
 | 의존성 | FastAPI `Depends`. 세션은 요청마다 열고 닫는다. |
 | 포맷·린트 | ruff. 설정은 `pyproject.toml`의 `[tool.ruff]`, 규칙은 [컨벤션](../docs/conventions.md) ([ADR-0008](../docs/adr/0008-conventions.md)). |
@@ -70,9 +70,9 @@
 | --- | --- | --- |
 | 설정 | `core` | 환경 변수, DB 엔진. |
 | 도메인 | `domain` | 봉, 지표, 매매법, 로그인 버튼 순서. FastAPI와 SQLAlchemy에 의존하지 않는다. 매매법은 바꿀 수 있는 수치와 조건을 선언하고, 판정 결과를 구조화된 데이터(`Evaluation`)로 돌려준다. 문장 템플릿(지표 읽기 `Indicator.reading`, 조건 설명 `Condition.detail`)도 매매법이 선언하고, `checking/report.py`는 거기에 숫자를 채운 뒤 종목·날짜·종가만 붙인다. 그래서 매매법이 늘어도 report.py는 고치지 않는다. |
-| 포트 | `services/ports.py` | 포트(Protocol) 일곱 개. `AlertRequestSource`, `StockRepository`, `AccountRepository`, `IdentitySource`, `MarketDataSource`, `StockListSource`, `Notifier`. |
-| 어댑터 | `adapters` | 포트의 구현체. `db/`(SQLAlchemy 저장소·테이블, 알림 요청 포함), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
-| 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내며, 매일 정해진 시각에 작업을 넣는다. 저장소와 외부 시스템은 `ports.py`의 포트로만 다룬다. 어떤 구현체를 쓸지는 `create_app`·`cli`·`tasks`가 정해서 주입한다. services의 import는 테스트가 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. |
+| 포트 | `services/ports.py` | 포트(Protocol). 목록과 구현체 짝은 [아키텍처 2절](docs/architecture.md#2-포트와-구현체의-짝). |
+| 어댑터 | `adapters` | 포트의 구현체. `db/`(SQLAlchemy 저장소·테이블, 알림 요청 포함), `market_data/`(토스), `identity/`(구글), `notify/`(슬랙·터미널), `queue/`(Kafka) ([ADR-0020](../docs/adr/0020-adapters-and-ports.md)). |
+| 서비스 | `services` | 종목을 읽어 검사하고 알림을 보내며, 매일 정해진 시각에 작업을 넣는다. 저장소와 외부 시스템은 `ports.py`의 포트로만 다룬다. 어떤 구현체를 쓸지는 `create_app`·`cli`가 정해서 주입한다. services의 import는 테스트가 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. |
 | API | `api/v1` | HTTP 응답 형식과 경로. |
 
 `domain/checking`의 그룹 순서는 `breakout`, `chart`, `structure`, `scale`, `quant`, `wave`, `macro`이고, 트레이더 한 명당 파일이 하나다. 실제 계산이 들어 있는 파일은 `chart/fujimoto.py`뿐이며, 이 파일이 수치 기본값(RSI 14·30·70, MACD 12·26·9, 일목 9·26·52)과 조건 다섯 개를 선언한다. 지금은 모든 검사가 기본값으로 돈다. 실적·자산으로 종목을 고르는 가치 공식은 여기에 없다. 서버와 배치는 `cli.py`가 띄운다.
@@ -86,10 +86,19 @@
 먼저 개발 DB(MySQL)를 띄운다. Docker Desktop이 켜져 있어야 한다.
 
 ```
-docker compose up -d     # MySQL 8.4, 127.0.0.1:3307. 처음 한 번은 준비에 30초쯤 걸린다
-docker compose ps        # STATUS가 healthy면 준비됨
-docker compose down      # 끌 때. 데이터는 볼륨 mysql-data에 남는다
+docker compose up -d     # MySQL 8.4(127.0.0.1:3307) + Kafka 4.1(127.0.0.1:9094). 처음 한 번은 준비에 30초쯤 걸린다
+docker compose ps        # mysql STATUS가 healthy면 준비됨
+docker compose down      # 끌 때. 데이터는 볼륨 mysql-data·kafka-data에 남는다
 ```
+
+Kafka는 알림 큐다. 릴레이가 알림 번호를 토픽 `signal.alerts`에 넣고 소비자가 읽어 슬랙에 보낸다. 토픽은 릴레이·소비자가 시작할 때 없으면 만든다. agent-lab의 Kafka가 9092를 쓰므로 signal은 9094다(`.env`의 `KAFKA_PORT`, `SIGNAL_KAFKA_BOOTSTRAP`). 확인 명령(공통):
+
+```
+docker exec signal-kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server 127.0.0.1:9094 --topic signal.alerts
+docker exec signal-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server 127.0.0.1:9094 --describe --group signal-alert-sender
+```
+
+첫 줄은 토픽에 쌓인 메시지 수, 둘째 줄은 소비자가 어디까지 읽었는지(`CURRENT-OFFSET`)와 남은 수(`LAG`)다.
 
 그다음 테이블을 만든다. 서버는 테이블을 만들지 않는다. 테이블을 만들고 바꾸는 일은 Alembic 마이그레이션(`migrations/versions/`)만 한다 (conventions 12-4).
 
@@ -109,8 +118,9 @@ DB 주소는 서버와 같은 `.env`의 `SIGNAL_DATABASE_URL`을 읽는다. `ale
 uv sync
 uv run signal                      # API 서버 (검사는 돌리지 않음)
 uv run signal --schedule           # 로컬 스케줄러: 매일 07:10에 --once와 같은 검사
+uv run signal --consume            # 소비자: Kafka에서 알림을 읽어 슬랙에 보냄 (따로 띄워 둠, Ctrl+C로 끔)
 uv run signal --once               # 매일 검사 지금 한 번 (이미 돌았으면 건너뜀) + 릴레이
-uv run signal --relay              # alerts에 남은 안 보낸 알림만 보냄
+uv run signal --relay              # alerts에 남은, 큐에 안 넣은 알림만 Kafka에 넣음
 uv run signal --once --no-notify   # 미리 보기: 슬랙에 보내지 않고 터미널에만, 실행 기록도 안 남김
 uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 뒤 5·10·20일 수익률·적중률 표
 uv run signal --measure --horizons 3,7
@@ -129,7 +139,7 @@ curl http://127.0.0.1:8010/
 
 `GET /`는 알림 요청이 있는 종목 목록과 다음 검사 시각을 돌려준다. 검사를 HTTP로 돌리던 `POST /checks`는 배치 입구를 `--once` 하나로 두려고 없앴다(2026-11-18).
 
-`--once`는 시장(KR·US)마다 그 시장의 마지막으로 끝난 거래일 실행을 `check_runs`에 먼저 잡고, 잡은 시장만 검사한다. 같은 날 이미 성공했거나 다른 실행이 돌고 있으면 "이미 시작됐거나 끝났습니다. 건너뜁니다."를 남기고 정상 종료한다. 처음 켜진 조건은 바로 보내지 않고 `alerts`에 넣는다. 실행 상태와 같은 트랜잭션이라 "검사는 끝났는데 알림이 없음"이 생기지 않는다. 검사가 끝나면 릴레이가 안 보낸 알림을 슬랙에 보내고 `published_at`을 적는다. 슬랙이 실패하면 알림은 남고 다음 `--once`나 `--relay`가 보낸다. 실패(예외, 또는 종목 하나라도 시세를 못 받음)는 `failed`로 남고 exit 1로 끝나며, 다시 `--once`를 돌리면 이어서 검사한다. 이미 넣은 알림은 중복 막기 키 `(stock_id, method, condition, 거래일)`가 막아 두 번 생기지 않는다. 30분 넘게 `running`인 행은 죽은 실행으로 보고 넘겨받는다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 출력하는 미리 보기라서 DB에 아무것도 쓰지 않는다 (조건을 고치면서 여러 번 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려서 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 출력한다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가로 계산한다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하려고 만든 개발용 기능이다. 포트는 `SIGNAL_PORT`로 정한다(기본 8010).
+`--once`는 시장(KR·US)마다 그 시장의 마지막으로 끝난 거래일 실행을 `check_runs`에 먼저 잡고, 잡은 시장만 검사한다. 같은 날 이미 성공했거나 다른 실행이 돌고 있으면 "이미 시작됐거나 끝났습니다. 건너뜁니다."를 남기고 정상 종료한다. 처음 켜진 조건은 바로 보내지 않고 `alerts`에 넣는다. 실행 상태와 같은 트랜잭션이라 "검사는 끝났는데 알림이 없음"이 생기지 않는다. 검사가 끝나면 릴레이가 큐에 안 넣은 알림의 번호를 Kafka에 넣고 `published_at`을 적는다. Kafka가 꺼져 있으면 알림은 남고 다음 `--once`나 `--relay`가 넣는다. 슬랙에 보내는 일은 따로 떠 있는 `--consume`이 하고 `sent_at`을 적는다. 소비자가 꺼져 있던 동안 쌓인 알림은 켜면 차례대로 보낸다. 같은 메시지를 다시 읽어도 `sent_at`이 차 있으면 보내지 않는다. 실패(예외, 또는 종목 하나라도 시세를 못 받음)는 `failed`로 남고 exit 1로 끝나며, 다시 `--once`를 돌리면 이어서 검사한다. 이미 넣은 알림은 중복 막기 키 `(stock_id, method, condition, 거래일)`가 막아 두 번 생기지 않는다. 30분 넘게 `running`인 행은 죽은 실행으로 보고 넘겨받는다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 출력하는 미리 보기라서 DB에 아무것도 쓰지 않는다 (조건을 고치면서 여러 번 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려서 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 출력한다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가로 계산한다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하려고 만든 개발용 기능이다. 포트는 `SIGNAL_PORT`로 정한다(기본 8010).
 
 키와 웹훅 URL은 `.env`에만 둔다. `.env.example`을 복사해서 값을 채우면 되고, `.env`는 깃에 올라가지 않는다.
 
@@ -140,6 +150,7 @@ TOSSINVEST_CLIENT_ID=
 TOSSINVEST_CLIENT_SECRET=
 SIGNAL_PORT=8010
 SIGNAL_DATABASE_URL=mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal?charset=utf8mb4
+SIGNAL_KAFKA_BOOTSTRAP=127.0.0.1:9094
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=
