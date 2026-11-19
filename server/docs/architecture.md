@@ -161,7 +161,7 @@ sequenceDiagram
     participant Svc as execute_daily_check
     participant Runs as CheckRunRepository
     participant Req as AlertRequestSource
-    participant Src as MarketDataSource
+    participant Src as 일봉 (수집: 토스 → daily_candles, 읽기: daily_candles)
     participant Dom as domain/checking
     participant Box as AlertOutbox (릴레이)
     participant Q as Kafka signal.alerts
@@ -169,7 +169,7 @@ sequenceDiagram
     participant Ntf as Notifier (슬랙)
 
     Clock->>CLI: 07:10 한국시간 (수동 실행·다시 돌리기도 같은 입구)
-    CLI->>Svc: execute_daily_check(alert_requests, check_runs, source, notifier)
+    CLI->>Svc: execute_daily_check(alert_requests, check_runs, 저장한 일봉, refresh)
     Svc->>Req: list_requests()
     Req-->>Svc: AlertRequest[] (stocks 전체가 아니라 요청한 종목만, ADR-0022)
     loop 시장마다 (KR, US)
@@ -178,8 +178,10 @@ sequenceDiagram
             Runs-->>Svc: None → "이미 시작됐거나 끝났습니다" 건너뜀 (정상)
         else 잡음 (새 행 INSERT · failed나 30분 넘은 running을 조건부 UPDATE)
             Runs-->>Svc: ClaimedRun
-            loop 그 시장의 종목마다 (시세는 종목마다 한 번)
-                Svc->>Src: await fetch_daily(symbol)
+            Svc->>Src: refresh(그 시장 종목) — 토스에서 받아 daily_candles에 upsert (가장 최신 거래일과 겹칠 때까지, ADR-0023)
+            Src-->>Svc: 토스만큼 최신이 된 종목들 (못 받은 종목은 판정 안 함 → 시세 실패)
+            loop 수집된 종목마다
+                Svc->>Src: await fetch_daily(symbol) — 저장한 일봉에서 읽음
                 Src-->>Svc: Candle[] 또는 MarketDataError
                 Svc->>Dom: completed_candles → System.check → Evaluation
                 Dom-->>Svc: 처음 켜진 조건마다 PendingAlert (보내지 않음)
