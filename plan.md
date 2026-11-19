@@ -164,7 +164,7 @@ signal이 하는 일은 두 가지다. 가르치지는 않고, 채점도 첫 버
 1. 앱 틀: 하단 탭 세 개, 홈 자리, 설정 탭, 첫 실행 안내.
 2. 종목 검색 (`GET /v1/symbols?q=`, `stocks` 범위, [ADR-0022](docs/adr/0022-stock-list-and-alert-requests.md)).
    - 2-1. 배치·알림 기반 ([ADR-0019](docs/adr/0019-batch-outbox-kafka.md)): Alembic → 매일 검사를 API 서버에서 떼어 낸 배치로(`check_runs`로 한 번만 시작) → `alerts` outbox → 릴레이 → Kafka → 소비자(지금은 슬랙). 3단계 `daily_candles` 전에 끝낸다. 2026-11-18: Alembic, 배치 분리(`--once`·`--schedule`)와 `check_runs`, `alerts` outbox와 릴레이(`--relay`)까지 됨. 2026-11-19: Kafka(9094)와 소비자(`--consume`, `sent_at`)까지 됨 → 2-1단계 끝. 다음은 3단계 종목 상세·차트(`daily_candles`).
-3. 종목 상세와 차트 (요구사항 1). 받은 일봉을 `daily_candles`에 5년치 저장한다. 토스 일봉 API는 한 번에 최대 200봉을 최신순으로 주고, 그 이전 구간은 `nextBefore` 커서로 받는다 (5년 ≈ 종목당 7번). 2026-11-19: `daily_candles`·`candle_backfills` 테이블, upsert 저장소(MySQL로도 테스트), 백필(`--backfill`, 이어 받기, 429면 전체 멈춤), 매일 수집(`--collect`, 가장 최신 거래일과 겹칠 때까지), 매일 검사가 수집한 뒤 DB에서 읽어 판정(수집 실패 종목은 판정 안 함 → failed)까지 됨 ([ADR-0023](docs/adr/0023-daily-candles-and-backfill.md)). 실제 토스 호출은 Windows에서 확인. 다음은 차트 API → 앱 화면.
+3. 종목 상세와 차트 (요구사항 1). 받은 일봉을 `daily_candles`에 5년치 저장한다. 토스 일봉 API는 한 번에 최대 200봉을 최신순으로 주고, 그 이전 구간은 `nextBefore` 커서로 받는다 (5년 ≈ 종목당 7번). 2026-11-19: `daily_candles`·`candle_backfills` 테이블, upsert 저장소(MySQL로도 테스트), 백필(`--backfill`, 이어 받기, 429면 전체 멈춤), 매일 수집(`--collect`, 가장 최신 거래일과 겹칠 때까지), 매일 검사가 수집한 뒤 DB에서 읽어 판정(수집 실패 종목은 판정 안 함 → failed)까지 됨, 차트 API `GET /v1/symbols/{symbol}/chart`(저장한 일봉만, `before`로 쪽 단위, 처음 여는 종목만 토스 1번)까지 됨 ([ADR-0023](docs/adr/0023-daily-candles-and-backfill.md)). 실제 토스 호출은 Windows에서 확인. 다음은 앱 종목 상세·차트 화면(차트 라이브러리 고르기 ADR).
 4. 매매법 수치와 알림 조건 저장 (요구사항 2).
 5. 즐겨찾기와 매매법 적용 (요구사항 3). 종목 상세의 ☆와 홈 목록.
 6. 매일 검사를 회원×종목×매매법×조건 단위로 바꾼다. 지금은 모두를 같은 조건으로 검사한다.
