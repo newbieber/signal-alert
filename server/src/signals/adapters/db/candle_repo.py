@@ -1,0 +1,105 @@
+"""저장한 봉(daily_candles)과 백필 완료 기록(candle_backfills) 저장소 (ADR-0023).
+
+덮어쓰기(upsert)는 SELECT로 먼저 보지 않고 SQL 한 문장으로 DB에 맡긴다. 먼저 보고 넣으면 두 실행이 같은 봉을 동시에 넣을 때
+둘 다 "없음"을 보고 INSERT해서 나중 쪽이 기본키에 막혀 실패한다. 한 문장이면 DB가 하나씩 처리해 둘 다 성공한다.
+
+upsert 문법은 DB마다 다르다(MySQL `ON DUPLICATE KEY UPDATE`, SQLite `ON CONFLICT DO UPDATE`). 갈리는 곳은 `_upsert` 하나다.
+테스트는 SQLite로 돌지만 MySQL 문장도 같은 테스트로 확인한다 (`SIGNAL_TEST_MYSQL_URL`, tests/databases.py).
+"""
+
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import Table, func, select
+from sqlalchemy.dialects import mysql, sqlite
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow
+from signals.domain.checking.market import Candle
+from signals.services.ports import CandleRepositoryFactory
+
+
+class SqlAlchemyCandleRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def save_daily(self, stock_id: int, market: str, candles: list[Candle], now: datetime) -> int:
+        if not candles:
+            return 0
+        rows = [
+            {
+                "stock_id": stock_id,
+                "session_date": candle.session_date(market),
+                # 도메인은 float로 계산한다. repr 그대로 Decimal로 옮겨 이진 실수 오차(71600.0000000001)를 끌고 오지 않는다.
+                "open": Decimal(str(candle.open)),
+                "high": Decimal(str(candle.high)),
+                "low": Decimal(str(candle.low)),
+                "close": Decimal(str(candle.close)),
+                "volume": candle.volume,
+                "currency": candle.currency,
+                "updated_at": now,
+            }
+            for candle in candles
+        ]
+        await _upsert(
+            self._session,
+            DailyCandleRow.__table__,
+            rows,
+            keys=("stock_id", "session_date"),
+            update=("open", "high", "low", "close", "volume", "currency", "updated_at"),
+        )
+        return len(rows)
+
+    async def oldest_session_date(self, stock_id: int) -> date | None:
+        query = select(func.min(DailyCandleRow.session_date)).where(DailyCandleRow.stock_id == stock_id)
+        return await self._session.scalar(query)
+
+    async def is_backfilled(self, stock_id: int, interval: str) -> bool:
+        query = select(CandleBackfillRow.stock_id).where(
+            CandleBackfillRow.stock_id == stock_id, CandleBackfillRow.interval == interval
+        )
+        return await self._session.scalar(query) is not None
+
+    async def mark_backfilled(self, stock_id: int, interval: str, now: datetime) -> None:
+        await _upsert(
+            self._session,
+            CandleBackfillRow.__table__,
+            [{"stock_id": stock_id, "interval": interval, "completed_at": now}],
+            keys=("stock_id", "interval"),
+            update=("completed_at",),
+        )
+
+    async def commit(self) -> None:
+        await self._session.commit()
+
+
+async def _upsert(
+    session: AsyncSession, table: Table, rows: list[dict], keys: Sequence[str], update: Sequence[str]
+) -> None:
+    """있으면 update 칸을 고치고 없으면 넣는다. 문장 하나로 여러 행을 보낸다."""
+    dialect = session.bind.dialect.name
+    if dialect == "mysql":
+        statement = mysql.insert(table).values(rows)
+        # MySQL은 충돌한 키를 고르지 않는다. 기본키·유일 제약 어느 것에 걸려도 고친다. 이 테이블들은 기본키 하나뿐이다.
+        statement = statement.on_duplicate_key_update({column: statement.inserted[column] for column in update})
+    elif dialect == "sqlite":
+        statement = sqlite.insert(table).values(rows)
+        statement = statement.on_conflict_do_update(
+            index_elements=list(keys), set_={column: statement.excluded[column] for column in update}
+        )
+    else:
+        raise NotImplementedError(f"upsert를 만들지 않은 DB: {dialect}")
+    await session.execute(statement)
+
+
+def candle_repositories(session_factory: async_sessionmaker) -> CandleRepositoryFactory:
+    """services에 주입할 CandleRepositoryFactory. 열 때마다 새 세션을 만들고, 닫을 때 세션도 함께 닫는다."""
+
+    @asynccontextmanager
+    async def open_repository() -> AsyncIterator[SqlAlchemyCandleRepository]:
+        async with session_factory() as session:
+            yield SqlAlchemyCandleRepository(session)
+
+    return open_repository

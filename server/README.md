@@ -127,6 +127,8 @@ uv run signal --measure --horizons 3,7
 uv run signal --sync-stocks        # 거래소별 상장 종목 목록을 받아 stocks 테이블을 새로 맞춤
 uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stocks에 있어야 함)
 uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
+uv run signal --backfill            # 알림 요청 종목의 일봉 5년치를 daily_candles에 채움 (끊기면 다시 돌리면 이어 받음)
+uv run signal --backfill 005930    # 이 종목만
 ```
 
 인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. API 서버는 검사를 돌리지 않는다. 서버를 여러 대 띄워도 검사가 여러 번 돌지 않게 하려는 것이다. 매일 검사는 `--schedule`을 다른 터미널에 따로 띄우면 미국 정규장이 끝난 뒤인 매일 07:10(한국 시간)에 돈다. 이 시각은 시장 규칙이라서 설정값으로 빼지 않고 `services/schedule.py`의 `CHECK_AT` 상수로 두었다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C를 누른다.
@@ -167,6 +169,7 @@ SIGNAL_PRIVACY_CONTACT=
 | 무엇 | 어디 | 누가 쓰나 |
 | --- | --- | --- |
 | 종목 목록 (상장 종목 전체의 코드·이름·거래소) | DB `stocks` 테이블. `--sync-stocks`로 토스 `GET /api/v1/stocks/all`에서 받는다 | 검색 |
+| 일봉 (끝난 거래일만, 5년치) | DB `daily_candles` (`(stock_id, session_date)`로 덮어씀). 백필이 끝난 종목은 `candle_backfills`에 적어 다시 묻지 않는다. `--backfill`로 채운다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)) | 아직 없음. 차트 API와 매일 검사가 다음에 읽는다 |
 | 알림 요청 (무엇을 검사하고 무엇을 알릴지) | DB `alert_requests` 테이블 (종목은 `stocks.id`로 가리킴, 매매법). `--add-alert`·`--remove-alert`로 넣고 뺀다. 회원 칸은 4~6단계에서 붙인다 | 매일 검사, `--measure`, `GET /` |
 
 `stocks`는 상장 폐지된 종목도 지우지 않고 `is_listed`만 끈다. 티커가 바뀐 종목(FB → META)은 `isin_code`로 같은 행을 찾아 `symbol`만 고친다. 그래서 그 종목의 알림 요청이 새 티커로 이어진다. 받지 못했거나 빈 목록이 온 거래소는 건드리지 않고 어제 목록을 둔다. 배치(plan.md 12번 2-1단계)가 생기기 전까지는 손으로 돌린다.
@@ -183,4 +186,28 @@ SIGNAL_PRIVACY_CONTACT=
 uv run ruff format src tests
 uv run ruff check --fix src tests
 uv run pytest
+```
+
+### MySQL로도 테스트
+
+테스트는 SQLite 메모리 DB로 돈다 (ADR-0017). DB마다 SQL이 다른 코드(지금은 일봉 upsert, `adapters/db/candle_repo.py`)는 같은 테스트를 Docker MySQL에도 돌려서 확인한다. 환경 변수가 없으면 MySQL 쪽은 `skipped`로 남는다. 이 테스트는 테이블을 지우고 다시 만들기 때문에 개발 DB `signal` 말고 `signal_test`를 쓴다. 이름에 `test`가 없는 DB를 주면 테스트가 거부한다.
+
+처음 한 번 테스트 DB를 만든다 (`docker compose up -d` 뒤, 공통):
+
+```text
+docker exec signal-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS signal_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON signal_test.* TO \"$MYSQL_USER\"@\"%\";"'
+```
+
+돌리기:
+
+```powershell
+# Windows PowerShell
+$env:SIGNAL_TEST_MYSQL_URL = "mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal_test?charset=utf8mb4"
+uv run pytest -q
+Remove-Item Env:SIGNAL_TEST_MYSQL_URL
+```
+
+```bash
+# Mac
+SIGNAL_TEST_MYSQL_URL='mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal_test?charset=utf8mb4' uv run pytest -q
 ```

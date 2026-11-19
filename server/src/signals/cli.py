@@ -1,4 +1,4 @@
-"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사·측정·종목 목록 받기·알림 요청 넣고 빼기를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다.
+"""명령줄 인자를 읽어 HTTP 서버를 띄우거나 검사·측정·종목 목록 받기·일봉 백필·알림 요청 넣고 빼기를 한 번만 돌린다. 외부 연동 구현체는 여기(조립 지점)서 고른다.
 
 매일 검사의 입구는 `--once` 하나다 (ADR-0019). 로컬 스케줄러(`--schedule`)도, 수동 실행·다시 돌리기도 이것을 부른다.
 같은 시장·거래일 검사는 check_runs가 한 번만 진행시킨다.
@@ -20,6 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
+from signals.adapters.db.candle_repo import candle_repositories
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
@@ -32,6 +33,7 @@ from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
+from signals.services.backfill_service import backfill_daily
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
 from signals.services.consumer_service import consume_alerts
 from signals.services.measure_service import execute_measure
@@ -92,6 +94,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="이 종목을 매일 검사에 넣는다 (알림 요청). 종목 목록에 있어야 한다. 예: 005930, SOXL",
     )
     parser.add_argument("--remove-alert", metavar="SYMBOL", help="이 종목을 매일 검사에서 뺀다.")
+    parser.add_argument(
+        "--backfill",
+        nargs="*",
+        metavar="SYMBOL",
+        help="일봉 5년치를 daily_candles에 채운다 (ADR-0023). 종목을 안 주면 알림 요청이 있는 종목 전부. "
+        "끊겨도 다시 돌리면 이어 받고, 다 받은 종목은 건너뛴다.",
+    )
     return parser
 
 
@@ -217,6 +226,35 @@ async def run_sync_stocks(settings) -> None:
         await sync_stocks(build_stock_list(settings), stock_repositories(session_factory), datetime.now(UTC), log)
 
 
+async def run_backfill(settings, symbols: list[str]) -> bool:
+    """끝까지 갔으면 True. 429가 계속돼 멈췄으면 False (다시 돌리면 이어 받는다)."""
+    async with open_database(settings) as session_factory:
+        if not symbols:
+            symbols = list(by_symbol(await SqlAlchemyAlertRequests(session_factory).list_requests()))
+        stocks = []
+        async with alert_request_repositories(session_factory)() as repository:
+            for symbol in symbols:
+                stock = await repository.stock_by_symbol(symbol)
+                if stock is None:
+                    log(f"{symbol}: 종목 목록에 없어 건너뜀 (--sync-stocks 먼저)")
+                    continue
+                stocks.append(stock)
+        log(f"백필 대상 {len(stocks)}종목")
+        report = await backfill_daily(
+            stocks,
+            build_market_data(settings),
+            candle_repositories(session_factory),
+            datetime.now(UTC),
+            log,
+            asyncio.sleep,
+        )
+    log(
+        f"백필: 끝남 {report.completed}, 이미 끝나 있음 {report.skipped}, 실패 {report.failed}, "
+        f"요청 {report.requests}번, 넣은 봉 {report.candles}" + (", 429로 멈춤" if report.stopped else "")
+    )
+    return not report.stopped and report.failed == 0
+
+
 async def run_change_alert(settings, add: str | None, remove: str | None) -> None:
     async with open_database(settings) as session_factory:
         repositories = alert_request_repositories(session_factory)
@@ -288,6 +326,10 @@ def run_command(args: argparse.Namespace, settings) -> None:
         return
     if args.sync_stocks:
         asyncio.run(run_sync_stocks(settings))
+        return
+    if args.backfill is not None:
+        if not asyncio.run(run_backfill(settings, args.backfill)):
+            raise SystemExit(1)
         return
     if args.measure:
         asyncio.run(run_measure_from_requests(settings, parse_horizons(args.horizons)))

@@ -97,10 +97,34 @@ class StockRepository(Protocol):
     async def commit(self) -> None: ...
 
 
+class CandleRepository(Protocol):
+    """저장한 봉(daily_candles)과 백필 완료 기록(candle_backfills) 저장소 (ADR-0023). 쓰기는 commit을 불러야 반영된다.
+
+    쪽(200봉) 하나는 save_daily 한 번 + commit 한 번으로 넣는다. 절반만 들어가면 가장 오래된 날짜 위쪽에 구멍이 생겨도 모른다.
+    """
+
+    async def save_daily(self, stock_id: int, market: str, candles: list[Candle], now: datetime) -> int:
+        """끝난 일봉을 덮어쓰며 넣는다(upsert, 키는 그 시장 기준 거래일). 마감 전 봉을 걸러 내는 일은 부르는 쪽이 한다.
+
+        같은 날이 이미 있으면 값과 updated_at을 고친다. 두 실행이 같은 봉을 동시에 넣어도 둘 다 성공한다. 받은 봉 수를 돌려준다.
+        """
+
+    async def oldest_session_date(self, stock_id: int) -> date | None:
+        """저장된 가장 오래된 거래일. 없으면 None. 백필은 여기부터 과거로 이어 받는다."""
+
+    async def is_backfilled(self, stock_id: int, interval: str) -> bool: ...
+
+    async def mark_backfilled(self, stock_id: int, interval: str, now: datetime) -> None:
+        """백필이 끝났다고 적는다. 이미 있으면 completed_at만 고친다."""
+
+    async def commit(self) -> None: ...
+
+
 # 열 때마다 새 DB 세션으로 저장소를 만들어 주는 함수. `async with stocks() as repo:`로 쓴다.
 # 외부 API를 기다리는 동안 DB 연결을 붙잡고 있지 않도록, 쓰는 짧은 시간에만 연다 (ADR-0020).
 StockRepositoryFactory = Callable[[], AbstractAsyncContextManager[StockRepository]]
 AlertRequestRepositoryFactory = Callable[[], AbstractAsyncContextManager[AlertRequestRepository]]
+CandleRepositoryFactory = Callable[[], AbstractAsyncContextManager[CandleRepository]]
 
 
 class AccountRepository(Protocol):
@@ -135,6 +159,25 @@ class MarketDataError(Exception):
     """시세를 받지 못했을 때 던진다. 출처가 무엇이든 이 예외 하나로 올라온다."""
 
 
+class RateLimited(MarketDataError):
+    """요청 한도에 걸렸다(HTTP 429). retry_after는 출처가 권한 대기 초, 알려 주지 않았으면 None.
+
+    토스의 한도는 종목마다가 아니라 API 묶음(캔들은 MARKET_DATA_CHART)에 걸린다. 그래서 다른 종목으로 넘어가도 또 걸린다.
+    """
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True)
+class CandlePage:
+    """일봉 한 쪽. candles는 오래된 순. next_before는 그다음(더 과거) 쪽을 받을 때 넘길 값이고, 마지막 쪽이면 None."""
+
+    candles: list[Candle]
+    next_before: datetime | None
+
+
 class MarketDataSource(Protocol):
     """일봉 시세 출처. 토큰 발급과 인증은 구현체가 내부에서 처리한다."""
 
@@ -142,6 +185,12 @@ class MarketDataSource(Protocol):
         """일봉을 오래된 순으로 돌려준다. 마지막 봉은 아직 장이 끝나지 않은 장중 봉일 수 있다.
 
         실패하면 MarketDataError를 던진다.
+        """
+
+    async def fetch_daily_page(self, symbol: str, before: datetime | None, count: int = 200) -> CandlePage:
+        """before 시각과 같거나 이전인 일봉 한 쪽(inclusive). before가 None이면 가장 최신 쪽(장중 봉이 있을 수 있다).
+
+        한도에 걸리면 RateLimited, 그 밖의 실패는 MarketDataError를 던진다.
         """
 
 

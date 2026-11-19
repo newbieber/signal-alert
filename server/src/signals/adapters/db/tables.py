@@ -1,8 +1,20 @@
 """SQLAlchemy 테이블 정의. 도메인 모델과 분리해 둔다."""
 
 from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -148,3 +160,46 @@ class AlertRow(Base):
     # 비어 있으면 아직 슬랙에 안 보냄. 소비자가 번호(PK)로 찾으므로 인덱스는 없다.
     # 같은 메시지를 두 번 읽어도 이 칸이 차 있으면 다시 보내지 않는다 (멱등 소비자).
     sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class DailyCandleRow(Base):
+    """끝난 거래일의 일봉 (ADR-0023). 마감 전 봉은 넣지 않는다. 종가가 아직 바뀌기 때문이다.
+
+    기본키는 자연키 (stock_id, session_date)다 (conventions 12-2). 같은 날을 다시 받으면 이 키로 덮어쓴다(upsert).
+    종목은 symbol이 아니라 stocks.id로 가리킨다. 티커가 바뀌어도(FB → META) 일봉 행을 고치지 않는다.
+    "이 종목의 이 기간"으로 찾으므로 기본키 순서가 그대로 인덱스가 된다 (conventions 12-1-1).
+    가격은 Numeric으로 오차 없이 저장하고, 지표 계산은 도메인에서 float로 한다.
+    """
+
+    __tablename__ = "daily_candles"
+
+    stock_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("stocks.id"), primary_key=True
+    )
+    session_date: Mapped[date] = mapped_column(Date, primary_key=True)  # 그 시장 시간대 기준 거래일
+    open: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    high: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    low: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    close: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    volume: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)  # 마지막으로 받아 덮어쓴 순간
+
+
+class CandleBackfillRow(Base):
+    """과거 봉 채우기(백필)가 끝난 기록 (ADR-0023). 행이 있으면 그 종목·봉 단위는 토스에 다시 묻지 않는다.
+
+    진행 위치는 적지 않는다. 다시 돌리면 이미 저장된 가장 오래된 거래일부터 이어 받는다.
+    끝났다는 사실만 따로 적는 이유: 상장한 지 5년이 안 된 종목은 "덜 받음"과 "다 받음"이 데이터로는 똑같이 생겼다.
+    분봉 백필이 생기면 interval만 다르게 넣는다.
+    """
+
+    __tablename__ = "candle_backfills"
+    # interval은 MySQL 예약어라 CHECK 문장에서는 백틱으로 감싼다(SQLite도 받는다). 컬럼 이름은 SQLAlchemy가 알아서 감싼다.
+    __table_args__ = (CheckConstraint("`interval` in ('1d', '1m')", name="interval"),)
+
+    stock_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("stocks.id"), primary_key=True
+    )
+    interval: Mapped[str] = mapped_column(String(8), primary_key=True)
+    completed_at: Mapped[datetime] = mapped_column(UtcDateTime)
