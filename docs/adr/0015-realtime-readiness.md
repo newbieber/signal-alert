@@ -29,7 +29,7 @@
 
 C. 미리 정하는 네 가지:
 
-1. **일봉 테이블 이름은 `daily_candles`.** 키는 `(symbol, session_date)` 그대로. 분봉·초봉은 이 테이블에 넣지 않는다. 일봉은 "거래일"이라는 날짜가 키이고 분봉·초봉은 UTC 시각이 키라서 구조가 다르다. 양도 다르다(초봉은 한 종목 하루 약 2만 3천 행). 실시간을 만들 때 시계열 저장소(TimescaleDB, ClickHouse 등)를 새 ADR로 정한다. 이 ADR 전 문서의 `candles`는 `daily_candles`를 뜻한다.
+1. **일봉 테이블 이름은 `daily_candles`.** 키는 `(symbol, session_date)` 그대로. 분봉·초봉은 이 테이블에 넣지 않는다. 일봉은 "거래일"이라는 날짜가 키이고 분봉·초봉은 UTC 시각이 키라서 구조가 다르다. 양도 다르다(초봉은 한 종목 하루 약 2만 3천 행). 실시간을 만들 때 시계열 저장소(TimescaleDB, ClickHouse 등)를 새 ADR로 정한다. 이 ADR 전 문서의 `candles`는 `daily_candles`를 뜻한다. (2026-11-19: 종목은 `symbol`이 아니라 `stock_id`로 가리킨다. 키는 `(stock_id, session_date)`, [ADR-0023](0023-daily-candles-and-backfill.md).)
 2. **매매법이 자기 봉 단위를 선언한다.** 4단계에서 `System`을 `TradingMethod`로 바꿀 때(ADR-0010) `interval`(예: 후지모토 `"1d"`)을 같이 둔다. 검사는 매매법의 봉 단위에 맞는 데이터를 넘긴다. 초봉 매매법이 생기면 같은 판정 함수 시그니처(`evaluate(봉 목록, 수치)`)에 초봉을 넘긴다.
 3. **알림 중복 막기는 "키"로 한다.** `alerts`에 켜진 시각(`fired_at`, UTC)과 **중복 막기 키**(dedupe key)를 두고, `(member_id, symbol, method, condition, dedupe_key)`에 유일 제약을 건다. 일봉 매매법의 키는 거래일, 실시간 매매법의 키는 봉 시작 시각이나 재알림 대기 구간이다. 같은 키로 두 번 넣으면 DB가 막아서, 판정 서버가 여러 대여도 같은 알림이 두 번 가지 않는다 (멱등성: 같은 일을 두 번 해도 결과가 같음). (2026-11-18 만듦: 종목은 `symbol`이 아니라 `stock_id`로 가리키고([ADR-0022](0022-stock-list-and-alert-requests.md)), 회원 칸은 아직 없어 지금 유일 제약은 `(stock_id, method, condition, dedupe_key)`다. 회원별 검사 때 `member_id`를 맨 앞에 더한다. **사용자 결정 (2026-11-18)**: `member_id`를 nullable로 미리 넣지 않는다. NULL끼리는 같다고 보지 않아 유일 제약이 중복을 못 막기 때문이다. [ADR-0019](0019-batch-outbox-kafka.md) "만든 것".)
 4. **검사 흐름을 단계로 나눈다.** 시세 받기 → 판정 → 보낼 알림 고르기(처음 켜짐, 회원별 조건) → 보내기(큐). 6단계(회원별 검사)와 7단계(푸시)에서 이렇게 나누고, 단계 사이의 데이터는 함수 인자나 큐로 넘긴다. 지금은 하루 한 번 도는 일정이 이 흐름을 시작하고, 실시간에서는 시세 스트림에 새 봉이 들어오면 같은 흐름을 "판정"부터 시작한다.
