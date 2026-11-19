@@ -116,12 +116,13 @@ def test_overlapping_pages_leave_no_duplicates(url):
             await repo.save_daily(ids["005930"], "KR", older, NOW)
             await repo.commit()
             oldest = await repo.oldest_session_date(ids["005930"])
-        return oldest, await _rows(factory, ids["005930"])
+            newest = await repo.newest_session_date(ids["005930"])
+        return oldest, newest, await _rows(factory, ids["005930"])
 
-    oldest, rows = _run(url, scenario)
+    oldest, newest, rows = _run(url, scenario)
 
     assert len(rows) == 5
-    assert oldest == date(2026, 3, 19)
+    assert (oldest, newest) == (date(2026, 3, 19), date(2026, 3, 25))
 
 
 @pytest.mark.parametrize("url", database_urls())

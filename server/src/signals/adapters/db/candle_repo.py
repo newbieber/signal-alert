@@ -56,6 +56,10 @@ class SqlAlchemyCandleRepository:
         query = select(func.min(DailyCandleRow.session_date)).where(DailyCandleRow.stock_id == stock_id)
         return await self._session.scalar(query)
 
+    async def newest_session_date(self, stock_id: int) -> date | None:
+        query = select(func.max(DailyCandleRow.session_date)).where(DailyCandleRow.stock_id == stock_id)
+        return await self._session.scalar(query)
+
     async def is_backfilled(self, stock_id: int, interval: str) -> bool:
         query = select(CandleBackfillRow.stock_id).where(
             CandleBackfillRow.stock_id == stock_id, CandleBackfillRow.interval == interval

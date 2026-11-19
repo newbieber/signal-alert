@@ -33,7 +33,7 @@ from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
-from signals.services.backfill_service import backfill_daily
+from signals.services.candle_service import backfill_daily, collect_daily
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
 from signals.services.consumer_service import consume_alerts
 from signals.services.measure_service import execute_measure
@@ -100,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SYMBOL",
         help="일봉 5년치를 daily_candles에 채운다 (ADR-0023). 종목을 안 주면 알림 요청이 있는 종목 전부. "
         "끊겨도 다시 돌리면 이어 받고, 다 받은 종목은 건너뛴다.",
+    )
+    parser.add_argument(
+        "--collect",
+        nargs="*",
+        metavar="SYMBOL",
+        help="일봉 매일 수집: 최신 쪽부터 받아 저장된 가장 최신 거래일과 겹칠 때까지 채운다 (ADR-0023). "
+        "종목을 안 주면 알림 요청이 있는 종목 전부.",
     )
     return parser
 
@@ -226,8 +233,11 @@ async def run_sync_stocks(settings) -> None:
         await sync_stocks(build_stock_list(settings), stock_repositories(session_factory), datetime.now(UTC), log)
 
 
-async def run_backfill(settings, symbols: list[str]) -> bool:
-    """끝까지 갔으면 True. 429가 계속돼 멈췄으면 False (다시 돌리면 이어 받는다)."""
+async def run_candles(settings, symbols: list[str], collect: bool) -> bool:
+    """일봉 백필(collect=False) 또는 매일 수집(collect=True). 끝까지 갔으면 True.
+
+    429가 계속돼 멈췄거나 실패한 종목이 있으면 False (다시 돌리면 이어 받는다).
+    """
     async with open_database(settings) as session_factory:
         if not symbols:
             symbols = list(by_symbol(await SqlAlchemyAlertRequests(session_factory).list_requests()))
@@ -239,8 +249,10 @@ async def run_backfill(settings, symbols: list[str]) -> bool:
                     log(f"{symbol}: 종목 목록에 없어 건너뜀 (--sync-stocks 먼저)")
                     continue
                 stocks.append(stock)
-        log(f"백필 대상 {len(stocks)}종목")
-        report = await backfill_daily(
+        name = "매일 수집" if collect else "백필"
+        log(f"{name} 대상 {len(stocks)}종목")
+        run = collect_daily if collect else backfill_daily
+        report = await run(
             stocks,
             build_market_data(settings),
             candle_repositories(session_factory),
@@ -249,7 +261,7 @@ async def run_backfill(settings, symbols: list[str]) -> bool:
             asyncio.sleep,
         )
     log(
-        f"백필: 끝남 {report.completed}, 이미 끝나 있음 {report.skipped}, 실패 {report.failed}, "
+        f"{name}: 끝남 {report.completed}, 이미 끝나 있음 {report.skipped}, 실패 {report.failed}, "
         f"요청 {report.requests}번, 넣은 봉 {report.candles}" + (", 429로 멈춤" if report.stopped else "")
     )
     return not report.stopped and report.failed == 0
@@ -327,8 +339,9 @@ def run_command(args: argparse.Namespace, settings) -> None:
     if args.sync_stocks:
         asyncio.run(run_sync_stocks(settings))
         return
-    if args.backfill is not None:
-        if not asyncio.run(run_backfill(settings, args.backfill)):
+    if args.backfill is not None or args.collect is not None:
+        collect = args.collect is not None
+        if not asyncio.run(run_candles(settings, args.collect if collect else args.backfill, collect)):
             raise SystemExit(1)
         return
     if args.measure:

@@ -1,4 +1,4 @@
-"""일봉 백필 (ADR-0023). 가짜 토스는 실제 API처럼 before 이하(inclusive)를 최신순 200봉씩 주고, 마지막 쪽이면 nextBefore가 없다."""
+"""일봉 백필과 매일 수집 (ADR-0023). 가짜 토스는 실제 API처럼 before 이하(inclusive)를 최신순 200봉씩 주고, 마지막 쪽이면 nextBefore가 없다."""
 
 import asyncio
 from datetime import UTC, date, datetime, timedelta
@@ -10,7 +10,7 @@ from signals.adapters.db.tables import CandleBackfillRow, DailyCandleRow, StockR
 from signals.core.database import make_session_factory
 from signals.domain.checking.market import Candle
 from signals.domain.stocks.listing import StoredStock
-from signals.services.backfill_service import FALLBACK_WAITS, RETRY_LIMIT, backfill_daily
+from signals.services.candle_service import FALLBACK_WAITS, RETRY_LIMIT, backfill_daily, collect_daily
 from signals.services.ports import CandlePage, MarketDataError, RateLimited
 from tests.databases import SQLITE_URL, fresh_engine
 
@@ -234,3 +234,102 @@ def test_a_cursor_that_does_not_move_ends_the_backfill_instead_of_looping():
     assert report.completed == 1
     assert len(source.calls) == 2
     assert (dates, marks) == ([date(2026, 3, 25)], 1)
+
+
+# ── 매일 수집 ──────────────────────────────────────────────
+
+HISTORY = _weekdays(date(2015, 1, 1), date(2026, 11, 19))
+
+
+def _collect(stocks, source, repos, lines=None):
+    async def sleep(seconds):
+        return None
+
+    return collect_daily(stocks, source, repos, NOW, (lines if lines is not None else []).append, sleep)
+
+
+async def _seed(repos, stock, days):
+    async with repos() as repo:
+        await repo.save_daily(stock.id, "KR", [_candle(day) for day in days], NOW)
+        await repo.commit()
+
+
+def test_collect_on_a_normal_day_asks_once_and_adds_the_finished_day():
+    source = FakeToss({"005930": HISTORY})
+
+    async def scenario(stocks, repos, counts):
+        await _seed(repos, stocks[0], [d for d in HISTORY if d <= date(2026, 11, 17)])
+        report = await _collect(stocks, source, repos)
+        return report, await counts()
+
+    report, (dates, _) = _run(scenario)
+
+    assert (report.requests, report.completed) == (1, 1)
+    assert dates[-1] == LAST_DONE  # 11-19 장중 봉은 넣지 않는다
+
+
+def test_collect_with_nothing_stored_takes_only_the_latest_page():
+    """그 아래 과거는 백필이 맡는다."""
+    source = FakeToss({"005930": HISTORY})
+
+    async def scenario(stocks, repos, counts):
+        report = await _collect(stocks, source, repos)
+        return report, await counts()
+
+    report, (dates, marks) = _run(scenario)
+
+    assert report.requests == 1
+    assert len(dates) == 199
+    assert marks == 0  # 백필 완료로 적지 않는다
+
+
+def test_collect_after_a_long_outage_pages_back_until_it_meets_the_newest_stored_day():
+    """서버가 10개월(약 210거래일) 꺼져 있었다. 최신 1쪽(200봉)만 받으면 10일이 빈다."""
+    source = FakeToss({"005930": HISTORY})
+    stored_until = HISTORY[HISTORY.index(LAST_DONE) - 210]
+
+    async def scenario(stocks, repos, counts):
+        await _seed(repos, stocks[0], [d for d in HISTORY if date(2021, 1, 1) <= d <= stored_until])
+        async with repos() as repo:
+            await repo.mark_backfilled(stocks[0].id, "1d", NOW)  # 1월에 백필을 끝낸 종목
+            await repo.commit()
+        lines: list[str] = []
+        report = await _collect(stocks, source, repos, lines)
+        return report, lines, await counts()
+
+    report, lines, (dates, _) = _run(scenario)
+
+    assert report.requests == 2
+    assert dates == [d for d in HISTORY if date(2021, 1, 1) <= d <= LAST_DONE]  # 빈 날 없음
+    assert any("2쪽" in line for line in lines)
+
+
+def test_collect_cut_by_429_saves_nothing_so_the_next_run_still_sees_the_gap():
+    """최신 쪽만 먼저 넣고 끊기면 가장 최신 거래일이 오늘이 되어, 다음 수집이 1쪽에서 멈추고 구멍을 모른다."""
+    limited = [RateLimited("429", retry_after=1) for _ in range(RETRY_LIMIT + 1)]
+
+    class LimitedOnSecondPage(FakeToss):
+        served = 0
+
+        async def fetch_daily_page(self, symbol, before, count=200):
+            if self.served == 1 and limited:
+                raise limited.pop(0)
+            self.served += 1
+            return await super().fetch_daily_page(symbol, before, count)
+
+    source = LimitedOnSecondPage({"005930": HISTORY})
+    stored_until = HISTORY[HISTORY.index(LAST_DONE) - 210]
+
+    async def scenario(stocks, repos, counts):
+        await _seed(repos, stocks[0], [d for d in HISTORY if date(2021, 1, 1) <= d <= stored_until])
+        first = await _collect(stocks, source, repos)
+        after_first = (await counts())[0]
+        second = await _collect(stocks, source, repos)
+        return first, after_first, second, await counts()
+
+    first, after_first, second, (dates, _) = _run(scenario)
+
+    assert first.stopped and first.candles == 0
+    assert after_first[-1] == stored_until  # 최신 쪽도 넣지 않았다
+    assert not second.stopped
+    assert dates == [d for d in HISTORY if date(2021, 1, 1) <= d <= LAST_DONE]

@@ -1,0 +1,226 @@
+"""일봉을 토스에서 받아 daily_candles에 쌓는다: 과거를 채우는 백필과, 최신을 따라가는 매일 수집 (ADR-0023).
+
+둘 다 최신 쪽에서 과거로 200봉씩 받는다(토스 before는 inclusive). 지키는 전제는 하나다.
+**저장된 가장 오래된 거래일부터 가장 최신 거래일까지는 빈 날이 없다.** 백필의 이어 받기가 이 전제에 기댄다.
+
+백필 (`backfill_daily`), 종목마다:
+
+1. `candle_backfills`에 완료 기록이 있으면 토스에 묻지 않고 건너뛴다.
+2. 저장된 가장 오래된 거래일부터 과거로 받는다. 진행 위치는 따로 적지 않는다. 아무것도 없으면 최신 쪽부터.
+3. 쪽 하나를 한 트랜잭션으로 넣는다. 덩어리의 바깥(과거)에 이어 붙이므로 쪽마다 커밋해도 구멍이 생기지 않는다.
+4. 5년 전에 닿거나 토스가 더 없다고 하면(빈 쪽, nextBefore 없음) 완료 기록을 남긴다.
+
+매일 수집 (`collect_daily`), 종목마다:
+
+1. 최신 쪽부터 받아, 받은 쪽이 저장된 **가장 최신** 거래일과 겹치면 멈춘다 (사용자 결정 2026-11-19).
+   평소엔 1쪽. 서버가 200거래일 넘게 꺼져 있었으면 여러 쪽을 받아 그 사이를 채운다.
+   "무조건 1쪽"이면 그 사이가 비고, 완료 기록이 있는 종목은 백필도 건너뛰어 영영 비어 있게 된다.
+2. 받은 쪽들을 **모아서 한 트랜잭션으로** 넣는다. 최신 쪽만 먼저 커밋하고 끊기면, 가장 최신 거래일이 오늘이 되어
+   다음 수집이 1쪽에서 멈추고 그 아래 구멍을 아무도 모른다. 덩어리 안쪽을 메우는 일이라 전부 아니면 전무다.
+3. 저장된 것이 없으면 최신 1쪽만 받는다. 그 아래 과거는 백필이 맡는다.
+
+둘 다 마감 전 봉은 넣지 않는다. 429는 Retry-After만큼 기다렸다 다시 요청하고, RETRY_LIMIT번 다시 해도 걸리면
+**실행 전체를 멈춘다**. 한도가 종목마다가 아니라 캔들 API 전체에 걸려서 다음 종목으로 넘어가도 또 걸리기 때문이다
+(사용자 결정 2026-11-19). 그 밖의 실패(그 종목만의 400 등)는 그 종목만 실패로 적고 다음 종목으로 넘어간다.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import date, datetime, time
+
+from signals.domain.checking.market import (
+    NEW_YORK,
+    SEOUL,
+    Candle,
+    completed_candles,
+    last_completed_session_date,
+    market_of,
+)
+from signals.domain.stocks.listing import StoredStock
+from signals.services.ports import (
+    CandlePage,
+    CandleRepositoryFactory,
+    MarketDataError,
+    MarketDataSource,
+    RateLimited,
+)
+
+DAILY = "1d"
+YEARS = 5
+RETRY_LIMIT = 3
+# Retry-After가 없을 때 기다릴 초. 다시 할 때마다 늘린다.
+FALLBACK_WAITS = (1.0, 2.0, 5.0)
+# 출처가 터무니없이 긴 값을 줘도 이만큼만 기다리고 다시 해 본다.
+MAX_WAIT = 60.0
+
+Sleep = Callable[[float], Awaitable[None]]
+Write = Callable[[str], None]
+
+
+@dataclass
+class CandleReport:
+    completed: int = 0  # 이번에 끝난 종목 (백필은 완료 기록을 남긴 종목, 수집은 최신까지 맞춘 종목)
+    skipped: int = 0  # 백필: 이미 끝나 있던 종목
+    failed: int = 0  # 429가 아닌 실패로 넘어간 종목
+    requests: int = 0  # 토스에 보낸 요청 (다시 한 것 포함)
+    candles: int = 0  # 넣은 봉 (경계 겹침 포함)
+    stopped: bool = False  # 429가 계속돼 실행 전체를 멈췄으면 True
+
+
+class _Stop(Exception):
+    pass
+
+
+def years_before(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:  # 2월 29일
+        return day.replace(year=day.year - years, day=28)
+
+
+def _market_midnight(day: date, market: str) -> datetime:
+    """그 시장 시간대의 그날 0시. 토스 일봉 시각이 이 모양이다 (2026-03-25T00:00:00+09:00)."""
+    return datetime.combine(day, time(), tzinfo=SEOUL if market == "KR" else NEW_YORK)
+
+
+def _no_more(page: CandlePage, before: datetime | None) -> bool:
+    """빈 쪽, 다음 커서 없음, 또는 커서가 제자리(같은 쪽을 계속 요청하는 무한 반복 막기)."""
+    return not page.candles or page.next_before is None or (before is not None and page.next_before >= before)
+
+
+async def backfill_daily(
+    stocks: list[StoredStock],
+    source: MarketDataSource,
+    repositories: CandleRepositoryFactory,
+    now: datetime,
+    write: Write,
+    sleep: Sleep,
+) -> CandleReport:
+    async def one(stock: StoredStock, report: CandleReport) -> None:
+        await _backfill_one(stock, source, repositories, now, write, sleep, report)
+
+    return await _each(stocks, one, write)
+
+
+async def collect_daily(
+    stocks: list[StoredStock],
+    source: MarketDataSource,
+    repositories: CandleRepositoryFactory,
+    now: datetime,
+    write: Write,
+    sleep: Sleep,
+) -> CandleReport:
+    async def one(stock: StoredStock, report: CandleReport) -> None:
+        await _collect_one(stock, source, repositories, now, write, sleep, report)
+
+    return await _each(stocks, one, write)
+
+
+async def _each(
+    stocks: list[StoredStock], one: Callable[[StoredStock, CandleReport], Awaitable[None]], write: Write
+) -> CandleReport:
+    report = CandleReport()
+    for stock in stocks:
+        try:
+            await one(stock, report)
+        except _Stop:
+            report.stopped = True
+            write(f"{stock.symbol}: 429가 계속돼 멈춤. 다음 실행이 이 종목부터 이어 받는다")
+            break
+        except MarketDataError as error:
+            report.failed += 1
+            write(f"{stock.symbol}: 실패, 다음 종목으로 넘어감: {error}")
+    return report
+
+
+async def _backfill_one(
+    stock: StoredStock,
+    source: MarketDataSource,
+    repositories: CandleRepositoryFactory,
+    now: datetime,
+    write: Write,
+    sleep: Sleep,
+    report: CandleReport,
+) -> None:
+    market = market_of(stock.symbol)
+    target = years_before(last_completed_session_date(market, now), YEARS)
+    async with repositories() as repo:
+        if await repo.is_backfilled(stock.id, DAILY):
+            report.skipped += 1
+            return
+        oldest = await repo.oldest_session_date(stock.id)
+
+    before = None if oldest is None else _market_midnight(oldest, market)
+    while oldest is None or oldest > target:
+        page = await _fetch(source, stock.symbol, before, sleep, report, write)
+        candles = completed_candles(page.candles, market, now)
+        async with repositories() as repo:
+            report.candles += await repo.save_daily(stock.id, market, candles, now)
+            await repo.commit()
+        if candles:
+            oldest = min(candles[0].session_date(market), oldest or candles[0].session_date(market))
+        if _no_more(page, before):
+            break
+        before = page.next_before
+
+    async with repositories() as repo:
+        await repo.mark_backfilled(stock.id, DAILY, now)
+        await repo.commit()
+    report.completed += 1
+    write(f"{stock.symbol}: 백필 끝, 가장 오래된 거래일 {oldest}")
+
+
+async def _collect_one(
+    stock: StoredStock,
+    source: MarketDataSource,
+    repositories: CandleRepositoryFactory,
+    now: datetime,
+    write: Write,
+    sleep: Sleep,
+    report: CandleReport,
+) -> None:
+    market = market_of(stock.symbol)
+    async with repositories() as repo:
+        newest = await repo.newest_session_date(stock.id)
+
+    gathered: list[Candle] = []
+    before: datetime | None = None
+    pages = 0
+    while True:
+        page = await _fetch(source, stock.symbol, before, sleep, report, write)
+        pages += 1
+        gathered += page.candles
+        reached = newest is None or (page.candles and min(c.session_date(market) for c in page.candles) <= newest)
+        if reached or _no_more(page, before):
+            break
+        before = page.next_before
+
+    candles = completed_candles(gathered, market, now)
+    async with repositories() as repo:
+        report.candles += await repo.save_daily(stock.id, market, candles, now)
+        await repo.commit()
+    report.completed += 1
+    if pages > 1:
+        write(f"{stock.symbol}: {pages}쪽을 받아 {newest} 이후 빈 날을 채움")
+
+
+async def _fetch(
+    source: MarketDataSource,
+    symbol: str,
+    before: datetime | None,
+    sleep: Sleep,
+    report: CandleReport,
+    write: Write,
+) -> CandlePage:
+    for attempt in range(RETRY_LIMIT + 1):
+        report.requests += 1
+        try:
+            return await source.fetch_daily_page(symbol, before)
+        except RateLimited as error:
+            if attempt == RETRY_LIMIT:
+                raise _Stop from error
+            wait = error.retry_after if error.retry_after is not None else FALLBACK_WAITS[attempt]
+            wait = min(wait, MAX_WAIT)
+            write(f"{symbol}: 429, {wait:g}초 뒤 다시 ({attempt + 1}/{RETRY_LIMIT})")
+            await sleep(wait)
+    raise AssertionError("unreachable")

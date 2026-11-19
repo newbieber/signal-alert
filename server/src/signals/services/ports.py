@@ -112,6 +112,9 @@ class CandleRepository(Protocol):
     async def oldest_session_date(self, stock_id: int) -> date | None:
         """저장된 가장 오래된 거래일. 없으면 None. 백필은 여기부터 과거로 이어 받는다."""
 
+    async def newest_session_date(self, stock_id: int) -> date | None:
+        """저장된 가장 최신 거래일. 없으면 None. 매일 수집은 받은 쪽이 여기와 겹치면 멈춘다."""
+
     async def is_backfilled(self, stock_id: int, interval: str) -> bool: ...
 
     async def mark_backfilled(self, stock_id: int, interval: str, now: datetime) -> None:

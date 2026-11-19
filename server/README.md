@@ -129,6 +129,7 @@ uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stoc
 uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
 uv run signal --backfill            # 알림 요청 종목의 일봉 5년치를 daily_candles에 채움 (끊기면 다시 돌리면 이어 받음)
 uv run signal --backfill 005930    # 이 종목만
+uv run signal --collect            # 매일 수집: 최신 쪽부터, 저장된 가장 최신 거래일과 겹칠 때까지 받아 채움
 ```
 
 인자 없이 실행하면 `http://127.0.0.1:8010` 에서 FastAPI가 뜬다. API 서버는 검사를 돌리지 않는다. 서버를 여러 대 띄워도 검사가 여러 번 돌지 않게 하려는 것이다. 매일 검사는 `--schedule`을 다른 터미널에 따로 띄우면 미국 정규장이 끝난 뒤인 매일 07:10(한국 시간)에 돈다. 이 시각은 시장 규칙이라서 설정값으로 빼지 않고 `services/schedule.py`의 `CHECK_AT` 상수로 두었다 ([ADR-0018](../docs/adr/0018-check-time-in-code.md)). 끄려면 Ctrl+C를 누른다.
