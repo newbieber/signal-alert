@@ -105,6 +105,13 @@ class AccountApi implements AccountGateway {
         }
       }
     }
+    final settings = <SavedSetting>[];
+    final saved = body['settings'];
+    if (saved is List) {
+      for (final item in saved) {
+        if (item is Map<String, dynamic>) settings.add(_saved(item));
+      }
+    }
     final email = body['email'];
     final china = body['china_notice_at'];
     return Member(
@@ -118,6 +125,29 @@ class AccountApi implements AccountGateway {
       policyVersion: '${body['policy_version'] ?? ''}',
       createdAt: '${body['created_at'] ?? ''}',
       access: items,
+      settings: settings,
+    );
+  }
+
+  SavedSetting _saved(Map<String, dynamic> body) {
+    final overrides = body['overrides'];
+    final alerts = body['alerts'];
+    return SavedSetting(
+      scope: '${body['scope'] ?? ''}',
+      name: '${body['name'] ?? ''}',
+      overrides: [
+        if (overrides is List)
+          for (final item in overrides)
+            if (item is Map<String, dynamic>) SavedValue('${item['name'] ?? ''}', '${item['text'] ?? ''}'),
+      ],
+      hasConditions: body['has_conditions'] == true,
+      alerts: alerts is List
+          ? [
+              for (final item in alerts)
+                if (item is Map<String, dynamic>) '${item['name'] ?? ''}',
+            ]
+          : null,
+      updatedAt: '${body['updated_at'] ?? ''}',
     );
   }
 

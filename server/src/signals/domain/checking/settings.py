@@ -86,8 +86,8 @@ def check_overrides(
             problems.append(
                 Problem(
                     rule.smaller,
-                    f"{declared[rule.smaller].name}({_show(declared[rule.smaller], smaller)})은(는) "
-                    f"{declared[rule.larger].name}({_show(declared[rule.larger], larger)})보다 작아야 합니다.",
+                    f"{declared[rule.smaller].name}({show_value(declared[rule.smaller], smaller)})은(는) "
+                    f"{declared[rule.larger].name}({show_value(declared[rule.larger], larger)})보다 작아야 합니다.",
                 )
             )
     return problems
@@ -108,13 +108,19 @@ def _check_one(item: Parameter, value: object) -> str | None:
         return f"{item.name}은(는) 정수여야 합니다."
     low, high = item.minimum, item.maximum
     if (low is not None and value < low) or (high is not None and value > high):
-        span = f"{_show(item, low) if low is not None else ''}~{_show(item, high) if high is not None else ''}"
+        span = (
+            f"{show_value(item, low) if low is not None else ''}~{show_value(item, high) if high is not None else ''}"
+        )
         return f"{item.name}은(는) {span} 사이여야 합니다."
     return None
 
 
-def _show(item: Parameter, value: object) -> str:
-    """화면에 보일 값. 비율은 %로, 그 밖에는 단위를 붙인다."""
+def show_value(item: Parameter, value: object) -> str:
+    """화면에 보일 값. 비율은 %로, 선택지는 이름으로, 켜기·끄기는 켬·끔으로, 그 밖에는 단위를 붙인다."""
+    if item.kind == Kind.TOGGLE and isinstance(value, bool):
+        return "켬" if value else "끔"
+    if item.kind == Kind.CHOICE:
+        return next((label for stored, label in item.choices if stored == value), str(value))
     if item.kind == Kind.RATIO and isinstance(value, int | float):
         return f"{value * 100:g}%"
     if isinstance(value, float) and value.is_integer():

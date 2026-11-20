@@ -191,5 +191,6 @@ Widget _privacy(BuildContext context, SessionStore session, AccountService accou
     onMember: session.updateMember,
     onLeave: session.signOut,
     onPolicy: () => context.push('/settings/policy'),
+    onSetting: (scope) => context.go('/methods/${Uri.encodeComponent(scope)}'),
   );
 }

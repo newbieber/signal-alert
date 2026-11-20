@@ -11,6 +11,7 @@ class AccountHome extends StatefulWidget {
     required this.onMember,
     required this.onLeave,
     required this.onPolicy,
+    required this.onSetting,
   });
 
   final AccountService accounts;
@@ -19,6 +20,7 @@ class AccountHome extends StatefulWidget {
   final ValueChanged<Member> onMember;
   final VoidCallback onLeave;
   final VoidCallback onPolicy;
+  final ValueChanged<String> onSetting; // scope를 받아 내 수치 화면으로
 
   @override
   State<AccountHome> createState() => _AccountHomeState();
@@ -127,6 +129,11 @@ class _AccountHomeState extends State<AccountHome> {
             const SizedBox(height: 12),
             const Text('처리정지는 이 계정의 정보를 알림에 쓰지 않게 합니다. 사람별 알림은 아직 없고, 그때 이 값을 따릅니다. 정지 중에도 열람, 정정, 삭제, 재개는 됩니다.'),
             const SizedBox(height: 16),
+            Text('내 수치', style: Theme.of(context).textTheme.titleMedium),
+            const Text('저장한 것만 보입니다. 바꾸지 않은 수치는 기본값을 쓰고, 따로 저장하지 않습니다.'),
+            if (member.settings.isEmpty) const Text('저장한 수치가 없습니다.'),
+            for (final setting in member.settings) _savedSetting(setting),
+            const SizedBox(height: 16),
             Text('접속기록', style: Theme.of(context).textTheme.titleMedium),
             if (member.access.isEmpty) const Text('기록이 없습니다.'),
             for (final item in member.access) Text('${item.action} ${item.at}'),
@@ -138,6 +145,25 @@ class _AccountHomeState extends State<AccountHome> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _savedSetting(SavedSetting setting) {
+    final alerts = setting.alerts;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('${setting.name} · 바꾼 시각 ${setting.updatedAt}'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (setting.overrides.isEmpty) const Text('바꾼 수치 없음'),
+          for (final item in setting.overrides) Text('${item.name} ${item.text}'),
+          if (setting.hasConditions)
+            Text('알림 받을 조건 ${alerts == null ? '모든 조건' : (alerts.isEmpty ? '없음' : alerts.join(', '))}'),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => widget.onSetting(setting.scope),
     );
   }
 }

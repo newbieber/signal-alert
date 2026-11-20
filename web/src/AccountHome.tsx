@@ -107,6 +107,35 @@ export default function AccountHome({ token, member, onMember, onLeave, onPolicy
         처리정지는 이 계정의 정보를 알림에 쓰지 않게 합니다. 사람별 알림은 아직 없고, 그때 이 값을 따릅니다. 정지 중에도
         열람, 정정, 삭제, 재개는 됩니다.
       </p>
+      <h2>내 수치</h2>
+      <p className="note">
+        저장한 것만 보입니다. 바꾸지 않은 수치는 기본값을 쓰고, 따로 저장하지 않습니다. 수치를 바꾸는 화면은 앱에
+        있습니다.
+      </p>
+      {member.settings.length === 0 ? <p className="note">저장한 수치가 없습니다.</p> : null}
+      {member.settings.map((setting) => (
+        <section key={setting.scope}>
+          <p className="fact">
+            {setting.name} · 바꾼 시각 {setting.updated_at}
+          </p>
+          {setting.overrides.length === 0 ? <p className="note">바꾼 수치 없음</p> : null}
+          {setting.overrides.map((item) => (
+            <p key={item.key} className="fact">
+              {item.name} {item.text}
+            </p>
+          ))}
+          {setting.has_conditions ? (
+            <p className="fact">
+              알림 받을 조건{" "}
+              {setting.alerts === null
+                ? "모든 조건"
+                : setting.alerts.length === 0
+                  ? "없음"
+                  : setting.alerts.map((alert) => alert.name).join(", ")}
+            </p>
+          ) : null}
+        </section>
+      ))}
       <h2>접속기록</h2>
       {member.access.length === 0 ? <p className="note">기록이 없습니다.</p> : null}
       {member.access.map((item) => (

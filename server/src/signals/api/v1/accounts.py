@@ -6,11 +6,15 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
+from signals.adapters.db.settings_repo import SqlAlchemySettingsRepository
 from signals.api.v1.schemas import (
     AccessItem,
     LoginRequest,
     MarketingRequest,
     MemberResponse,
+    SavedAlertItem,
+    SavedSettingItem,
+    SavedValueItem,
     SessionResponse,
     SignupRequest,
 )
@@ -31,9 +35,23 @@ from signals.domain.accounts.membership import (
 from signals.domain.accounts.policy import privacy_document
 from signals.services.account_service import AccountService
 from signals.services.ports import IdentitySource
+from signals.services.settings_service import SavedSetting, list_saved
 
 
-def _member_body(member: Member, access: tuple[AccessRecord, ...]) -> MemberResponse:
+def _setting_item(item: SavedSetting) -> SavedSettingItem:
+    return SavedSettingItem(
+        scope=item.scope,
+        name=item.name,
+        overrides=[SavedValueItem(key=v.key, name=v.name, value=v.value, text=v.text) for v in item.overrides],
+        has_conditions=item.has_conditions,
+        alerts=None if item.alerts is None else [SavedAlertItem(key=a.key, name=a.name) for a in item.alerts],
+        updated_at=item.updated_at,
+    )
+
+
+async def _member_body(member: Member, access: tuple[AccessRecord, ...], session: AsyncSession) -> MemberResponse:
+    """열람 내용. 회원 행, 접속기록, 저장한 설정(바꾼 값만)을 함께 보인다."""
+    settings = await list_saved(SqlAlchemySettingsRepository(session), member.id)
     return MemberResponse(
         provider=member.provider,
         subject=member.subject,
@@ -45,6 +63,7 @@ def _member_body(member: Member, access: tuple[AccessRecord, ...]) -> MemberResp
         policy_version=member.policy_version,
         created_at=member.created_at,
         access=[AccessItem(action=item.action, at=item.at) for item in access],
+        settings=[_setting_item(item) for item in settings],
     )
 
 
@@ -115,7 +134,7 @@ def account_router(get_session, source: IdentitySource, privacy_contact: str) ->
             )
         except AccountError as error:
             raise _http(error) from error
-        return SessionResponse(token=token, member=_member_body(member, access))
+        return SessionResponse(token=token, member=await _member_body(member, access, session))
 
     @router.post("/v1/accounts/login", response_model=SessionResponse)
     async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)) -> SessionResponse:
@@ -126,46 +145,56 @@ def account_router(get_session, source: IdentitySource, privacy_contact: str) ->
             member, token, access = await service(session).login(identity)
         except AccountError as error:
             raise _http(error) from error
-        return SessionResponse(token=token, member=_member_body(member, access))
+        return SessionResponse(token=token, member=await _member_body(member, access, session))
 
     @router.get("/v1/accounts/me", response_model=MemberResponse)
-    async def me(opened: tuple[Member, AccountService, str] = Depends(open_member)) -> MemberResponse:
+    async def me(
+        opened: tuple[Member, AccountService, str] = Depends(open_member),
+        session: AsyncSession = Depends(get_session),
+    ) -> MemberResponse:
         member, current, _token = opened
         try:
             access = await current.record_view(member)
         except AccountError as error:
             raise _http(error) from error
-        return _member_body(member, access)
+        return await _member_body(member, access, session)
 
     @router.patch("/v1/accounts/me", response_model=MemberResponse)
     async def correct(
         body: MarketingRequest,
         opened: tuple[Member, AccountService, str] = Depends(open_member),
+        session: AsyncSession = Depends(get_session),
     ) -> MemberResponse:
         member, current, _token = opened
         try:
             updated, access = await current.correct_marketing(member, body.marketing_opt_in)
         except AccountError as error:
             raise _http(error) from error
-        return _member_body(updated, access)
+        return await _member_body(updated, access, session)
 
     @router.post("/v1/accounts/me/suspension", response_model=MemberResponse)
-    async def suspend(opened: tuple[Member, AccountService, str] = Depends(open_member)) -> MemberResponse:
+    async def suspend(
+        opened: tuple[Member, AccountService, str] = Depends(open_member),
+        session: AsyncSession = Depends(get_session),
+    ) -> MemberResponse:
         member, current, _token = opened
         try:
             updated, access = await current.set_suspended(member, True)
         except AccountError as error:
             raise _http(error) from error
-        return _member_body(updated, access)
+        return await _member_body(updated, access, session)
 
     @router.delete("/v1/accounts/me/suspension", response_model=MemberResponse)
-    async def resume(opened: tuple[Member, AccountService, str] = Depends(open_member)) -> MemberResponse:
+    async def resume(
+        opened: tuple[Member, AccountService, str] = Depends(open_member),
+        session: AsyncSession = Depends(get_session),
+    ) -> MemberResponse:
         member, current, _token = opened
         try:
             updated, access = await current.set_suspended(member, False)
         except AccountError as error:
             raise _http(error) from error
-        return _member_body(updated, access)
+        return await _member_body(updated, access, session)
 
     @router.delete("/v1/accounts/session", status_code=204)
     async def logout(opened: tuple[Member, AccountService, str] = Depends(open_member)) -> Response:

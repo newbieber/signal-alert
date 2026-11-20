@@ -98,3 +98,25 @@ def test_account_values_are_saved_in_the_same_table_and_settings_are_per_member(
     assert mine_body["values"] == {"account_krw": 30000000, "account_usd": 0, "risk_pct": 0.02}
     assert no_alerts.json()["detail"] == "계좌와 위험에는 알림 받을 조건이 없습니다."
     assert yours_body["overrides"] == {}  # 남의 설정은 보이지 않는다
+
+
+def test_my_page_shows_only_what_was_saved_with_names(tmp_path):
+    """열람은 저장한 그대로를 보인다. 기본값은 회원의 정보가 아니라서 넣지 않는다 (면접 노트 Q14)."""
+    with _client(tmp_path) as client:
+        mine, yours = _token(client, "person-a"), _token(client, "person-b")
+        before = client.get("/v1/accounts/me", headers=mine).json()
+        client.put("/v1/me/settings/fujimoto", headers=mine, json={"overrides": {"rsi_buy": 25}, "alerts": ["rsi_buy"]})
+        client.put("/v1/me/settings/account", headers=mine, json={"overrides": {"risk_pct": 0.02}})
+        after = client.get("/v1/accounts/me", headers=mine).json()
+        yours_body = client.get("/v1/accounts/me", headers=yours).json()
+
+    assert before["settings"] == []
+    fujimoto, account = after["settings"]  # 매매법 목록 순서 (fujimoto, account)
+    assert fujimoto["scope"] == "fujimoto" and fujimoto["name"] == "후지모토 시게루"
+    assert fujimoto["overrides"] == [{"key": "rsi_buy", "name": "RSI 매수, 이 값 이하", "value": 25, "text": "25"}]
+    assert fujimoto["alerts"] == [{"key": "rsi_buy", "name": "RSI 매수"}]
+    assert fujimoto["updated_at"].endswith("Z")
+    assert account["overrides"] == [{"key": "risk_pct", "name": "거래당 위험", "value": 0.02, "text": "2%"}]
+    assert fujimoto["has_conditions"] is True
+    assert (account["has_conditions"], account["alerts"]) == (False, None)
+    assert yours_body["settings"] == []  # 남의 설정은 보이지 않는다

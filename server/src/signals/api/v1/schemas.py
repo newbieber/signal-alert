@@ -20,6 +20,8 @@ from signals.core.clock import to_utc
 # 응답에 담는 순간은 UTC로 내보낸다 (conventions 7번, ADR-0013). 객체를 만들 때 UTC로 바꾸고, 시간대가 없으면 오류를 낸다.
 # Pydantic은 UTC datetime을 "2026-11-10T22:10:00Z"처럼 Z를 붙여 직렬화한다.
 UtcInstant = Annotated[datetime, AfterValidator(to_utc)]
+# bool이 정수로, "9"가 숫자로 바뀌지 않게 엄격한 타입으로 받는다. 종류 확인은 서버의 check_overrides가 한다.
+SettingValue = StrictBool | StrictInt | StrictFloat | StrictStr
 
 ProviderName = Literal["google", "apple", "kakao", "naver", "line", "yahoo_japan", "wechat"]
 
@@ -77,6 +79,29 @@ class AccessItem(BaseModel):
     at: datetime
 
 
+class SavedValueItem(BaseModel):
+    key: str
+    name: str
+    value: SettingValue
+    text: str  # 화면에 그대로 보일 값
+
+
+class SavedAlertItem(BaseModel):
+    key: str
+    name: str
+
+
+class SavedSettingItem(BaseModel):
+    """열람에 보이는 설정 한 묶음. 저장한 그대로이고 기본값은 넣지 않는다."""
+
+    scope: str
+    name: str
+    overrides: list[SavedValueItem]
+    has_conditions: bool  # 알림 받을 조건이 있는 범위인가 (account는 없다)
+    alerts: list[SavedAlertItem] | None  # null이면 모든 조건
+    updated_at: UtcInstant
+
+
 class MemberResponse(BaseModel):
     provider: str
     subject: str
@@ -88,6 +113,7 @@ class MemberResponse(BaseModel):
     policy_version: str
     created_at: datetime
     access: list[AccessItem]
+    settings: list[SavedSettingItem]  # 내 수치 (ADR-0028). 바꾼 값만
 
 
 class SessionResponse(BaseModel):
@@ -185,10 +211,6 @@ class ScopeItem(BaseModel):
 
 class MethodsResponse(BaseModel):
     scopes: list[ScopeItem]
-
-
-# bool이 정수로, "9"가 숫자로 바뀌지 않게 엄격한 타입으로 받는다. 종류 확인은 서버의 check_overrides가 한다.
-SettingValue = StrictBool | StrictInt | StrictFloat | StrictStr
 
 
 class SettingRequest(BaseModel):

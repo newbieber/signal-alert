@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from signals.adapters.db.tables import MemberSettingRow
@@ -15,9 +16,13 @@ class SqlAlchemySettingsRepository:
 
     async def get(self, member_id: str, scope: str) -> StoredSetting | None:
         row = await self._session.get(MemberSettingRow, (member_id, scope))
-        if row is None:
-            return None
-        return StoredSetting(dict(row.overrides), list(row.alerts) if row.alerts is not None else None, row.updated_at)
+        return None if row is None else _stored(row)
+
+    async def list_for(self, member_id: str) -> list[tuple[str, StoredSetting]]:
+        rows = await self._session.scalars(
+            select(MemberSettingRow).where(MemberSettingRow.member_id == member_id).order_by(MemberSettingRow.scope)
+        )
+        return [(row.scope, _stored(row)) for row in rows]
 
     async def save(
         self, member_id: str, scope: str, overrides: dict[str, Value], alerts: list[str] | None, at: datetime
@@ -30,3 +35,7 @@ class SqlAlchemySettingsRepository:
 
     async def commit(self) -> None:
         await self._session.commit()
+
+
+def _stored(row: MemberSettingRow) -> StoredSetting:
+    return StoredSetting(dict(row.overrides), list(row.alerts) if row.alerts is not None else None, row.updated_at)

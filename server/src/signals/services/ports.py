@@ -316,4 +316,7 @@ class SettingsRepository(Protocol):
     ) -> None:
         """그 회원의 그 범위를 통째로 바꾼다(있으면 덮고 없으면 넣는다)."""
 
+    async def list_for(self, member_id: str) -> list[tuple[str, StoredSetting]]:
+        """그 회원이 저장한 범위 전부 (scope, 저장한 것). 열람에 쓴다."""
+
     async def commit(self) -> None: ...

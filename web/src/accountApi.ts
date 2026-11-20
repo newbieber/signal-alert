@@ -8,6 +8,16 @@ export type AccessItem = {
   at: string;
 };
 
+/** 열람에 보이는 내 수치 한 묶음. 저장한 그대로이고 기본값은 없다. 이름과 보일 값은 서버가 준다. */
+export type SavedSetting = {
+  scope: string;
+  name: string;
+  overrides: { key: string; name: string; value: boolean | number | string; text: string }[];
+  has_conditions: boolean;
+  alerts: { key: string; name: string }[] | null; // null이면 모든 조건
+  updated_at: string;
+};
+
 export type Member = {
   provider: string;
   subject: string;
@@ -19,6 +29,7 @@ export type Member = {
   policy_version: string;
   created_at: string;
   access: AccessItem[];
+  settings: SavedSetting[];
 };
 
 export type Session = {
@@ -58,7 +69,12 @@ function isMember(value: unknown): value is Member {
     return false;
   }
   const body = value as Record<string, unknown>;
-  return typeof body.provider === "string" && typeof body.subject === "string" && Array.isArray(body.access);
+  return (
+    typeof body.provider === "string" &&
+    typeof body.subject === "string" &&
+    Array.isArray(body.access) &&
+    Array.isArray(body.settings)
+  );
 }
 
 async function send(path: string, init: RequestInit): Promise<unknown> {

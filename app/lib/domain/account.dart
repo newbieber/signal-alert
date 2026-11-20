@@ -17,6 +17,33 @@ class AccessItem {
   final String at;
 }
 
+/// 열람에 보이는 내 수치 한 묶음 (서버 `settings`). 저장한 그대로이고 기본값은 없다.
+/// 이름과 보일 값(text)은 서버가 매매법 선언에서 만들어 준다. 앱은 따로 들고 있지 않는다.
+class SavedSetting {
+  const SavedSetting({
+    required this.scope,
+    required this.name,
+    required this.overrides,
+    required this.hasConditions,
+    required this.alerts,
+    required this.updatedAt,
+  });
+
+  final String scope;
+  final String name;
+  final List<SavedValue> overrides;
+  final bool hasConditions; // 알림 받을 조건이 있는 범위인가 (계좌 값은 없다)
+  final List<String>? alerts; // 조건 이름. null이면 모든 조건
+  final String updatedAt;
+}
+
+class SavedValue {
+  const SavedValue(this.name, this.text);
+
+  final String name;
+  final String text;
+}
+
 class Member {
   const Member({
     required this.provider,
@@ -29,6 +56,7 @@ class Member {
     required this.policyVersion,
     required this.createdAt,
     required this.access,
+    this.settings = const [],
   });
 
   final String provider;
@@ -41,6 +69,7 @@ class Member {
   final String policyVersion;
   final String createdAt;
   final List<AccessItem> access;
+  final List<SavedSetting> settings;
 }
 
 class Session {
