@@ -34,7 +34,10 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | `session.dart` | 로그인 상태. 라우터가 듣는다 |
 | `shell.dart` | 하단 탭 세 개 |
 | `home_screen.dart` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 |
-| `stock_screens.dart` | 검색, 종목 상세 (2·3단계에서 채움) |
+| `stock_screens.dart` | 검색(2단계에서 채움), 종목 상세: 가격·전일 대비·기간 단추·일봉 차트 (3단계) |
+| `chart_api.dart` | 차트 API 클라이언트 (`GET /v1/symbols/{symbol}/chart`). snake_case와 거래일 문자열은 여기서만 바꾼다 |
+| `stock_chart.dart` | 차트 그리기: Lightweight Charts를 WebView에 띄우는 다리 (ADR-0024). 테스트는 가짜를 넣는다 |
+| `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` |
 | `methods_screen.dart` | 매매법 탭 (4단계에서 채움) |
 | `settings_screen.dart` | 설정 탭 |
 | `intro_screen.dart` | 첫 실행 안내 세 장 |
@@ -47,3 +50,17 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 이 프로젝트는 (../server)와 통신하여 사용자가 등록한 종목(코드)와 정의한 매수 시그널을 푸시 알림을 보내주는 기능과 차트기능을 제공한다.
 /ios 디렉토리는 아이폰을 대상으로 개발을 진행
 /android 디렉토리는 안드로이드 휴대폰을 대상으로 개발을 진행
+
+## 종목 상세와 차트 (3단계)
+
+차트는 TradingView Lightweight Charts를 WebView에 띄워 그린다 ([ADR-0024](../docs/adr/0024-chart-lightweight-charts.md)). JS 파일은 앱 안(`assets/chart/`)에 넣어 두어 오프라인에서도 뜨고 CDN을 부르지 않는다. 데이터는 서버 차트 API에서 200봉씩 받고, 차트를 과거 끝까지 밀거나 1년·5년을 누르면 그만큼 과거를 더 받는다. 서버는 저장한 일봉만 읽으므로 이때 토스를 부르지 않는다.
+
+서버를 켜 두고(`server`에서 `uv run signal`) 개발용 입구로 들어간 뒤, 홈의 검색창 → **종목 코드**(예: `005930`)를 넣고 [종목 상세 열기]를 누른다. 이름으로 찾는 검색은 2단계에서 붙이고, 그때 이 임시 칸을 바꾼다. 명령은 공통이다.
+
+```
+flutter run --dart-define=SIGNAL_DEV_SHELL=true
+```
+
+TradingView 표기는 차트 왼쪽 아래 로고(`attributionLogo`)와 설정 → 오픈소스 라이선스의 고지로 지킨다. 끄지 않는다.
+
+위젯 테스트는 WebView를 띄우지 못해서 차트 자리에 가짜를 넣는다. JS 차트가 실제로 그려지는지는 기기에서 보거나, Chrome 헤드리스로 `assets/chart/`를 열어 본다 (2026-11-20 Mac에서 캔들·거래량 패널·로고·원화 눈금 확인).

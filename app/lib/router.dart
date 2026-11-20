@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:signal_app/account_api.dart';
 import 'package:signal_app/account_home.dart';
 import 'package:signal_app/auth_screen.dart';
+import 'package:signal_app/chart_api.dart';
 import 'package:signal_app/home_screen.dart';
 import 'package:signal_app/intro_screen.dart';
 import 'package:signal_app/methods_screen.dart';
@@ -10,6 +11,7 @@ import 'package:signal_app/privacy_policy.dart';
 import 'package:signal_app/session.dart';
 import 'package:signal_app/settings_screen.dart';
 import 'package:signal_app/shell.dart';
+import 'package:signal_app/stock_chart.dart';
 import 'package:signal_app/stock_screens.dart';
 
 /// 화면 경로 목록. 이렇게 정한 이유는 docs/adr/0003-app-navigation.md에 있다.
@@ -30,6 +32,8 @@ import 'package:signal_app/stock_screens.dart';
 GoRouter buildRouter({
   required SessionStore session,
   required AccountApi api,
+  ChartApi? chartApi,
+  ChartViewBuilder? chartView,
   bool devShell = false,
   String? locale,
   bool? iphone,
@@ -66,7 +70,8 @@ GoRouter buildRouter({
                   GoRoute(path: 'search', builder: (context, state) => const SearchScreen()),
                   GoRoute(
                     path: 'stock/:symbol',
-                    builder: (context, state) => StockScreen(symbol: state.pathParameters['symbol']!),
+                    builder: (context, state) =>
+                        StockScreen(symbol: state.pathParameters['symbol']!, api: chartApi, chartView: chartView),
                   ),
                 ],
               ),

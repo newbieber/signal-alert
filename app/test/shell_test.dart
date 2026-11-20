@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:signal_app/account_api.dart';
+import 'package:signal_app/chart_api.dart';
 import 'package:signal_app/main.dart';
 import 'package:signal_app/notice.dart';
 import 'package:signal_app/router.dart';
@@ -20,10 +26,38 @@ const _member = Member(
   access: [],
 );
 
+/// 종목 상세가 서버를 부르지 않게 하는 가짜. 일봉 없는 빈 차트를 준다.
+final _chartApi = ChartApi(
+  client: MockClient(
+    (_) async => http.Response(
+      jsonEncode({
+        'symbol': '005930',
+        'name': '삼성전자',
+        'market': 'KR',
+        'is_listed': true,
+        'currency': null,
+        'candles': [],
+        'next_before': null,
+        'backfilled': false,
+      }),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    ),
+  ),
+);
+
 Future<SessionStore> _open(WidgetTester tester, {bool devShell = true, SessionStore? session}) async {
   final store = session ?? SessionStore();
   await tester.pumpWidget(
-    SignalApp(session: store, api: AccountApi(), devShell: devShell, locale: 'ko-KR', iphone: false),
+    SignalApp(
+      session: store,
+      api: AccountApi(),
+      chartApi: _chartApi,
+      chartView: (_) => const SizedBox(),
+      devShell: devShell,
+      locale: 'ko-KR',
+      iphone: false,
+    ),
   );
   await tester.pumpAndSettle();
   return store;
@@ -86,11 +120,22 @@ void main() {
     expect(_router(tester).state.matchedLocation, '/methods');
   });
 
+  testWidgets('검색 자리에서 종목 코드를 넣으면 종목 상세가 열린다 (2단계 검색 전 임시)', (tester) async {
+    await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
+    await tester.tap(find.text('종목 이름이나 코드 검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '005930');
+    await tester.tap(find.text('종목 상세 열기'));
+    await tester.pumpAndSettle();
+    expect(_router(tester).state.matchedLocation, '/home/stock/005930');
+    expect(find.text('삼성전자  005930'), findsOneWidget);
+  });
+
   testWidgets('종목 상세로 바로 가도 탭이 남고, 뒤로 가면 홈이다', (tester) async {
     await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
     _router(tester).go('/home/stock/005930');
     await tester.pumpAndSettle();
-    expect(find.text('005930'), findsOneWidget);
+    expect(find.text('삼성전자  005930'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.pageBack();

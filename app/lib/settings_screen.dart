@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:signal_app/session.dart';
 
-/// 설정 탭 (docs/screens/home.md 3번). 알림, 내 정보(열람·정정·처리정지·탈퇴), 처리방침.
+/// 설정 탭 (docs/screens/home.md 3번). 알림, 내 정보(열람·정정·처리정지·탈퇴), 처리방침, 오픈소스 라이선스(ADR-0024).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.session});
 
@@ -25,6 +25,12 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('개인정보 처리방침'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.go('/settings/policy'),
+          ),
+          ListTile(
+            title: const Text('오픈소스 라이선스'),
+            subtitle: const Text('차트: TradingView Lightweight Charts'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showLicensePage(context: context, applicationName: 'signal'),
           ),
           if (session.preview)
             ListTile(title: const Text('미리보기 나가기'), subtitle: const Text('개발용 입구로 들어온 상태입니다.'), onTap: session.signOut),

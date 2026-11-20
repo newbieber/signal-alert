@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.6.0
   go_router: ^18.1.4
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -53,6 +54,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # 앱 차트 (ADR-0024). Lightweight Charts JS와 다리 HTML을 앱에 넣는다.
+  assets:
+    - assets/chart/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
