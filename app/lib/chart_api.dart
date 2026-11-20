@@ -78,13 +78,14 @@ String sessionDateText(DateTime day) =>
 typedef ChartHeaders = Future<Map<String, String>> Function();
 
 class ChartApi {
-  ChartApi({this.base = 'http://127.0.0.1:8010', http.Client? client, ChartHeaders? headers})
-    : _client = client ?? http.Client(),
-      _headers = headers;
+  ChartApi({this.base = 'http://127.0.0.1:8010', http.Client? client, this.headers})
+    : _client = client ?? http.Client();
 
   final String base;
   final http.Client _client;
-  final ChartHeaders? _headers;
+
+  /// 요청마다 붙일 헤더 (로그인 토큰, 기기 ID).
+  final ChartHeaders? headers;
 
   Future<ChartPage> fetch(String symbol, {DateTime? before, int limit = 200}) async {
     final query = <String, String>{'limit': '$limit'};
@@ -94,8 +95,8 @@ class ChartApi {
     final uri = Uri.parse('$base/v1/symbols/${Uri.encodeComponent(symbol)}/chart').replace(queryParameters: query);
     final http.Response response;
     try {
-      final headers = await _headers?.call() ?? const <String, String>{};
-      response = await _client.get(uri, headers: headers);
+      final sent = await headers?.call() ?? const <String, String>{};
+      response = await _client.get(uri, headers: sent);
     } catch (error) {
       throw ChartApiException('서버에 연결하지 못했습니다.');
     }

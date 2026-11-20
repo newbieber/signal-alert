@@ -34,7 +34,10 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | `session.dart` | 로그인 상태. 라우터가 듣는다 |
 | `shell.dart` | 하단 탭 세 개 |
 | `home_screen.dart` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 |
-| `stock_screens.dart` | 검색(2단계에서 채움), 종목 상세: 가격·전일 대비·기간 단추·일봉 차트 (3단계) |
+| `stock_screens.dart` | 검색(입력이 0.3초 멈추면 요청, 늦게 온 옛 응답은 버림, 입력 전에는 최근 본 종목), 종목 상세: 가격·전일 대비·기간 단추·일봉 차트 |
+| `search_api.dart` | 검색 API 클라이언트 (`GET /v1/symbols?q=`) |
+| `recent_stocks.dart` | 최근 본 종목. 기기에만 저장(최대 10개), 서버로 보내지 않는다 |
+| `device.dart` | 기기 임의 ID. 조회 수 중복 거르기에만 쓴다 (ADR-0025) |
 | `chart_api.dart` | 차트 API 클라이언트 (`GET /v1/symbols/{symbol}/chart`). snake_case와 거래일 문자열은 여기서만 바꾼다 |
 | `stock_chart.dart` | 차트 그리기: Lightweight Charts를 WebView에 띄우는 다리 (ADR-0024). 테스트는 가짜를 넣는다 |
 | `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` |
@@ -55,7 +58,7 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 
 차트는 TradingView Lightweight Charts를 WebView에 띄워 그린다 ([ADR-0024](../docs/adr/0024-chart-lightweight-charts.md)). JS 파일은 앱 안(`assets/chart/`)에 넣어 두어 오프라인에서도 뜨고 CDN을 부르지 않는다. 데이터는 서버 차트 API에서 200봉씩 받고, 차트를 과거 끝까지 밀거나 1년·5년을 누르면 그만큼 과거를 더 받는다. 서버는 저장한 일봉만 읽으므로 이때 토스를 부르지 않는다.
 
-서버를 켜 두고(`server`에서 `uv run signal`) 앱을 연 뒤(로그인하지 않아도 된다), 홈의 검색창 → **종목 코드**(예: `005930`)를 넣고 [종목 상세 열기]를 누른다. 이름으로 찾는 검색은 2단계에서 붙이고, 그때 이 임시 칸을 바꾼다. 명령은 공통이다.
+서버를 켜 두고(`server`에서 `uv run signal`) 앱을 연 뒤(로그인하지 않아도 된다), 홈의 검색창에 이름이나 코드(예: `삼성`, `005930`, `soxl`)를 쳐서 결과를 누른다. 서버 `stocks`가 비어 있으면 결과가 없으니 `--sync-stocks`를 먼저 돌린다. 명령은 공통이다.
 
 ```
 flutter run --dart-define=SIGNAL_DEV_SHELL=true

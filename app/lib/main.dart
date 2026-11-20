@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:signal_app/account_api.dart';
 import 'package:signal_app/chart_api.dart';
 import 'package:signal_app/router.dart';
+import 'package:signal_app/search_api.dart';
 import 'package:signal_app/session.dart';
 import 'package:signal_app/stock_chart.dart';
 
@@ -24,6 +25,7 @@ class SignalApp extends StatefulWidget {
     required this.api,
     this.chartApi,
     this.chartView,
+    this.searchApi,
     this.devShell = false,
     this.locale,
     this.iphone,
@@ -33,6 +35,7 @@ class SignalApp extends StatefulWidget {
   final AccountApi api;
   final ChartApi? chartApi;
   final ChartViewBuilder? chartView;
+  final SearchApi? searchApi;
   final bool devShell;
   final String? locale;
   final bool? iphone;
@@ -48,6 +51,7 @@ class _SignalAppState extends State<SignalApp> {
     api: widget.api,
     chartApi: widget.chartApi,
     chartView: widget.chartView,
+    searchApi: widget.searchApi,
     devShell: widget.devShell,
     locale: widget.locale,
     iphone: widget.iphone,

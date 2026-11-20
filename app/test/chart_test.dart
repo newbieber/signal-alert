@@ -77,6 +77,8 @@ Future<void> _open(WidgetTester tester, ChartApi api, _FakeChart chart) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('ChartApi', () {
     test('보낸 before는 거래일 문자열이고, 받은 거래일은 날짜로 바꾼다', () async {
       final asked = <Uri>[];

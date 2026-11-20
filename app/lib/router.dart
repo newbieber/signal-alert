@@ -9,6 +9,7 @@ import 'package:signal_app/home_screen.dart';
 import 'package:signal_app/intro_screen.dart';
 import 'package:signal_app/methods_screen.dart';
 import 'package:signal_app/privacy_policy.dart';
+import 'package:signal_app/search_api.dart';
 import 'package:signal_app/session.dart';
 import 'package:signal_app/settings_screen.dart';
 import 'package:signal_app/shell.dart';
@@ -37,6 +38,7 @@ GoRouter buildRouter({
   required AccountApi api,
   ChartApi? chartApi,
   ChartViewBuilder? chartView,
+  SearchApi? searchApi,
   bool devShell = false,
   String? locale,
   bool? iphone,
@@ -84,7 +86,10 @@ GoRouter buildRouter({
                   builder: (context, _) => HomeScreen(session: session),
                 ),
                 routes: [
-                  GoRoute(path: 'search', builder: (context, state) => const SearchScreen()),
+                  GoRoute(
+                    path: 'search',
+                    builder: (context, state) => SearchScreen(api: searchApi),
+                  ),
                   GoRoute(
                     path: 'stock/:symbol',
                     builder: (context, state) =>
