@@ -5,6 +5,15 @@
 최근 N일(sequence_window, 기본 20) 안에 RSI 매수가 켜진 날이 있고, 그 날 이후에 MACD 매수가 켜진 날이 있고,
 오늘 일목 매수가 켜져 있으면 종합 매수다. 셋이 같은 날이어도 순서대로 켜진 것으로 본다. N은 사용자가 바꿀 수 있다.
 
+바꿀 수 있는 수치(기본값, 범위)
+- RSI 기간 14일(2~100), RSI 매수 30 이하(1~99), RSI 매도 70 이상(1~99). 매수 기준 < 매도 기준.
+- MACD 빠른 선 12일(2~100), 느린 선 26일(2~100), 시그널 9일(2~50). 빠른 선 < 느린 선.
+- 일목 전환선 9일(2~60), 기준선 26일(2~60), 선행스팬 B 52일(2~120). 전환선 < 기준선 < 선행스팬 B.
+  앞뒤 이동은 따로 두지 않고 기준선 값을 쓴다(hosoda.py는 따로 둔다). 후행 비교는 26일 전 고가다.
+- 종합 매수 창 20일(1~60).
+최대값은 매일 검사가 읽는 일봉 200개 안에서 계산이 끝나게 잡았다. 사람이 바꾼 값은 저장 전에
+domain/checking/settings.py가 확인한다 (2026-11-20, ADR-0028).
+
 여기서는 계산만 하고 문장은 만들지 않는다. 다만 문장의 틀(지표 읽기, 조건 설명)은 아래 INDICATORS·CONDITIONS에
 선언하고, 틀에 숫자를 채우는 일은 report.py가 맡는다.
 """
@@ -16,22 +25,41 @@ from signals.domain.checking.system import (
     ConditionResult,
     Evaluation,
     Indicator,
+    Kind,
+    LessThan,
     Parameter,
     Params,
     System,
 )
 
+# 최대값은 매일 검사가 읽는 일봉 200개 안에서 계산이 끝나게 잡았다.
+# MACD는 느린 선 + 시그널, 일목은 선행스팬 B + 기준선(앞뒤 이동)만큼 일봉이 있어야 한다.
 PARAMETERS = (
-    Parameter("rsi_period", "RSI 기간", 14, minimum=1),
-    Parameter("rsi_buy", "RSI 매수, 이 값 이하", 30, minimum=0),
-    Parameter("rsi_sell", "RSI 매도, 이 값 이상", 70, minimum=0),
-    Parameter("macd_fast", "MACD 빠른 선", 12, minimum=1),
-    Parameter("macd_slow", "MACD 느린 선", 26, minimum=1),
-    Parameter("macd_signal", "MACD 시그널", 9, minimum=1),
-    Parameter("tenkan", "일목 전환선", 9, minimum=1),
-    Parameter("kijun", "일목 기준선", 26, minimum=1),
-    Parameter("span_b", "일목 선행스팬 B", 52, minimum=1),
-    Parameter("sequence_window", "종합 매수 창(일), RSI → MACD → 일목이 이 안에", 20, minimum=1),
+    Parameter("rsi_period", "RSI 기간", 14, minimum=2, maximum=100, kind=Kind.INTEGER, unit="일"),
+    Parameter("rsi_buy", "RSI 매수, 이 값 이하", 30, minimum=1, maximum=99, kind=Kind.NUMBER),
+    Parameter("rsi_sell", "RSI 매도, 이 값 이상", 70, minimum=1, maximum=99, kind=Kind.NUMBER),
+    Parameter("macd_fast", "MACD 빠른 선", 12, minimum=2, maximum=100, kind=Kind.INTEGER, unit="일"),
+    Parameter("macd_slow", "MACD 느린 선", 26, minimum=2, maximum=100, kind=Kind.INTEGER, unit="일"),
+    Parameter("macd_signal", "MACD 시그널", 9, minimum=2, maximum=50, kind=Kind.INTEGER, unit="일"),
+    Parameter("tenkan", "일목 전환선", 9, minimum=2, maximum=60, kind=Kind.INTEGER, unit="일"),
+    Parameter("kijun", "일목 기준선", 26, minimum=2, maximum=60, kind=Kind.INTEGER, unit="일"),
+    Parameter("span_b", "일목 선행스팬 B", 52, minimum=2, maximum=120, kind=Kind.INTEGER, unit="일"),
+    Parameter(
+        "sequence_window",
+        "종합 매수 창(일), RSI → MACD → 일목이 이 안에",
+        20,
+        minimum=1,
+        maximum=60,
+        kind=Kind.INTEGER,
+        unit="일",
+    ),
+)
+
+RULES = (
+    LessThan("rsi_buy", "rsi_sell"),
+    LessThan("macd_fast", "macd_slow"),
+    LessThan("tenkan", "kijun"),
+    LessThan("kijun", "span_b"),
 )
 
 INDICATORS = (
@@ -181,6 +209,7 @@ SYSTEM = System(
     key="fujimoto",
     name="후지모토 시게루",
     parameters=PARAMETERS,
+    rules=RULES,
     indicators=INDICATORS,
     conditions=CONDITIONS,
     evaluate=evaluate,

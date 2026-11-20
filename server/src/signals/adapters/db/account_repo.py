@@ -6,7 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from signals.adapters.db.tables import AccessLogRow, MemberRow, SessionRow
+from signals.adapters.db.tables import AccessLogRow, MemberRow, MemberSettingRow, SessionRow
 from signals.core.clock import to_utc
 from signals.domain.accounts.membership import AccessRecord, Member
 from signals.services.ports import RepositoryConflict
@@ -119,6 +119,8 @@ class SqlAlchemyAccountRepository:
         await self._session.execute(
             update(AccessLogRow).where(AccessLogRow.member_id == member_id).values(member_id="")
         )
+        # 회원을 가리키는 줄을 회원보다 먼저 지운다. member_settings는 members.id 외래키라 순서가 바뀌면 DB가 막는다.
+        await self._session.execute(delete(MemberSettingRow).where(MemberSettingRow.member_id == member_id))
         await self._session.execute(update(MemberRow).where(MemberRow.id == member_id).values(subject="", email=None))
         await self._session.execute(delete(MemberRow).where(MemberRow.id == member_id))
         await self._session.execute(delete(SessionRow).where(SessionRow.member_id == member_id))

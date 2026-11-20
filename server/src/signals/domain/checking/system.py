@@ -10,20 +10,50 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
+from enum import StrEnum
 
 from signals.domain.checking.market import Candle
 
 Side = str  # "buy" | "sell"
 
 
+class Kind(StrEnum):
+    """수치의 종류 (server/docs/method-parameters.md "수치의 종류"). 저장할 때 확인하는 방법이 종류마다 다르다."""
+
+    INTEGER = "integer"  # 기간·일수·개월·봉
+    NUMBER = "number"  # 배수·문턱·계수
+    RATIO = "ratio"  # 비율. 0.08 = 8% (API 계약 conventions 7번: 1 = 100%). 화면에서만 %로 보인다
+    CHOICE = "choice"  # 정해진 값 중 하나 (종가/고가 등)
+    TOGGLE = "toggle"  # 켜기·끄기
+
+
+Value = float | int | str | bool
+
+
 @dataclass(frozen=True)
 class Parameter:
-    """사용자가 바꿀 수 있는 수치 하나. 기본값은 그 트레이더가 정한 조건을 따른다."""
+    """사용자가 바꿀 수 있는 수치 하나. 기본값은 그 트레이더가 정한 조건을 따른다.
+
+    한 수치만 보고 확인할 수 있는 것(종류, 최소·최대, 선택지)은 여기에 적는다.
+    두 수치를 같이 봐야 하는 것(빠른 선 < 느린 선)은 System.rules에 적는다.
+    """
 
     key: str
     name: str
-    default: float
+    default: Value
     minimum: float | None = None
+    maximum: float | None = None
+    kind: Kind = Kind.NUMBER
+    unit: str = ""  # 화면 표시용: "일", "배", "σ". 비율은 kind가 정한다
+    choices: tuple[tuple[str, str], ...] = ()  # CHOICE일 때 (저장 값, 보이는 이름)
+
+
+@dataclass(frozen=True)
+class LessThan:
+    """smaller 수치가 larger 수치보다 작아야 한다 (예: MACD 빠른 선 < 느린 선, RSI 매수 기준 < 매도 기준)."""
+
+    smaller: str
+    larger: str
 
 
 @dataclass(frozen=True)
@@ -92,7 +122,7 @@ class Evaluation:
         return tuple(item for item in self.conditions if item.newly)
 
 
-Params = Mapping[str, float]
+Params = Mapping[str, Value]
 Evaluate = Callable[[str, list[Candle], Params | None], Evaluation]
 
 
@@ -102,14 +132,16 @@ class System:
     key: str
     name: str
     parameters: tuple[Parameter, ...] = ()
+    # 수치 사이의 관계. 확인은 기본값 위에 바꾼 값을 덮은 "최종 수치"로 한다 (domain/checking/settings.py).
+    rules: tuple[LessThan, ...] = ()
     indicators: tuple[Indicator, ...] = ()
     conditions: tuple[Condition, ...] = ()
     evaluate: Evaluate | None = None
 
-    def defaults(self) -> dict[str, float]:
+    def defaults(self) -> dict[str, Value]:
         return {item.key: item.default for item in self.parameters}
 
-    def resolve(self, overrides: Params | None) -> dict[str, float]:
+    def resolve(self, overrides: Params | None) -> dict[str, Value]:
         """기본값 위에 사용자가 바꾼 값만 덮는다. 모르는 키는 무시한다."""
         values = self.defaults()
         for key, value in (overrides or {}).items():
