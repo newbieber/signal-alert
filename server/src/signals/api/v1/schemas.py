@@ -3,7 +3,17 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    field_validator,
+)
 
 from signals.core.clock import to_utc
 
@@ -127,3 +137,72 @@ class SearchItem(BaseModel):
 
 class SearchResponse(BaseModel):
     results: list[SearchItem]
+
+
+class ChoiceItem(BaseModel):
+    value: str
+    label: str
+
+
+class ParameterItem(BaseModel):
+    """바꿀 수 있는 수치 하나의 선언 (ADR-0028). 화면은 이것만 보고 입력 칸을 그린다.
+
+    kind: integer·number·ratio(0.08 = 8%)·choice·toggle. 비율도 소수로 주고받는다 (conventions 7번).
+    """
+
+    key: str
+    name: str
+    kind: Literal["integer", "number", "ratio", "choice", "toggle"]
+    unit: str
+    default: bool | int | float | str
+    minimum: float | None
+    maximum: float | None
+    choices: list[ChoiceItem]
+
+
+class RuleItem(BaseModel):
+    """smaller 수치가 larger 수치보다 작아야 한다."""
+
+    smaller: str
+    larger: str
+
+
+class ConditionItem(BaseModel):
+    key: str
+    side: Literal["buy", "sell"]
+    name: str
+
+
+class ScopeItem(BaseModel):
+    """설정 한 묶음: 대표 매매법 하나 또는 회원 값(account)."""
+
+    key: str
+    name: str
+    parameters: list[ParameterItem]
+    rules: list[RuleItem]
+    conditions: list[ConditionItem]
+
+
+class MethodsResponse(BaseModel):
+    scopes: list[ScopeItem]
+
+
+# bool이 정수로, "9"가 숫자로 바뀌지 않게 엄격한 타입으로 받는다. 종류 확인은 서버의 check_overrides가 한다.
+SettingValue = StrictBool | StrictInt | StrictFloat | StrictStr
+
+
+class SettingRequest(BaseModel):
+    """바꾼 값만 보낸다. 기본값과 같은 값은 서버가 빼고 저장한다. alerts가 null이면 모든 조건을 알린다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    overrides: dict[str, SettingValue] = Field(default_factory=dict, max_length=100)
+    alerts: list[str] | None = Field(default=None, max_length=100)
+
+
+class SettingResponse(BaseModel):
+    scope: str
+    values: dict[str, SettingValue]  # 기본값 위에 바꾼 값을 덮은 최종 수치
+    overrides: dict[str, SettingValue]  # 바꾼 값만
+    alerts: list[str] | None
+    updated_at: UtcInstant | None

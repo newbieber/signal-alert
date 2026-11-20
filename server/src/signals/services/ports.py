@@ -16,6 +16,8 @@ from signals.domain.checking.alert import Delivery, OutboxAlert, PendingAlert
 from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
+from signals.domain.checking.settings import StoredSetting
+from signals.domain.checking.system import Value
 from signals.domain.stocks.chart import DailyBar
 from signals.domain.stocks.listing import FoundStock, ListedStock, StoredStock
 
@@ -302,3 +304,16 @@ class ViewCounter(Protocol):
 
     async def take(self) -> dict[tuple[int, date], int]:
         """쌓인 (종목, 날짜)별 숫자를 꺼내고 지운다. 꺼내는 사이에 들어온 조회는 다음 번에 나온다."""
+
+
+class SettingsRepository(Protocol):
+    """회원 설정(member_settings, ADR-0028). 쓰기는 commit을 불러야 반영된다."""
+
+    async def get(self, member_id: str, scope: str) -> StoredSetting | None: ...
+
+    async def save(
+        self, member_id: str, scope: str, overrides: dict[str, Value], alerts: list[str] | None, at: datetime
+    ) -> None:
+        """그 회원의 그 범위를 통째로 바꾼다(있으면 덮고 없으면 넣는다)."""
+
+    async def commit(self) -> None: ...

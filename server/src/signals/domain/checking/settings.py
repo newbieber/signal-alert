@@ -13,8 +13,48 @@
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
-from signals.domain.checking.system import Kind, LessThan, Parameter, Value
+from signals.domain.checking.system import Condition, Kind, LessThan, Parameter, System, Value
+
+# 회원 값 묶음 (ADR-0028). 매매법과 상관없이 여러 매매법의 수량 계산이 같이 쓴다.
+ACCOUNT_SCOPE = "account"
+
+# 계좌 크기는 선택 항목이다. 0이면 "넣지 않음"이고 수량 계산만 비운다 (알림은 그대로).
+# 원화·달러를 따로 받는다. 하나로 받으면 서버가 환율과 그 시점을 정해야 한다 (사용자 결정 2026-11-20).
+ACCOUNT_PARAMETERS = (
+    Parameter("account_krw", "원화 계좌 크기", 0, minimum=0, maximum=10_000_000_000_000, kind=Kind.NUMBER, unit="원"),
+    Parameter("account_usd", "달러 계좌 크기", 0, minimum=0, maximum=10_000_000_000, kind=Kind.NUMBER, unit="달러"),
+    # 기본 1%: 스페란데오 1%, 엘더 2%, 에크하르트 단위당 1% (method-parameters.md)
+    Parameter("risk_pct", "거래당 위험", 0.01, minimum=0.001, maximum=0.05, kind=Kind.RATIO),
+)
+
+
+@dataclass(frozen=True)
+class Scope:
+    """저장할 수 있는 설정 한 묶음. 매매법 하나이거나 회원 값(account)이다."""
+
+    key: str
+    name: str
+    parameters: tuple[Parameter, ...]
+    rules: tuple[LessThan, ...]
+    conditions: tuple[Condition, ...]  # 알림 받을 조건. 회원 값에는 없다
+
+
+def method_scope(system: System) -> Scope:
+    return Scope(system.key, system.name, system.parameters, system.rules, system.conditions)
+
+
+ACCOUNT = Scope(ACCOUNT_SCOPE, "계좌와 위험", ACCOUNT_PARAMETERS, (), ())
+
+
+@dataclass(frozen=True)
+class StoredSetting:
+    """저장해 둔 한 묶음: 바꾼 값만(overrides)과 알림 받을 조건 키(alerts, 없으면 None = 모든 조건)."""
+
+    overrides: dict[str, Value]
+    alerts: list[str] | None
+    updated_at: datetime
 
 
 @dataclass(frozen=True)
@@ -80,3 +120,19 @@ def _show(item: Parameter, value: object) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return f"{value}{item.unit}"
+
+
+def check_alerts(scope: Scope, alerts: Sequence[str] | None) -> list[Problem]:
+    """알림 받을 조건은 그 매매법의 조건 키여야 한다. 회원 값에는 알림이 없다."""
+    if alerts is None:
+        return []
+    if not scope.conditions:
+        return [Problem("alerts", f"{scope.name}에는 알림 받을 조건이 없습니다.")]
+    known = {item.key for item in scope.conditions}
+    return [Problem("alerts", f"알 수 없는 조건입니다: {key}") for key in alerts if key not in known]
+
+
+def only_changed(parameters: Sequence[Parameter], overrides: Mapping[str, Value]) -> dict[str, Value]:
+    """기본값과 같은 값은 빼고 바꾼 값만 남긴다. 기본값을 고치면 안 바꾼 사람이 저절로 따라가게 (plan.md 8번)."""
+    defaults = {item.key: item.default for item in parameters}
+    return {key: value for key, value in overrides.items() if defaults.get(key) != value}

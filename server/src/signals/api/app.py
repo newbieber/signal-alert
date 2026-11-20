@@ -20,9 +20,10 @@ from signals.adapters.db.schema import ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
-from signals.api.deps import session_dependency
+from signals.api.deps import member_dependency, session_dependency
 from signals.api.v1.accounts import account_router
 from signals.api.v1.schemas import HealthResponse, LocalSchedule
+from signals.api.v1.settings import settings_router
 from signals.api.v1.stocks import stock_router
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
@@ -87,10 +88,12 @@ def create_app(
             "http://127.0.0.1:5173",
             "http://localhost:5173",
         ],
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
     )
     app.include_router(account_router(get_session, source, settings.privacy_contact))
+    # 내 수치 (4단계, ADR-0028). 선언은 로그인 없이, 내 설정은 로그인 필요 (ADR-0026).
+    app.include_router(settings_router(get_session, member_dependency(get_session)))
     # 차트는 저장한 일봉을 읽는다. 처음 여는 종목만 토스를 한 번 부른다 (ADR-0023).
     app.include_router(
         stock_router(

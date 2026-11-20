@@ -144,6 +144,8 @@ curl http://127.0.0.1:8010/v1/symbols/005930/chart
 curl "http://127.0.0.1:8010/v1/symbols/005930/chart?before=2026-03-02&limit=200"
 ```
 
+`GET /v1/methods`는 대표 매매법(판정 규칙이 있는 것, 지금은 후지모토)과 회원 값(`account`: 원화·달러 계좌 크기, 거래당 위험 %)의 수치 선언(종류·단위·기본값·최소·최대·선택지·관계 규칙·알림 조건)을 로그인 없이 준다. `GET·PUT /v1/me/settings/{scope}`는 로그인한 회원의 설정이다. PUT은 바꾼 값만 보내고(`overrides`), 서버가 확인한 뒤 기본값과 같은 값은 빼고 `member_settings`에 저장한다. 틀리면 422와 칸마다 문장(`problems`)을 준다. 기본값은 코드 선언에 있다 ([ADR-0028](../docs/adr/0028-member-settings-one-table.md)).
+
 `GET /v1/symbols?q=`는 저장해 둔 `stocks`에서 찾는다(토스를 부르지 않는다). 이름·코드가 찾는 말로 시작하는 것 먼저, 그 안에서 최근 30일 종목 상세 조회 수가 많은 순, 같으면 이름순이다. 상장 폐지 종목도 같은 순서로 섞이고 `is_listed`로 구분한다. 검색·차트는 로그인 없이 부른다 ([ADR-0026](../docs/adr/0026-browse-without-login.md)). 조회 수는 차트를 처음 열 때 Redis(compose, 6380)에서 세고(같은 사람은 하루 한 번, 로그인은 회원·비로그인은 `X-Device-Id`), 하루 한 번 `stock_view_days`에 날짜별로 더한다 ([ADR-0025](../docs/adr/0025-view-count-redis.md)). Redis를 끄거나 `SIGNAL_REDIS_URL`을 비워도 검색·차트는 그대로 돈다.
 
 `GET /v1/symbols/{symbol}/chart`는 저장한 일봉을 오래된 순으로 최근 `limit`개(기본 200, 최대 1000) 준다. 과거는 응답의 `next_before`를 `before`로 넘겨 더 받는다. `before` 날은 빼고 주므로 쪽끼리 겹치지 않고, 더 없으면 `next_before`가 `null`이다. 처음 여는 종목(저장한 일봉이 없음)만 그 요청 안에서 토스를 한 번 불러 최신 쪽을 저장한다. 그 아래 과거는 다음 `--backfill`이 채운다(`backfilled: false`). 처음 여는 종목에서 토스가 실패하면 기다리지 않고 503이다. 지표와 켜진 날(`method`)은 4단계에서 붙인다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)).
