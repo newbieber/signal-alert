@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signal_app/chart_api.dart';
+import 'package:signal_app/device.dart';
 import 'package:signal_app/stock_chart.dart';
 import 'package:signal_app/stock_screens.dart';
 
@@ -103,6 +106,37 @@ void main() {
         () => api.fetch('005930'),
         throwsA(isA<ChartApiException>().having((e) => e.message, 'message', '시세를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.')),
       );
+    });
+  });
+
+  group('조회 수용 헤더 (ADR-0025)', () {
+    test('차트 요청에 로그인 토큰과 기기 ID를 붙인다', () async {
+      final seen = <Map<String, String>>[];
+      final api = ChartApi(
+        client: MockClient((request) async {
+          seen.add(request.headers);
+          return http.Response(
+            jsonEncode(_page(_days(1))),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+        headers: () async => {'Authorization': 'Bearer t1', 'X-Device-Id': 'abc'},
+      );
+      await api.fetch('005930');
+      expect(seen.single['Authorization'], 'Bearer t1');
+      expect(seen.single['X-Device-Id'], 'abc');
+    });
+
+    test('기기 ID는 처음 한 번 만들어 저장하고, 다음부터는 같은 값을 쓴다', () async {
+      SharedPreferences.setMockInitialValues({});
+      DeviceId.forgetForTest();
+      final first = await DeviceId.load();
+      DeviceId.forgetForTest();
+      final again = await DeviceId.load();
+      expect(first, matches(RegExp(r'^[0-9a-f]{32}$')));
+      expect(again, first);
+      expect(DeviceId.generate(Random(1)), isNot(DeviceId.generate(Random(2))));
     });
   });
 

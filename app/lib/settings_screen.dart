@@ -14,6 +14,13 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
         children: [
+          if (!session.signedIn)
+            ListTile(
+              title: const Text('로그인'),
+              subtitle: const Text('담기, 매매법 적용, 내 수치, 알림은 로그인한 뒤에 쓸 수 있습니다.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/login?from=/settings'),
+            ),
           const ListTile(enabled: false, title: Text('알림'), subtitle: Text('푸시 알림을 붙일 때 켜고 끌 수 있습니다.')),
           ListTile(
             title: const Text('내 정보'),

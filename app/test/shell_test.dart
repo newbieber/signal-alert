@@ -75,28 +75,86 @@ Future<void> _skipIntro(WidgetTester tester) async {
 }
 
 void main() {
-  test('로그인 전에는 어느 주소든 로그인 화면으로 간다', () {
+  test('로그인 전에도 둘러보기 화면은 들어가고, 기능 화면만 로그인으로 보낸다 (ADR-0026)', () {
     final session = SessionStore();
-    expect(entryFor(session, '/home/stock/005930'), '/login');
-    expect(entryFor(session, '/login'), isNull);
+    for (final open in [
+      '/home',
+      '/home/search',
+      '/home/stock/005930',
+      '/methods',
+      '/settings',
+      '/settings/policy',
+      '/login',
+    ]) {
+      expect(entryFor(session, Uri.parse(open)), isNull, reason: open);
+    }
+    expect(entryFor(session, Uri.parse('/settings/privacy')), '/login?from=%2Fsettings%2Fprivacy');
+    expect(entryFor(session, Uri.parse('/intro')), '/home');
   });
 
-  test('가입 직후에는 첫 실행 안내를 먼저, 끝나면 홈으로 간다', () {
-    final session = SessionStore()..signIn('t', _member, firstTime: true);
-    expect(entryFor(session, '/home'), '/intro');
-    session.finishIntro();
-    expect(entryFor(session, '/intro'), '/home');
-    expect(entryFor(session, '/home/stock/005930'), isNull);
+  test('로그인하면 가려던 곳으로, 가입 직후면 첫 실행 안내를 거쳐 가려던 곳으로 간다', () {
+    final session = SessionStore()..signIn('t', _member, firstTime: false);
+    expect(entryFor(session, Uri.parse('/login?from=/settings/privacy')), '/settings/privacy');
+    expect(entryFor(session, Uri.parse('/login')), '/home');
+    expect(entryFor(session, Uri.parse('/login?from=//evil.example')), '/home'); // 앱 밖 주소는 받지 않는다
+
+    final fresh = SessionStore()..signIn('t', _member, firstTime: true);
+    expect(entryFor(fresh, Uri.parse('/login?from=/home/stock/005930')), '/intro?from=%2Fhome%2Fstock%2F005930');
+    expect(entryFor(fresh, Uri.parse('/home')), '/intro?from=%2Fhome');
+    fresh.finishIntro();
+    expect(entryFor(fresh, Uri.parse('/intro?from=/home/stock/005930')), '/home/stock/005930');
+    expect(entryFor(fresh, Uri.parse('/intro')), '/home');
+  });
+
+  testWidgets('로그인하지 않아도 앱을 열면 홈이고, 내 종목 칸만 로그인 안내다', (tester) async {
+    await _open(tester);
+    expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
+    expect(find.text('로그인하면 담은 종목과 오늘 상태가 보입니다'), findsOneWidget);
+    expect(find.text('거래량 많은 종목'), findsOneWidget);
+
+    _router(tester).go('/home/stock/005930');
+    await tester.pumpAndSettle();
+    expect(find.text('삼성전자  005930'), findsOneWidget);
+  });
+
+  testWidgets('로그인하지 않고 내 정보를 열면 로그인으로 가고, 로그인하면 내 정보로 돌아온다', (tester) async {
+    final session = await _open(tester);
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('내 정보'));
+    await tester.pumpAndSettle();
+    expect(find.text('구글로 로그인'), findsOneWidget);
+
+    session.signIn('t', _member, firstTime: false);
+    await tester.pumpAndSettle();
+    expect(find.text('이메일 me@example.com'), findsOneWidget);
+  });
+
+  testWidgets('로그인 화면을 닫으면 온 곳으로 돌아간다', (tester) async {
+    await _open(tester);
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('로그인'));
+    await tester.pumpAndSettle();
+    expect(find.text('구글로 로그인'), findsOneWidget);
+
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.text('개인정보 처리방침'), findsOneWidget);
   });
 
   testWidgets('개발용 입구는 플래그가 없으면 보이지 않는다', (tester) async {
     await _open(tester, devShell: false);
+    await tester.tap(find.text('로그인'));
+    await tester.pumpAndSettle();
     expect(find.text('구글로 로그인'), findsOneWidget);
     expect(find.text('로그인 없이 틀 보기 (개발용)'), findsNothing);
   });
 
   testWidgets('개발용 입구로 들어오면 첫 실행 안내 세 장 뒤에 홈과 탭 세 개가 보인다', (tester) async {
     await _open(tester);
+    await tester.tap(find.text('로그인'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그인 없이 틀 보기 (개발용)'));
     await tester.pumpAndSettle();
     expect(find.text('signal은 알려 주기만 합니다.'), findsOneWidget);
@@ -177,7 +235,7 @@ void main() {
     expect(find.text('수집 항목과 목적'), findsOneWidget);
   });
 
-  testWidgets('미리보기에서는 내 정보가 로그인을 요구하고, 나가면 로그인 화면이다', (tester) async {
+  testWidgets('미리보기에서는 내 정보가 로그인을 요구하고, 나가면 로그인하지 않은 둘러보기로 돌아온다', (tester) async {
     final session = await _open(tester);
     session.enterPreview();
     session.finishIntro();
@@ -193,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('미리보기 나가기'));
     await tester.pumpAndSettle();
-    expect(find.text('구글로 로그인'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('로그인'), findsOneWidget); // 설정 탭의 로그인 줄
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 }

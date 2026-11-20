@@ -22,6 +22,7 @@ class AuthScreen extends StatefulWidget {
     this.api,
     this.onSignedIn,
     this.onPreview,
+    this.onClose,
   });
 
   final String? locale;
@@ -33,6 +34,9 @@ class AuthScreen extends StatefulWidget {
 
   /// 값이 있을 때만 "로그인 없이 틀 보기 (개발용)"를 보여 준다. main.dart는 SIGNAL_DEV_SHELL이 켜졌을 때만 이 값을 넘긴다.
   final VoidCallback? onPreview;
+
+  /// 값이 있으면 위에 닫기 단추를 둔다. 둘러보다가 로그인하러 온 사람이 그냥 돌아갈 수 있게 (ADR-0026).
+  final VoidCallback? onClose;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -114,6 +118,12 @@ class _AuthScreenState extends State<AuthScreen> {
     final buttons = loginProviders(_locale, iphone: _iphone);
 
     return Scaffold(
+      appBar: widget.onClose == null
+          ? null
+          : AppBar(
+              leading: CloseButton(onPressed: widget.onClose),
+              title: const Text('로그인'),
+            ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),

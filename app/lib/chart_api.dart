@@ -74,11 +74,17 @@ DateTime parseSessionDate(String text) {
 String sessionDateText(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 
+/// 요청마다 붙일 헤더. 로그인했으면 `Authorization`, 그리고 `X-Device-Id`. 서버가 조회 수를 셀 때 "누가 봤나"를 거르는 데 쓴다.
+typedef ChartHeaders = Future<Map<String, String>> Function();
+
 class ChartApi {
-  ChartApi({this.base = 'http://127.0.0.1:8010', http.Client? client}) : _client = client ?? http.Client();
+  ChartApi({this.base = 'http://127.0.0.1:8010', http.Client? client, ChartHeaders? headers})
+    : _client = client ?? http.Client(),
+      _headers = headers;
 
   final String base;
   final http.Client _client;
+  final ChartHeaders? _headers;
 
   Future<ChartPage> fetch(String symbol, {DateTime? before, int limit = 200}) async {
     final query = <String, String>{'limit': '$limit'};
@@ -88,7 +94,8 @@ class ChartApi {
     final uri = Uri.parse('$base/v1/symbols/${Uri.encodeComponent(symbol)}/chart').replace(queryParameters: query);
     final http.Response response;
     try {
-      response = await _client.get(uri);
+      final headers = await _headers?.call() ?? const <String, String>{};
+      response = await _client.get(uri, headers: headers);
     } catch (error) {
       throw ChartApiException('서버에 연결하지 못했습니다.');
     }
