@@ -7,7 +7,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-POLICY_VERSION = "2026-10-22"
+POLICY_VERSION = "2026-11-20"
 CONNECTED_PROVIDER = "google"
 WEB_REDIRECT = "postmessage"
 

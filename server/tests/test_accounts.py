@@ -203,7 +203,9 @@ def test_privacy_document_matches_what_signup_stores(tmp_path, monkeypatch):
     assert "비밀번호" in text
     assert "로그인한 화면에서" in text
     assert "privacy@example.com" in text
-    assert body["version"] == "2026-10-22"
+    assert body["version"] == "2026-11-20"
+    assert "거래당 위험 비율" in text
+    assert "기기 임의 ID" in text
 
 
 def test_alerts_skip_suspended_members():
