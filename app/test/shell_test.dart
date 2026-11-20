@@ -14,8 +14,13 @@ import 'package:signal_app/adapters/storage/recent_stocks.dart';
 import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/adapters/http/search_api.dart';
+import 'package:signal_app/adapters/http/settings_api.dart';
 import 'package:signal_app/ui/stock/search_screen.dart';
+
+import 'support/fake_settings_server.dart';
+
 import 'package:signal_app/app/app.dart';
 import 'package:signal_app/ui/common/notice.dart';
 import 'package:signal_app/app/router.dart';
@@ -77,6 +82,7 @@ Future<SessionStore> _open(WidgetTester tester, {bool devShell = true, SessionSt
       accounts: AccountService(AccountApi()),
       charts: ChartService(_chartApi),
       searches: SearchService(_searchApi, RecentStocks()),
+      settings: SettingsService(SettingsApi(client: FakeSettingsServer().client), store),
       chartView: (_) => const SizedBox(),
       devShell: devShell,
       locale: 'ko-KR',
@@ -200,7 +206,7 @@ void main() {
     expect(find.text('먼저 매매법을 고르고 내 수치를 정하세요'), findsOneWidget);
     await tester.tap(find.text('매매법 고르기'));
     await tester.pumpAndSettle();
-    expect(find.text('매매법 목록과 내 수치는 4단계에서 붙입니다.'), findsOneWidget);
+    expect(find.text('내 수치 정하기 ›'), findsOneWidget);
     expect(_router(tester).state.matchedLocation, '/methods');
   });
 
@@ -286,5 +292,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('로그인'), findsOneWidget); // 설정 탭의 로그인 줄
     expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('매매법 탭은 로그인 없이 열리고, 내 수치는 로그인한 뒤에 열린다', (tester) async {
+    final session = await _open(tester);
+    await tester.tap(find.text('매매법'));
+    await tester.pumpAndSettle();
+    expect(find.text('후지모토'), findsOneWidget);
+
+    await tester.tap(find.text('내 수치 정하기 ›'));
+    await tester.pumpAndSettle();
+    expect(find.text('구글로 로그인'), findsOneWidget);
+
+    session.signIn('t', _member, firstTime: false);
+    await tester.pumpAndSettle();
+    expect(_router(tester).state.matchedLocation, '/methods/fujimoto');
+    expect(find.text('알림 받을 조건'), findsOneWidget);
   });
 }

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:signal_app/adapters/http/account_api.dart';
 import 'package:signal_app/adapters/http/chart_api.dart';
 import 'package:signal_app/adapters/http/search_api.dart';
+import 'package:signal_app/adapters/http/settings_api.dart';
 import 'package:signal_app/adapters/storage/device_id.dart';
 import 'package:signal_app/adapters/storage/recent_stocks.dart';
 import 'package:signal_app/app/router.dart';
@@ -10,6 +11,7 @@ import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/session.dart';
+import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 
 /// 앱 전체. **구현체(어댑터)를 고르는 곳은 여기 하나**다 (ADR-0027, 서버의 create_app·cli와 같은 자리).
@@ -23,6 +25,7 @@ class SignalApp extends StatefulWidget {
     this.accounts,
     this.charts,
     this.searches,
+    this.settings,
     this.chartView,
     this.devShell = false,
     this.locale,
@@ -33,6 +36,7 @@ class SignalApp extends StatefulWidget {
   final AccountService? accounts;
   final ChartService? charts;
   final SearchService? searches;
+  final SettingsService? settings;
   final ChartViewBuilder? chartView;
   final bool devShell;
   final String? locale;
@@ -59,12 +63,15 @@ class _SignalAppState extends State<SignalApp> {
 
   late final SearchService searches = widget.searches ?? SearchService(SearchApi(), RecentStocks());
 
+  late final SettingsService settings = widget.settings ?? SettingsService(SettingsApi(), widget.session);
+
   // 라우터는 한 번만 만든다. build마다 새로 만들면 화면 스택이 처음 상태로 돌아간다.
   late final GoRouter router = buildRouter(
     session: widget.session,
     accounts: accounts,
     charts: charts,
     searches: searches,
+    settings: settings,
     chartView: widget.chartView,
     devShell: widget.devShell,
     locale: widget.locale,

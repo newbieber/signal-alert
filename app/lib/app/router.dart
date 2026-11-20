@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/ui/auth/auth_screen.dart';
 import 'package:signal_app/ui/auth/intro_screen.dart';
@@ -10,6 +11,7 @@ import 'package:signal_app/ui/common/notice.dart';
 import 'package:signal_app/ui/common/shell.dart';
 import 'package:signal_app/ui/home/home_screen.dart';
 import 'package:signal_app/ui/methods/methods_screen.dart';
+import 'package:signal_app/ui/methods/setting_screen.dart';
 import 'package:signal_app/ui/settings/account_home.dart';
 import 'package:signal_app/ui/settings/privacy_policy.dart';
 import 'package:signal_app/ui/settings/settings_screen.dart';
@@ -26,7 +28,8 @@ import 'package:signal_app/ui/stock/web_chart.dart';
 /// /home                  내 종목 탭
 ///   /home/search         검색
 ///   /home/stock/:symbol  종목 상세 (푸시를 누르면 여기로 바로)
-/// /methods               매매법 탭
+/// /methods               매매법 탭 (대표 매매법과 기본 수치)
+///   /methods/:scope      내 수치 (로그인 필요)
 /// /settings              설정 탭
 ///   /settings/privacy    내 정보
 ///   /settings/policy     개인정보 처리방침
@@ -40,6 +43,7 @@ GoRouter buildRouter({
   required AccountService accounts,
   required ChartService charts,
   required SearchService searches,
+  required SettingsService settings,
   ChartViewBuilder? chartView,
   bool devShell = false,
   String? locale,
@@ -97,7 +101,19 @@ GoRouter buildRouter({
             ],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: '/methods', builder: (context, state) => const MethodsScreen())],
+            routes: [
+              GoRoute(
+                path: '/methods',
+                builder: (context, state) => MethodsScreen(settings: settings),
+                routes: [
+                  GoRoute(
+                    path: ':scope',
+                    builder: (context, state) =>
+                        SettingScreen(scopeKey: state.pathParameters['scope']!, settings: settings),
+                  ),
+                ],
+              ),
+            ],
           ),
           StatefulShellBranch(
             routes: [
@@ -126,10 +142,15 @@ GoRouter buildRouter({
   );
 }
 
-/// 로그인해야 들어가는 기능 화면 (ADR-0026). 4단계 내 수치 저장·5단계 알림 설정 화면이 생기면 여기에 더한다.
+/// 로그인해야 들어가는 기능 화면 (ADR-0026). 그 경로와 그 아래가 모두 해당한다.
 const loginRequired = ['/settings/privacy'];
 
-bool requiresLogin(String path) => loginRequired.any((p) => path == p || path.startsWith('$p/'));
+/// 그 아래 경로만 로그인이 필요한 곳. `/methods`(둘러보기)는 열리고 `/methods/fujimoto`(내 수치)는 로그인한다.
+const loginRequiredBelow = ['/methods'];
+
+bool requiresLogin(String path) =>
+    loginRequired.any((p) => path == p || path.startsWith('$p/')) ||
+    loginRequiredBelow.any((p) => path.startsWith('$p/'));
 
 /// 로그인·안내 뒤 돌아갈 곳. 앱 안의 경로만 받는다 (`//다른곳`, 로그인·안내 자체는 받지 않는다).
 String? safeFrom(String? from) {

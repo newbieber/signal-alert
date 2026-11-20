@@ -33,15 +33,15 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | --- | --- | --- |
 | `main.dart` | 앱 시작 | |
 | `app/` | 조립 지점: 구현체를 골라 서비스를 만들고 라우터에 넘긴다. 라우트 주소 표와 들어가는 규칙(`entryFor`, 로그인이 필요한 경로) | `app.dart`, `router.dart`, `licenses.dart` |
-| `domain/` | 순수 Dart 모델과 규칙. Flutter·http를 모른다 | `account.dart`, `market.dart`(일봉·기간·거래일 변환), `stock.dart`, `login_providers.dart` |
-| `ports/` | 서비스가 바깥에 바라는 인터페이스 | `account_gateway.dart`, `chart_source.dart`, `stock_search.dart`, `recent_stock_store.dart`, `device_id_store.dart` |
-| `services/` | 유스케이스와 로그인 상태 | `account_service.dart`, `chart_service.dart`, `search_service.dart`, `session.dart` |
-| `adapters/http/` | 서버 API 클라이언트. snake_case와 거래일 문자열은 여기서만 바꾼다 | `account_api.dart`, `chart_api.dart`, `search_api.dart` |
+| `domain/` | 순수 Dart 모델과 규칙. Flutter·http를 모른다 | `account.dart`, `market.dart`(일봉·기간·거래일 변환), `stock.dart`, `method_settings.dart`(수치 선언·내 설정), `login_providers.dart` |
+| `ports/` | 서비스가 바깥에 바라는 인터페이스 | `account_gateway.dart`, `chart_source.dart`, `stock_search.dart`, `recent_stock_store.dart`, `device_id_store.dart`, `settings_gateway.dart` |
+| `services/` | 유스케이스와 로그인 상태 | `account_service.dart`, `chart_service.dart`, `search_service.dart`, `settings_service.dart`(바꾼 값만 보냄), `session.dart` |
+| `adapters/http/` | 서버 API 클라이언트. snake_case와 거래일 문자열은 여기서만 바꾼다 | `account_api.dart`, `chart_api.dart`, `search_api.dart`, `settings_api.dart` |
 | `adapters/storage/` | 기기 저장소. 서버로 보내지 않는다 | `device_id.dart`(조회 수 중복 거르기, ADR-0025), `recent_stocks.dart`(최근 본 종목 10개) |
 | `ui/common/` | 하단 탭, 고지, 색 토큰, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `format.dart` |
 | `ui/home/` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 | `home_screen.dart` |
 | `ui/stock/` | 검색(0.3초 디바운스, 늦은 응답 버리기, 최근 본 종목), 종목 상세(가격·기간 단추·차트), 차트 계약과 WebView 구현(ADR-0024) | `search_screen.dart`, `stock_screen.dart`, `chart_view.dart`, `web_chart.dart` |
-| `ui/methods/` | 매매법 탭 (4단계에서 채움) | `methods_screen.dart` |
+| `ui/methods/` | 매매법 탭(대표 매매법과 기본 수치, 로그인 없이), 내 수치(`/methods/:scope`, 로그인 필요: 선언으로 칸을 그리고 바꾼 값만 저장, 서버 거절 문장을 칸 아래에) | `methods_screen.dart`, `setting_screen.dart`, `parameter_text.dart`(비율 %·단위 표기) |
 | `ui/settings/` | 설정 탭, 내 정보, 처리방침 | `settings_screen.dart`, `account_home.dart`, `privacy_policy.dart` |
 | `ui/auth/` | 로그인·가입, 첫 실행 안내 | `auth_screen.dart`, `intro_screen.dart` |
 | `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` | |
