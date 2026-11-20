@@ -110,3 +110,20 @@ class ChartResponse(BaseModel):
     candles: list[ChartBar]
     next_before: date | None
     backfilled: bool
+
+
+class SearchItem(BaseModel):
+    """검색 결과 한 줄. 상장 폐지 종목도 같은 순서로 섞여 오고 is_listed로 구분한다 (stock.md 3번).
+
+    내가 담았는지(☆/★)는 즐겨찾기(5단계)에서 붙인다. 조회 수는 순서에만 쓰고 응답에 넣지 않는다 (ADR-0005).
+    """
+
+    symbol: str
+    name: str
+    market: Literal["KR", "US"]
+    exchange: str
+    is_listed: bool
+
+
+class SearchResponse(BaseModel):
+    results: list[SearchItem]

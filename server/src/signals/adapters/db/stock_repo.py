@@ -8,13 +8,14 @@
 from collections import Counter, defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import case, delete, func, or_, select
+from sqlalchemy.dialects import mysql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from signals.adapters.db.tables import StockRow
-from signals.domain.stocks.listing import ListedStock, StoredStock
+from signals.adapters.db.tables import StockRow, StockViewDayRow
+from signals.domain.stocks.listing import FoundStock, ListedStock, StoredStock
 from signals.services.ports import StockRepositoryFactory
 
 
@@ -27,6 +28,49 @@ class SqlAlchemyStockRepository:
         if row is None:
             return None
         return StoredStock(id=row.id, symbol=row.symbol, name=row.name, is_listed=row.is_listed)
+
+    async def search(self, query: str, limit: int, views_since: date) -> list[FoundStock]:
+        # LIKE의 이스케이프 글자는 !로 한다. \\는 MySQL 문자열 안에서 한 번 더 해석돼 DB마다 결과가 달라진다.
+        text = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        starts = or_(StockRow.name.like(f"{text}%", escape="!"), StockRow.symbol.like(f"{text}%", escape="!"))
+        contains = StockRow.name.like(f"%{text}%", escape="!")
+        recent = (
+            select(StockViewDayRow.stock_id, func.sum(StockViewDayRow.view_count).label("views"))
+            .where(StockViewDayRow.view_date >= views_since)
+            .group_by(StockViewDayRow.stock_id)
+            .subquery()
+        )
+        rows = await self._session.scalars(
+            select(StockRow)
+            .outerjoin(recent, recent.c.stock_id == StockRow.id)
+            .where(or_(starts, contains))
+            .order_by(
+                case((starts, 0), else_=1), func.coalesce(recent.c.views, 0).desc(), StockRow.name, StockRow.symbol
+            )
+            .limit(limit)
+        )
+        return [FoundStock(row.symbol, row.name, row.market, row.exchange, row.is_listed) for row in rows]
+
+    async def add_views(self, counts: dict[tuple[int, date], int]) -> None:
+        if not counts:
+            return
+        rows = [{"stock_id": s, "view_date": d, "view_count": n} for (s, d), n in counts.items()]
+        table = StockViewDayRow.__table__
+        # 있으면 더하고 없으면 넣는다. 더하기를 SQL 안에서 해서, 읽고 더해 쓸 때처럼 두 배치가 서로 덮어쓰지 않는다.
+        if self._session.bind.dialect.name == "mysql":
+            statement = mysql.insert(table).values(rows)
+            statement = statement.on_duplicate_key_update(view_count=table.c.view_count + statement.inserted.view_count)
+        else:
+            statement = sqlite.insert(table).values(rows)
+            statement = statement.on_conflict_do_update(
+                index_elements=["stock_id", "view_date"],
+                set_={"view_count": table.c.view_count + statement.excluded.view_count},
+            )
+        await self._session.execute(statement)
+
+    async def drop_views_before(self, day: date) -> int:
+        result = await self._session.execute(delete(StockViewDayRow).where(StockViewDayRow.view_date < day))
+        return result.rowcount
 
     async def sync_exchange(self, exchange: str, stocks: list[ListedStock], at: datetime) -> tuple[int, int, int, int]:
         incoming = {stock.symbol: stock for stock in stocks}

@@ -12,6 +12,7 @@ import os
 from urllib.parse import urlparse
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from signals.adapters.db.tables import create_tables
@@ -44,5 +45,7 @@ async def fresh_engine(url: str) -> AsyncEngine:
             raise RuntimeError(f"테스트가 테이블을 지우므로 이름에 test가 든 DB만 쓴다: {name}")
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.drop_all)
+            # 마이그레이션 버전 표도 지운다. 남아 있으면 지운(또는 다른 브랜치의) 버전 번호 때문에 stamp가 실패한다.
+            await connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
     await create_tables(engine)
     return engine

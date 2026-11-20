@@ -129,6 +129,7 @@ uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stoc
 uv run signal --remove-alert SOXL  # 매일 검사에서 뺌
 uv run signal --backfill            # 알림 요청 종목 + 차트로 처음 연 종목의 일봉 5년치를 채움 (끊기면 다시 돌리면 이어 받음)
 uv run signal --backfill 005930    # 이 종목만
+uv run signal --flush-views         # Redis에 쌓인 종목 상세 조회 수를 stock_view_days에 날짜별로 더함 (--once도 함)
 uv run signal --collect            # 매일 수집: 최신 쪽부터, 저장된 가장 최신 거래일과 겹칠 때까지 받아 채움
 ```
 
@@ -138,9 +139,12 @@ uv run signal --collect            # 매일 수집: 최신 쪽부터, 저장된 
 
 ```
 curl http://127.0.0.1:8010/
+curl "http://127.0.0.1:8010/v1/symbols?q=삼성"
 curl http://127.0.0.1:8010/v1/symbols/005930/chart
 curl "http://127.0.0.1:8010/v1/symbols/005930/chart?before=2026-03-02&limit=200"
 ```
+
+`GET /v1/symbols?q=`는 저장해 둔 `stocks`에서 찾는다(토스를 부르지 않는다). 이름·코드가 찾는 말로 시작하는 것 먼저, 그 안에서 최근 30일 종목 상세 조회 수가 많은 순, 같으면 이름순이다. 상장 폐지 종목도 같은 순서로 섞이고 `is_listed`로 구분한다. 검색·차트는 로그인 없이 부른다 ([ADR-0026](../docs/adr/0026-browse-without-login.md)). 조회 수는 차트를 처음 열 때 Redis(compose, 6380)에서 세고(같은 사람은 하루 한 번, 로그인은 회원·비로그인은 `X-Device-Id`), 하루 한 번 `stock_view_days`에 날짜별로 더한다 ([ADR-0025](../docs/adr/0025-view-count-redis.md)). Redis를 끄거나 `SIGNAL_REDIS_URL`을 비워도 검색·차트는 그대로 돈다.
 
 `GET /v1/symbols/{symbol}/chart`는 저장한 일봉을 오래된 순으로 최근 `limit`개(기본 200, 최대 1000) 준다. 과거는 응답의 `next_before`를 `before`로 넘겨 더 받는다. `before` 날은 빼고 주므로 쪽끼리 겹치지 않고, 더 없으면 `next_before`가 `null`이다. 처음 여는 종목(저장한 일봉이 없음)만 그 요청 안에서 토스를 한 번 불러 최신 쪽을 저장한다. 그 아래 과거는 다음 `--backfill`이 채운다(`backfilled: false`). 처음 여는 종목에서 토스가 실패하면 기다리지 않고 503이다. 지표와 켜진 날(`method`)은 4단계에서 붙인다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)).
 
@@ -196,6 +200,8 @@ uv run pytest
 ### MySQL로도 테스트
 
 테스트는 SQLite 메모리 DB로 돈다 (ADR-0017). DB마다 SQL이 다른 코드(지금은 일봉 upsert, `adapters/db/candle_repo.py`)는 같은 테스트를 Docker MySQL에도 돌려서 확인한다. 환경 변수가 없으면 MySQL 쪽은 `skipped`로 남는다. 이 테스트는 테이블을 지우고 다시 만들기 때문에 개발 DB `signal` 말고 `signal_test`를 쓴다. 이름에 `test`가 없는 DB를 주면 테스트가 거부한다.
+
+Redis 어댑터 테스트도 같은 방식이다. `SIGNAL_TEST_REDIS_URL`(예: `redis://127.0.0.1:6380/15`)을 주면 돌고, 테스트가 그 DB를 비우므로 0번 DB는 거부한다.
 
 처음 한 번 테스트 DB를 만든다 (`docker compose up -d` 뒤, 공통):
 

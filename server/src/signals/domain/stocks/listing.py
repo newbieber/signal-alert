@@ -38,3 +38,14 @@ class StoredStock:
     symbol: str
     name: str
     is_listed: bool
+
+
+@dataclass(frozen=True)
+class FoundStock:
+    """검색 결과 한 줄 (stock.md 3번). 상장 폐지 종목도 같은 순서로 섞여 나온다."""
+
+    symbol: str
+    name: str
+    market: str  # KR · US
+    exchange: str
+    is_listed: bool

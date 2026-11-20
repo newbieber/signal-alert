@@ -17,7 +17,7 @@ from signals.domain.checking.alert_request import AlertRequest
 from signals.domain.checking.check_run import ClaimedRun
 from signals.domain.checking.market import Candle
 from signals.domain.stocks.chart import DailyBar
-from signals.domain.stocks.listing import ListedStock, StoredStock
+from signals.domain.stocks.listing import FoundStock, ListedStock, StoredStock
 
 
 class RepositoryConflict(Exception):
@@ -76,6 +76,19 @@ class AlertRequestRepository(Protocol):
     """알림 요청을 넣고 빼는 저장소. 쓰기는 commit을 불러야 반영된다."""
 
     async def stock_by_symbol(self, symbol: str) -> StoredStock | None: ...
+
+    async def search(self, query: str, limit: int, views_since: date) -> list[FoundStock]:
+        """이름·코드가 query로 시작하는 것 먼저, 이름 가운데 들어간 것 다음. 그 안에서 views_since 이후 조회 수 합이 많은 순,
+        같으면 이름순.
+
+        query의 %·_는 글자 그대로 찾는다. 상장 폐지 종목도 같은 순서로 섞는다 (stock.md 3번).
+        """
+
+    async def add_views(self, counts: dict[tuple[int, date], int]) -> None:
+        """(종목, 날짜)별 조회 수를 더한다(덮어쓰지 않음). 쓰기는 commit을 불러야 반영된다."""
+
+    async def drop_views_before(self, day: date) -> int:
+        """day보다 오래된 날짜별 조회 수를 지운다. 지운 줄 수."""
 
     async def add(self, stock_id: int, method: str, at: datetime) -> bool:
         """넣었으면 True, 이미 있으면 False."""
@@ -272,3 +285,20 @@ class AlertQueue(Protocol):
 
     async def ack(self, message: QueuedMessage) -> None:
         """이 메시지까지 처리했다고 큐에 적는다(Kafka 오프셋 커밋). ack한 메시지는 다시 오지 않는다."""
+
+
+class ViewCounterError(Exception):
+    """조회 수 저장소(Redis)에 닿지 못했다. 조회 수는 잃어도 되므로 부르는 쪽은 로그만 남기고 계속한다."""
+
+
+class ViewCounter(Protocol):
+    """종목 상세 조회 수를 세는 곳 (ADR-0025). 지금은 Redis가 구현한다.
+
+    같은 사람이 같은 날 같은 종목을 여러 번 열어도 한 번만 센다. viewer는 회원 ID나 기기 ID를 알아볼 수 없게 해시한 값이다.
+    """
+
+    async def record(self, stock_id: int, viewer: str, day: date) -> bool:
+        """오늘 이 사람이 처음 연 것이면 세고 True, 이미 셌으면 False."""
+
+    async def take(self) -> dict[tuple[int, date], int]:
+        """쌓인 (종목, 날짜)별 숫자를 꺼내고 지운다. 꺼내는 사이에 들어온 조회는 다음 번에 나온다."""

@@ -52,6 +52,23 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
 
+  # 종목 상세 조회 수 세기 (ADR-0025). 같은 사람의 반복은 하루짜리 SET으로 거르고 INCR로 센다.
+  # 숫자는 검색 순서에만 쓰여 잃어도 되므로 디스크 저장(RDB 스냅숏)은 기본값 그대로 둔다.
+  # 다른 프로젝트의 6379와 같이 띄울 수 있게 호스트 포트는 6380.
+  redis:
+    image: redis:8.8.3
+    container_name: signal-redis
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   mysql-data:
   kafka-data:
+  redis-data:

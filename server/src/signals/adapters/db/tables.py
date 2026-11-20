@@ -203,3 +203,20 @@ class CandleBackfillRow(Base):
     )
     interval: Mapped[str] = mapped_column(String(8), primary_key=True)
     completed_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class StockViewDayRow(Base):
+    """종목 상세 조회 수, 종목·날짜(UTC)별 (ADR-0025). 검색 결과 순서에만 쓰고 화면에 띄우지 않는다.
+
+    회원·기기 ID 없이 숫자만 둔다. 같은 사람의 반복은 Redis가 하루 한 번으로 걸러 센다.
+    검색은 최근 30일 합으로 정렬한다. 누적이면 오래전 화제였던 종목이 계속 위에 남는다 (ADR-0005).
+    배치(--flush-views, --once)가 Redis 숫자를 더하고, 30일보다 오래된 줄은 지운다.
+    """
+
+    __tablename__ = "stock_view_days"
+
+    stock_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("stocks.id"), primary_key=True
+    )
+    view_date: Mapped[date] = mapped_column(Date, primary_key=True)  # 센 날 (UTC). 거래일이 아니다
+    view_count: Mapped[int] = mapped_column(BigInteger)

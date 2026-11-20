@@ -19,6 +19,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from signals.adapters.cache.redis_views import RedisViewCounter
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
 from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_repositories
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
@@ -41,6 +42,7 @@ from signals.services.ports import QueueError
 from signals.services.relay_service import relay_alerts
 from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
+from signals.services.view_service import flush_views
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,6 +59,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-notify",
         action="store_true",
         help="--once와 같이 쓴다. 미리 보기: 슬랙에 보내지 않고 알림 본문을 터미널에만 적으며, 실행 기록도 남기지 않는다.",
+    )
+    parser.add_argument(
+        "--flush-views",
+        action="store_true",
+        help="Redis에 쌓인 종목 상세 조회 수를 stocks.view_count에 더한다 (ADR-0025). --once도 이 일을 한다.",
     )
     parser.add_argument(
         "--relay",
@@ -173,6 +180,8 @@ async def run_daily_check(settings) -> bool:
             SqlAlchemyStoredDaily(session_factory),
             refresh=refresh,
         )
+        # 조회 수 옮기기는 검사 결과와 상관없다. 실패해도 로그만 남긴다 (ADR-0025).
+        await _flush_views(settings, session_factory)
         try:
             with open_publisher(settings) as publisher:
                 relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), publisher)
@@ -180,6 +189,24 @@ async def run_daily_check(settings) -> bool:
             log(f"{error}. 알림은 alerts에 남았습니다. Kafka를 켠 뒤 --relay로 넣으세요: docker compose up -d")
             return False
     return not report.failed_markets and not relayed.failed
+
+
+async def _flush_views(settings, session_factory) -> None:
+    if not settings.redis_url:
+        return
+    counter = RedisViewCounter(settings.redis_url)
+    try:
+        await flush_views(counter, stock_repositories(session_factory), datetime.now(UTC).date(), log)
+    finally:
+        await counter.close()
+
+
+async def run_flush_views(settings) -> None:
+    if not settings.redis_url:
+        log("SIGNAL_REDIS_URL이 비어 있어 조회 수를 세지 않습니다.")
+        return
+    async with open_database(settings) as session_factory:
+        await _flush_views(settings, session_factory)
 
 
 async def run_relay(settings) -> bool:
@@ -360,6 +387,9 @@ def run_command(args: argparse.Namespace, settings) -> None:
         return
     if args.sync_stocks:
         asyncio.run(run_sync_stocks(settings))
+        return
+    if args.flush_views:
+        asyncio.run(run_flush_views(settings))
         return
     if args.backfill is not None or args.collect is not None:
         collect = args.collect is not None

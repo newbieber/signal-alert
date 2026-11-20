@@ -5,12 +5,15 @@
 서버를 여러 대 띄워도 검사가 여러 번 돌지 않게 하려는 것이다.
 """
 
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from signals.adapters.cache.redis_views import RedisViewCounter
+from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests
 from signals.adapters.db.candle_repo import candle_repositories
 from signals.adapters.db.schema import ensure_schema_current
@@ -23,22 +26,47 @@ from signals.api.v1.schemas import HealthResponse, LocalSchedule
 from signals.api.v1.stocks import stock_router
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
+from signals.domain.accounts.membership import AccountError
 from signals.domain.checking.market import SEOUL
+from signals.services.account_service import AccountService
 from signals.services.check_service import by_symbol
-from signals.services.ports import IdentitySource, MarketDataSource
+from signals.services.ports import IdentitySource, MarketDataSource, ViewCounter
 from signals.services.schedule import CHECK_AT, log, next_run
+from signals.services.view_service import device_viewer_key, viewer_key
+
+# 앱이 처음 실행될 때 만드는 기기 ID: 소문자 16진수 32자. 다른 모양은 세지 않는다(아무 값이나 넣어 부풀리기 어렵게).
+_DEVICE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 def create_app(
     settings: Settings,
     identity_source: IdentitySource | None = None,
     market_data: MarketDataSource | None = None,
+    views: ViewCounter | None = None,
 ) -> FastAPI:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
     get_session = session_dependency(session_factory)
     source = identity_source or GoogleIdentity(settings.google_client_id, settings.google_client_secret)
     alert_requests = SqlAlchemyAlertRequests(session_factory)
+    # 조회 수 세기 (ADR-0025). 설정에 Redis가 없으면 세지 않는다.
+    redis_views = RedisViewCounter(settings.redis_url) if views is None and settings.redis_url else None
+    view_counter = views or redis_views
+
+    async def identify(authorization: str | None, device_id: str | None) -> str | None:
+        """로그인했으면 회원 ID 해시, 아니면 기기 ID 해시. 둘 다 없으면 None (ADR-0025)."""
+        if authorization and authorization.startswith("Bearer "):
+            async with session_factory() as session:
+                try:
+                    member = await AccountService(SqlAlchemyAccountRepository(session)).authenticate(
+                        authorization.removeprefix("Bearer ").strip()
+                    )
+                    return viewer_key(member.id)
+                except AccountError:
+                    pass  # 만료된 토큰이면 기기 ID로 센다
+        if device_id and _DEVICE_ID.fullmatch(device_id):
+            return device_viewer_key(device_id)
+        return None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -48,6 +76,8 @@ def create_app(
         try:
             yield
         finally:
+            if redis_views is not None:
+                await redis_views.close()
             await engine.dispose()
 
     app = FastAPI(title="signal", lifespan=lifespan)
@@ -67,6 +97,8 @@ def create_app(
             stock_repositories(session_factory),
             candle_repositories(session_factory),
             market_data or build_market_data(settings),
+            view_counter,
+            identify,
         )
     )
 

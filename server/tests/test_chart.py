@@ -51,7 +51,7 @@ class FakeToss:
         return CandlePage(self._candles[-count:], None)
 
 
-def _client(tmp_path: Path, source, stored: list[date] | None = None) -> TestClient:
+def _client(tmp_path: Path, source, stored: list[date] | None = None, views=None, identity=None) -> TestClient:
     url = "sqlite+aiosqlite:///" + (tmp_path / "signal.db").as_posix()
 
     async def seed():
@@ -75,7 +75,7 @@ def _client(tmp_path: Path, source, stored: list[date] | None = None) -> TestCli
         tossinvest_client_secret="secret",
         database_url=url,
     )
-    return TestClient(create_app(settings, market_data=source))
+    return TestClient(create_app(settings, identity_source=identity, market_data=source, views=views))
 
 
 def test_first_open_fetches_the_latest_page_once_and_shows_it(tmp_path, monkeypatch):
@@ -159,3 +159,68 @@ class _FrozenDatetime(datetime):
     @classmethod
     def now(cls, tz=None):
         return NOW if tz is None else NOW.astimezone(tz)
+
+
+def test_search_endpoint_returns_matches_in_order_and_rejects_an_empty_query(tmp_path):
+    with _client(tmp_path, FakeToss([])) as client:
+        body = client.get("/v1/symbols", params={"q": "sk"}).json()
+        empty = client.get("/v1/symbols", params={"q": ""})
+        missing = client.get("/v1/symbols")
+        none = client.get("/v1/symbols", params={"q": "없는종목"}).json()
+
+    assert body == {
+        "results": [{"symbol": "000660", "name": "SK하이닉스", "market": "KR", "exchange": "KOSPI", "is_listed": True}]
+    }
+    assert (empty.status_code, missing.status_code) == (422, 422)
+    assert none == {"results": []}
+
+
+class RecordingViews:
+    """조회 수 세기를 기록만 하는 가짜 (ViewCounter)."""
+
+    def __init__(self) -> None:
+        self.recorded: list[tuple[int, str]] = []
+
+    async def record(self, stock_id, viewer, day):
+        self.recorded.append((stock_id, viewer))
+        return True
+
+    async def take(self):
+        return {}
+
+
+DEVICE = "0123456789abcdef0123456789abcdef"
+
+
+def test_opening_a_chart_counts_a_view_by_device_but_not_paging_or_anonymous_calls(tmp_path):
+    from signals.services.view_service import device_viewer_key
+
+    views = RecordingViews()
+    stored = _weekdays(date(2025, 1, 1), date(2026, 11, 18))[-450:]
+    with _client(tmp_path, FakeToss([]), stored, views=views) as client:
+        client.get("/v1/symbols/005930/chart", headers={"X-Device-Id": DEVICE})
+        client.get("/v1/symbols/005930/chart", params={"before": "2026-03-02"}, headers={"X-Device-Id": DEVICE})
+        client.get("/v1/symbols/005930/chart")  # 로그인도 기기 ID도 없음 (직접 호출)
+        client.get("/v1/symbols/005930/chart", headers={"X-Device-Id": "not-a-device-id"})  # 모양이 틀린 기기 ID
+
+    assert len(views.recorded) == 1
+    stock_id, viewer = views.recorded[0]
+    assert viewer == device_viewer_key(DEVICE)
+
+
+def test_a_signed_in_member_is_counted_by_member_not_by_device(tmp_path):
+    from tests.test_accounts import FakeGoogle, _signup
+
+    views = RecordingViews()
+    with _client(
+        tmp_path, FakeToss(_weekdays(date(2026, 1, 1), date(2026, 11, 19))), views=views, identity=FakeGoogle()
+    ) as client:
+        token = client.post("/v1/accounts/signup", json=_signup()).json()["token"]
+        client.get("/v1/symbols/005930/chart", headers={"Authorization": f"Bearer {token}", "X-Device-Id": DEVICE})
+        client.get("/v1/symbols/005930/chart", headers={"Authorization": "Bearer expired-token", "X-Device-Id": DEVICE})
+
+    from signals.services.view_service import device_viewer_key
+
+    member_viewer, expired_viewer = views.recorded[0][1], views.recorded[1][1]
+    assert member_viewer != device_viewer_key(DEVICE)
+    assert expired_viewer == device_viewer_key(DEVICE)  # 만료된 토큰이면 기기 ID로

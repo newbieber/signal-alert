@@ -5,9 +5,9 @@
 """
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
-from signals.domain.stocks.listing import EXCHANGES
+from signals.domain.stocks.listing import EXCHANGES, FoundStock
 from signals.services.ports import MarketDataError, StockListSource, StockRepositoryFactory
 
 
@@ -40,3 +40,23 @@ async def sync_stocks(
             await repository.commit()
         emit(f"{exchange} {len(stocks)}개: 추가 {added}, 변경 {updated}, 티커 변경 {renamed}, 상장 폐지 {delisted}")
     return recorded
+
+
+SEARCH_LIMIT = 20
+# 검색 순서에 쓰는 조회 수 기간 (ADR-0005·0025). 누적이면 오래전 화제였던 종목이 계속 위에 남는다.
+VIEW_WINDOW_DAYS = 30
+
+
+async def search_stocks(
+    repositories: StockRepositoryFactory, query: str, today: date, limit: int = SEARCH_LIMIT
+) -> list[FoundStock]:
+    """검색 (stock.md 3번, ADR-0022). 토스를 부르지 않고 저장해 둔 stocks만 읽는다.
+
+    앞뒤 공백은 지운다. 한국 코드·미국 티커·이름 모두 같은 규칙: 시작 일치 → 최근 30일 조회 수 → 이름순.
+    today는 UTC 날짜다(조회 수를 센 날짜와 같은 기준). 오늘을 넣어 30일이다.
+    """
+    text = query.strip()
+    if not text:
+        return []
+    async with repositories() as repository:
+        return await repository.search(text, limit, today - timedelta(days=VIEW_WINDOW_DAYS - 1))
