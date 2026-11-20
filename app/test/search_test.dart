@@ -6,9 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:signal_app/recent_stocks.dart';
-import 'package:signal_app/search_api.dart';
-import 'package:signal_app/stock_screens.dart';
+import 'package:signal_app/adapters/storage/recent_stocks.dart';
+import 'package:signal_app/adapters/http/search_api.dart';
+import 'package:signal_app/domain/stock.dart';
+import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/ui/common/colors.dart';
+import 'package:signal_app/ui/stock/search_screen.dart';
 
 http.Response _results(List<Map<String, dynamic>> rows) =>
     http.Response(jsonEncode({'results': rows}), 200, headers: {'content-type': 'application/json; charset=utf-8'});
@@ -22,7 +25,7 @@ Map<String, dynamic> _row(String symbol, String name, {bool listed = true, Strin
 };
 
 Future<void> _open(WidgetTester tester, SearchApi api) async {
-  await tester.pumpWidget(MaterialApp(home: SearchScreen(api: api)));
+  await tester.pumpWidget(MaterialApp(home: SearchScreen(searches: SearchService(api, RecentStocks()))));
   await tester.pumpAndSettle();
 }
 

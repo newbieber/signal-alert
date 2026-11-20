@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:signal_app/account_api.dart';
+import 'package:signal_app/domain/account.dart';
 
 /// 로그인 상태. 라우터가 refreshListenable로 이 값의 변화를 구독해 로그인 화면, 첫 실행 안내, 탭 틀 사이를 오간다.
 ///

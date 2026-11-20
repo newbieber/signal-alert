@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:signal_app/notice.dart';
-import 'package:signal_app/session.dart';
+import 'package:signal_app/ui/common/notice.dart';
+import 'package:signal_app/services/session.dart';
 
 /// 내 종목 탭의 첫 화면 (docs/screens/home.md 4번).
 ///

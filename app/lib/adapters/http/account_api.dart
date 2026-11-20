@@ -1,62 +1,17 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:signal_app/domain/account.dart';
+import 'package:signal_app/ports/account_gateway.dart';
 
-class AccountApiException implements Exception {
-  AccountApiException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-class AccessItem {
-  const AccessItem(this.action, this.at);
-
-  final String action;
-  final String at;
-}
-
-class Member {
-  const Member({
-    required this.provider,
-    required this.subject,
-    required this.email,
-    required this.marketingOptIn,
-    required this.processingSuspended,
-    required this.ageAffirmedAt,
-    required this.chinaNoticeAt,
-    required this.policyVersion,
-    required this.createdAt,
-    required this.access,
-  });
-
-  final String provider;
-  final String subject;
-  final String? email;
-  final bool marketingOptIn;
-  final bool processingSuspended;
-  final String ageAffirmedAt;
-  final String? chinaNoticeAt;
-  final String policyVersion;
-  final String createdAt;
-  final List<AccessItem> access;
-}
-
-class Session {
-  const Session(this.token, this.member);
-
-  final String token;
-  final Member member;
-}
-
-class AccountApi {
+/// 회원 API 클라이언트 (AccountGateway). 서버의 snake_case는 이 파일에서만 바꾼다 (conventions 7번).
+class AccountApi implements AccountGateway {
   AccountApi({this.base = 'http://127.0.0.1:8010', http.Client? client}) : _client = client ?? http.Client();
 
   final String base;
   final http.Client _client;
 
+  @override
   Future<Session> signup({
     required String credential,
     required String redirectUri,
@@ -82,6 +37,7 @@ class AccountApi {
     );
   }
 
+  @override
   Future<Session> login({required String credential, required String redirectUri}) {
     return _session(
       _client.post(
@@ -92,11 +48,13 @@ class AccountApi {
     );
   }
 
+  @override
   Future<Member> view(String token) async {
     final body = await _ok(_client.get(Uri.parse('$base/v1/accounts/me'), headers: _auth(token)));
     return _member(body);
   }
 
+  @override
   Future<Member> correctMarketing(String token, bool marketingOptIn) async {
     final body = await _ok(
       _client.patch(
@@ -108,16 +66,19 @@ class AccountApi {
     return _member(body);
   }
 
+  @override
   Future<Member> setSuspended(String token, bool suspended) async {
     final uri = Uri.parse('$base/v1/accounts/me/suspension');
     final sent = suspended ? _client.post(uri, headers: _auth(token)) : _client.delete(uri, headers: _auth(token));
     return _member(await _ok(sent));
   }
 
+  @override
   Future<void> logout(String token) {
     return _empty(_client.delete(Uri.parse('$base/v1/accounts/session'), headers: _auth(token)));
   }
 
+  @override
   Future<void> withdraw(String token) {
     return _empty(_client.delete(Uri.parse('$base/v1/accounts/me'), headers: _auth(token)));
   }
@@ -129,7 +90,7 @@ class AccountApi {
     final token = body['token'];
     final member = body['member'];
     if (token is! String || member is! Map<String, dynamic>) {
-      throw AccountApiException('로그인 응답 형식이 예상과 다릅니다.');
+      throw AccountException('로그인 응답 형식이 예상과 다릅니다.');
     }
     return Session(token, _member(member));
   }
@@ -164,18 +125,18 @@ class AccountApi {
     final response = await _read(sent);
     final body = _json(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AccountApiException(_detail(body, response.statusCode));
+      throw AccountException(_detail(body, response.statusCode));
     }
     if (body is Map<String, dynamic>) {
       return body;
     }
-    throw AccountApiException('응답 형식이 예상과 다릅니다.');
+    throw AccountException('응답 형식이 예상과 다릅니다.');
   }
 
   Future<void> _empty(Future<http.Response> sent) async {
     final response = await _read(sent);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AccountApiException(_detail(_json(response), response.statusCode));
+      throw AccountException(_detail(_json(response), response.statusCode));
     }
   }
 
@@ -183,7 +144,7 @@ class AccountApi {
     try {
       return await sent;
     } catch (error) {
-      throw AccountApiException('서버에 연결하지 못했습니다.');
+      throw AccountException('서버에 연결하지 못했습니다.');
     }
   }
 

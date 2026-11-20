@@ -6,15 +6,20 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:signal_app/account_api.dart';
+import 'package:signal_app/adapters/http/account_api.dart';
+import 'package:signal_app/domain/account.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:signal_app/chart_api.dart';
-import 'package:signal_app/search_api.dart';
-import 'package:signal_app/stock_screens.dart';
-import 'package:signal_app/main.dart';
-import 'package:signal_app/notice.dart';
-import 'package:signal_app/router.dart';
-import 'package:signal_app/session.dart';
+import 'package:signal_app/adapters/http/chart_api.dart';
+import 'package:signal_app/adapters/storage/recent_stocks.dart';
+import 'package:signal_app/services/account_service.dart';
+import 'package:signal_app/services/chart_service.dart';
+import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/adapters/http/search_api.dart';
+import 'package:signal_app/ui/stock/search_screen.dart';
+import 'package:signal_app/app/app.dart';
+import 'package:signal_app/ui/common/notice.dart';
+import 'package:signal_app/app/router.dart';
+import 'package:signal_app/services/session.dart';
 
 const _member = Member(
   provider: 'google',
@@ -69,10 +74,10 @@ Future<SessionStore> _open(WidgetTester tester, {bool devShell = true, SessionSt
   await tester.pumpWidget(
     SignalApp(
       session: store,
-      api: AccountApi(),
-      chartApi: _chartApi,
+      accounts: AccountService(AccountApi()),
+      charts: ChartService(_chartApi),
+      searches: SearchService(_searchApi, RecentStocks()),
       chartView: (_) => const SizedBox(),
-      searchApi: _searchApi,
       devShell: devShell,
       locale: 'ko-KR',
       iphone: false,

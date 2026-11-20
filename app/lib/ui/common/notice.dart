@@ -29,3 +29,18 @@ class NotYet extends StatelessWidget {
     );
   }
 }
+
+/// 미리보기처럼 토큰이 없을 때 서버를 호출하는 화면 대신 보여 준다.
+class NeedsLogin extends StatelessWidget {
+  const NeedsLogin({super.key, required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: const Padding(padding: EdgeInsets.all(24), child: Text('로그인이 필요합니다.')),
+    );
+  }
+}

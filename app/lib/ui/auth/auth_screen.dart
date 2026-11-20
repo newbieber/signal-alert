@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:signal_app/account_api.dart';
-import 'package:signal_app/login_providers.dart';
-import 'package:signal_app/privacy_policy.dart';
+import 'package:signal_app/domain/account.dart';
+import 'package:signal_app/services/account_service.dart';
+import 'package:signal_app/domain/login_providers.dart';
+import 'package:signal_app/ui/settings/privacy_policy.dart';
 
 enum AuthMode { login, signup }
 
@@ -19,7 +20,7 @@ class AuthScreen extends StatefulWidget {
     this.iphone,
     this.googleClientId = '',
     this.requestGoogleCode,
-    this.api,
+    this.accounts,
     this.onSignedIn,
     this.onPreview,
     this.onClose,
@@ -29,7 +30,7 @@ class AuthScreen extends StatefulWidget {
   final bool? iphone;
   final String googleClientId;
   final GoogleCodeRequest? requestGoogleCode;
-  final AccountApi? api;
+  final AccountService? accounts;
   final SignedIn? onSignedIn;
 
   /// 값이 있을 때만 "로그인 없이 틀 보기 (개발용)"를 보여 준다. main.dart는 SIGNAL_DEV_SHELL이 켜졌을 때만 이 값을 넘긴다.
@@ -52,7 +53,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String get _locale => widget.locale ?? Platform.localeName;
   bool get _iphone => widget.iphone ?? Platform.isIOS;
-  AccountApi get _api => widget.api ?? AccountApi();
 
   Future<void> _choose(String provider) async {
     final name = labels[provider] ?? provider;
@@ -80,8 +80,16 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final google = await request(widget.googleClientId);
+      final accounts = widget.accounts;
+      if (accounts == null) {
+        setState(() {
+          busy = false;
+          notice = '서버 연결이 준비되지 않았습니다.';
+        });
+        return;
+      }
       final session = mode == AuthMode.signup
-          ? await _api.signup(
+          ? await accounts.signup(
               credential: google.code,
               redirectUri: google.redirectUri,
               ageAffirmed: ageAffirmed,
@@ -89,7 +97,7 @@ class _AuthScreenState extends State<AuthScreen> {
               region: region,
               chinaNoticeAccepted: chinaAccepted,
             )
-          : await _api.login(credential: google.code, redirectUri: google.redirectUri);
+          : await accounts.login(credential: google.code, redirectUri: google.redirectUri);
       if (!mounted) {
         return;
       }

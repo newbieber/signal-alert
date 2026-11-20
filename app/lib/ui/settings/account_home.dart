@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:signal_app/account_api.dart';
+import 'package:signal_app/domain/account.dart';
+import 'package:signal_app/services/account_service.dart';
 
 class AccountHome extends StatefulWidget {
   const AccountHome({
     super.key,
-    required this.api,
+    required this.accounts,
     required this.token,
     required this.member,
     required this.onMember,
@@ -12,7 +13,7 @@ class AccountHome extends StatefulWidget {
     required this.onPolicy,
   });
 
-  final AccountApi api;
+  final AccountService accounts;
   final String token;
   final Member member;
   final ValueChanged<Member> onMember;
@@ -77,7 +78,7 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                      final next = await widget.api.correctMarketing(widget.token, marketing);
+                      final next = await widget.accounts.correctMarketing(widget.token, marketing);
                       widget.onMember(next);
                       setState(() => notice = '홍보 수신을 저장했습니다.');
                     }),
@@ -88,7 +89,7 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                      final next = await widget.api.setSuspended(widget.token, !member.processingSuspended);
+                      final next = await widget.accounts.setSuspended(widget.token, !member.processingSuspended);
                       widget.onMember(next);
                       setState(() {
                         notice = next.processingSuspended ? '처리를 정지했습니다.' : '처리를 다시 시작했습니다.';
@@ -108,7 +109,7 @@ class _AccountHomeState extends State<AccountHome> {
                         });
                         return;
                       }
-                      await widget.api.withdraw(widget.token);
+                      await widget.accounts.withdraw(widget.token);
                       widget.onLeave();
                     }),
               child: const Align(alignment: Alignment.centerLeft, child: Text('탈퇴')),
@@ -118,7 +119,7 @@ class _AccountHomeState extends State<AccountHome> {
               onPressed: busy
                   ? null
                   : () => _run(() async {
-                      await widget.api.logout(widget.token);
+                      await widget.accounts.logout(widget.token);
                       widget.onLeave();
                     }),
               child: const Align(alignment: Alignment.centerLeft, child: Text('로그아웃')),

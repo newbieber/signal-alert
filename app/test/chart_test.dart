@@ -6,10 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:signal_app/chart_api.dart';
-import 'package:signal_app/device.dart';
-import 'package:signal_app/stock_chart.dart';
-import 'package:signal_app/stock_screens.dart';
+import 'package:signal_app/adapters/http/chart_api.dart';
+import 'package:signal_app/adapters/http/search_api.dart';
+import 'package:signal_app/adapters/storage/recent_stocks.dart';
+import 'package:signal_app/domain/market.dart';
+import 'package:signal_app/services/chart_service.dart';
+import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/adapters/storage/device_id.dart';
+import 'package:signal_app/ui/stock/chart_view.dart';
+import 'package:signal_app/ui/stock/web_chart.dart';
+import 'package:signal_app/ui/common/format.dart';
+import 'package:signal_app/ui/stock/stock_screen.dart';
 
 Map<String, dynamic> _bar(String day, double close) => {
   'session_date': day,
@@ -70,7 +77,12 @@ class _FakeChart {
 Future<void> _open(WidgetTester tester, ChartApi api, _FakeChart chart) async {
   await tester.pumpWidget(
     MaterialApp(
-      home: StockScreen(symbol: '005930', api: api, chartView: chart.builder),
+      home: StockScreen(
+        symbol: '005930',
+        charts: ChartService(api),
+        searches: SearchService(SearchApi(), RecentStocks()),
+        chartView: chart.builder,
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -106,7 +118,7 @@ void main() {
       );
       expect(
         () => api.fetch('005930'),
-        throwsA(isA<ChartApiException>().having((e) => e.message, 'message', '시세를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.')),
+        throwsA(isA<ChartException>().having((e) => e.message, 'message', '시세를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.')),
       );
     });
   });
@@ -133,9 +145,9 @@ void main() {
     test('기기 ID는 처음 한 번 만들어 저장하고, 다음부터는 같은 값을 쓴다', () async {
       SharedPreferences.setMockInitialValues({});
       DeviceId.forgetForTest();
-      final first = await DeviceId.load();
+      final first = await DeviceId().load();
       DeviceId.forgetForTest();
-      final again = await DeviceId.load();
+      final again = await DeviceId().load();
       expect(first, matches(RegExp(r'^[0-9a-f]{32}$')));
       expect(again, first);
       expect(DeviceId.generate(Random(1)), isNot(DeviceId.generate(Random(2))));

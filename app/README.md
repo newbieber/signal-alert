@@ -25,26 +25,26 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 
 ## 화면과 라우트 주소
 
-화면 이동은 go_router다 (고른 이유: [ADR-0003](../docs/adr/0003-app-navigation.md)). 라우트 주소 표와 들어가는 규칙은 `lib/router.dart` 맨 위에 있다. 화면 기획은 [docs/screens/](../docs/screens/home.md)에 있다.
+화면 이동은 go_router다 (고른 이유: [ADR-0003](../docs/adr/0003-app-navigation.md)). 라우트 주소 표와 들어가는 규칙은 `lib/app/router.dart` 맨 위에 있다. 화면 기획은 [docs/screens/](../docs/screens/home.md)에 있다.
 
-| 파일 | 맡는 일 |
-| --- | --- |
-| `main.dart` | 앱 시작, 라우터를 한 번 만든다 |
-| `router.dart` | 라우트 주소 표, 들어가는 규칙(`entryFor`): 로그인이 필요한 경로 목록, 첫 실행 안내 |
-| `session.dart` | 로그인 상태. 라우터가 듣는다 |
-| `shell.dart` | 하단 탭 세 개 |
-| `home_screen.dart` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 |
-| `stock_screens.dart` | 검색(입력이 0.3초 멈추면 요청, 늦게 온 옛 응답은 버림, 입력 전에는 최근 본 종목), 종목 상세: 가격·전일 대비·기간 단추·일봉 차트 |
-| `search_api.dart` | 검색 API 클라이언트 (`GET /v1/symbols?q=`) |
-| `recent_stocks.dart` | 최근 본 종목. 기기에만 저장(최대 10개), 서버로 보내지 않는다 |
-| `device.dart` | 기기 임의 ID. 조회 수 중복 거르기에만 쓴다 (ADR-0025) |
-| `chart_api.dart` | 차트 API 클라이언트 (`GET /v1/symbols/{symbol}/chart`). snake_case와 거래일 문자열은 여기서만 바꾼다 |
-| `stock_chart.dart` | 차트 그리기: Lightweight Charts를 WebView에 띄우는 다리 (ADR-0024). 테스트는 가짜를 넣는다 |
-| `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` |
-| `methods_screen.dart` | 매매법 탭 (4단계에서 채움) |
-| `settings_screen.dart` | 설정 탭 |
-| `intro_screen.dart` | 첫 실행 안내 세 장 |
-| `auth_screen.dart`, `account_home.dart`, `privacy_policy.dart` | 로그인·가입, 내 정보, 처리방침 |
+`lib/`는 서버처럼 계층과 포트·어댑터로 나눈다 ([ADR-0027](../docs/adr/0027-app-layers-ports-adapters.md)). 의존 방향은 `ui → services → ports → domain`, `adapters → ports·domain`이고, 구현체를 고르는 곳은 `app/app.dart` 하나다. 규칙은 `test/architecture_test.dart`가 허용 목록으로 지킨다.
+
+| 폴더 | 맡는 일 | 파일 |
+| --- | --- | --- |
+| `main.dart` | 앱 시작 | |
+| `app/` | 조립 지점: 구현체를 골라 서비스를 만들고 라우터에 넘긴다. 라우트 주소 표와 들어가는 규칙(`entryFor`, 로그인이 필요한 경로) | `app.dart`, `router.dart`, `licenses.dart` |
+| `domain/` | 순수 Dart 모델과 규칙. Flutter·http를 모른다 | `account.dart`, `market.dart`(일봉·기간·거래일 변환), `stock.dart`, `login_providers.dart` |
+| `ports/` | 서비스가 바깥에 바라는 인터페이스 | `account_gateway.dart`, `chart_source.dart`, `stock_search.dart`, `recent_stock_store.dart`, `device_id_store.dart` |
+| `services/` | 유스케이스와 로그인 상태 | `account_service.dart`, `chart_service.dart`, `search_service.dart`, `session.dart` |
+| `adapters/http/` | 서버 API 클라이언트. snake_case와 거래일 문자열은 여기서만 바꾼다 | `account_api.dart`, `chart_api.dart`, `search_api.dart` |
+| `adapters/storage/` | 기기 저장소. 서버로 보내지 않는다 | `device_id.dart`(조회 수 중복 거르기, ADR-0025), `recent_stocks.dart`(최근 본 종목 10개) |
+| `ui/common/` | 하단 탭, 고지, 색 토큰, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `format.dart` |
+| `ui/home/` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 | `home_screen.dart` |
+| `ui/stock/` | 검색(0.3초 디바운스, 늦은 응답 버리기, 최근 본 종목), 종목 상세(가격·기간 단추·차트), 차트 계약과 WebView 구현(ADR-0024) | `search_screen.dart`, `stock_screen.dart`, `chart_view.dart`, `web_chart.dart` |
+| `ui/methods/` | 매매법 탭 (4단계에서 채움) | `methods_screen.dart` |
+| `ui/settings/` | 설정 탭, 내 정보, 처리방침 | `settings_screen.dart`, `account_home.dart`, `privacy_policy.dart` |
+| `ui/auth/` | 로그인·가입, 첫 실행 안내 | `auth_screen.dart`, `intro_screen.dart` |
+| `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` | |
 
 서버로 시각을 보내거나 받는 기능을 만들 때는 [컨벤션 7-1](../docs/conventions.md#7-1-시각-주고받기-앱웹--서버)을 따른다. 순간은 `toUtc().toIso8601String()`으로 보내고, 화면에 보일 때만 `toLocal()`한다.
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:signal_app/session.dart';
+import 'package:signal_app/services/session.dart';
 
 /// 설정 탭 (docs/screens/home.md 3번). 알림, 내 정보(열람·정정·처리정지·탈퇴), 처리방침, 오픈소스 라이선스(ADR-0024).
 class SettingsScreen extends StatelessWidget {
@@ -43,21 +43,6 @@ class SettingsScreen extends StatelessWidget {
             ListTile(title: const Text('미리보기 나가기'), subtitle: const Text('개발용 입구로 들어온 상태입니다.'), onTap: session.signOut),
         ],
       ),
-    );
-  }
-}
-
-/// 미리보기처럼 토큰이 없을 때 서버를 호출하는 화면 대신 보여 준다.
-class NeedsLogin extends StatelessWidget {
-  const NeedsLogin({super.key, required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: const Padding(padding: EdgeInsets.all(24), child: Text('로그인이 필요합니다.')),
     );
   }
 }

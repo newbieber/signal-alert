@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:signal_app/account_api.dart';
-import 'package:signal_app/account_home.dart';
-import 'package:signal_app/auth_screen.dart';
-import 'package:signal_app/chart_api.dart';
-import 'package:signal_app/device.dart';
-import 'package:signal_app/home_screen.dart';
-import 'package:signal_app/intro_screen.dart';
-import 'package:signal_app/methods_screen.dart';
-import 'package:signal_app/privacy_policy.dart';
-import 'package:signal_app/search_api.dart';
-import 'package:signal_app/session.dart';
-import 'package:signal_app/settings_screen.dart';
-import 'package:signal_app/shell.dart';
-import 'package:signal_app/stock_chart.dart';
-import 'package:signal_app/stock_screens.dart';
+import 'package:signal_app/services/account_service.dart';
+import 'package:signal_app/services/chart_service.dart';
+import 'package:signal_app/services/search_service.dart';
+import 'package:signal_app/services/session.dart';
+import 'package:signal_app/ui/auth/auth_screen.dart';
+import 'package:signal_app/ui/auth/intro_screen.dart';
+import 'package:signal_app/ui/common/notice.dart';
+import 'package:signal_app/ui/common/shell.dart';
+import 'package:signal_app/ui/home/home_screen.dart';
+import 'package:signal_app/ui/methods/methods_screen.dart';
+import 'package:signal_app/ui/settings/account_home.dart';
+import 'package:signal_app/ui/settings/privacy_policy.dart';
+import 'package:signal_app/ui/settings/settings_screen.dart';
+import 'package:signal_app/ui/stock/chart_view.dart';
+import 'package:signal_app/ui/stock/search_screen.dart';
+import 'package:signal_app/ui/stock/stock_screen.dart';
+import 'package:signal_app/ui/stock/web_chart.dart';
 
 /// 화면 경로 목록. 이렇게 정한 이유는 docs/adr/0003-app-navigation.md에 있다.
 ///
@@ -35,24 +37,15 @@ import 'package:signal_app/stock_screens.dart';
 /// [loginRequired]에 있는 기능 화면만 로그인으로 보낸다 (docs/adr/0026-browse-without-login.md).
 GoRouter buildRouter({
   required SessionStore session,
-  required AccountApi api,
-  ChartApi? chartApi,
+  required AccountService accounts,
+  required ChartService charts,
+  required SearchService searches,
   ChartViewBuilder? chartView,
-  SearchApi? searchApi,
   bool devShell = false,
   String? locale,
   bool? iphone,
   String initialLocation = '/home',
 }) {
-  // 차트 요청에 로그인 토큰(있으면)과 기기 ID를 붙인다. 서버가 조회 수를 셀 때 같은 사람의 반복을 거른다 (ADR-0025).
-  final charts =
-      chartApi ??
-      ChartApi(
-        headers: () async => {
-          if (session.token.isNotEmpty) 'Authorization': 'Bearer ${session.token}',
-          'X-Device-Id': await DeviceId.load(),
-        },
-      );
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: session,
@@ -61,7 +54,7 @@ GoRouter buildRouter({
       GoRoute(
         path: '/login',
         builder: (context, state) => AuthScreen(
-          api: api,
+          accounts: accounts,
           locale: locale,
           iphone: iphone,
           onSignedIn: (token, member, {required firstTime}) => session.signIn(token, member, firstTime: firstTime),
@@ -88,12 +81,16 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'search',
-                    builder: (context, state) => SearchScreen(api: searchApi),
+                    builder: (context, state) => SearchScreen(searches: searches),
                   ),
                   GoRoute(
                     path: 'stock/:symbol',
-                    builder: (context, state) =>
-                        StockScreen(symbol: state.pathParameters['symbol']!, api: charts, chartView: chartView),
+                    builder: (context, state) => StockScreen(
+                      symbol: state.pathParameters['symbol']!,
+                      charts: charts,
+                      searches: searches,
+                      chartView: chartView ?? webChartView,
+                    ),
                   ),
                 ],
               ),
@@ -115,7 +112,7 @@ GoRouter buildRouter({
                     path: 'privacy',
                     builder: (context, state) => ListenableBuilder(
                       listenable: session,
-                      builder: (context, _) => _privacy(context, session, api),
+                      builder: (context, _) => _privacy(context, session, accounts),
                     ),
                   ),
                   GoRoute(path: 'policy', builder: (context, state) => const PrivacyPolicy()),
@@ -161,13 +158,13 @@ String? entryFor(SessionStore session, Uri uri) {
   return null;
 }
 
-Widget _privacy(BuildContext context, SessionStore session, AccountApi api) {
+Widget _privacy(BuildContext context, SessionStore session, AccountService accounts) {
   final member = session.member;
   if (session.token.isEmpty || member == null) {
     return const NeedsLogin(title: '내 정보');
   }
   return AccountHome(
-    api: api,
+    accounts: accounts,
     token: session.token,
     member: member,
     onMember: session.updateMember,

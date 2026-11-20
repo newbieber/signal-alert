@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:signal_app/auth_screen.dart';
-import 'package:signal_app/login_providers.dart';
+import 'package:signal_app/ui/auth/auth_screen.dart';
+import 'package:signal_app/domain/login_providers.dart';
 
 void main() {
   test('한국은 구글이 카카오보다 앞이다', () {
