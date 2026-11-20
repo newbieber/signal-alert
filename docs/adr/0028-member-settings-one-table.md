@@ -51,3 +51,5 @@
 - `Kind`, `Parameter`(종류·단위·최대·선택지), `LessThan`, `System.rules`, `domain/checking/settings.py`(`check_overrides`, `Problem`). 후지모토 선언·관계 규칙 4개·독스트링 수치 줄. 테스트 `tests/test_settings_check.py` 5개: 범위·종류·모르는 키, 기본값과의 관계, 비율·선택지·켜기끄기.
 
 - 테이블 `member_settings`(마이그레이션 `ac94fecad70e`), `erase()`가 설정을 먼저 지움. 테스트 `tests/test_member_settings.py`(SQLite·MySQL): 탈퇴한 회원의 설정만 지워지고 JSON이 모양 그대로 돌아옴. MySQL에서 없는 회원으로 넣으면 `1452`, 지우는 순서를 뒤집으면 `1451`.
+- 서버 API (`b11cbfb`): `GET /v1/methods`, `GET·PUT /v1/me/settings/{scope}`, 회원 값 `account`, 422 `problems`.
+- 앱: 매매법 탭(`/methods`, 로그인 없이 대표 매매법·기본 수치·조건)과 내 수치(`/methods/:scope`, 로그인 필요, `loginRequiredBelow`). 선언으로 칸을 그린다: 정수·실수는 숫자 칸과 단위, 비율은 %로 넣고 소수로 보냄, 선택지는 드롭다운, 켜기·끄기는 스위치. 칸 아래에 기본값을 보이고, 서버 거절 문장을 그 칸 아래에. 알림 조건은 매수·매도로 나눈 체크, 모두 켜면 null(모든 조건). 앱 테스트 42 → 49.
