@@ -36,7 +36,7 @@
 - 버전 `lightweight-charts@5.2.1`(2026-08-12). 5.3.0(2026-11-10)은 나온 지 열흘이라 쓰지 않는다. 버전을 올릴 때는 이 줄을 고친다.
 - **JS 파일은 앱에 넣는다** (`app/assets/chart/`). CDN에서 받지 않는다. 오프라인에서도 차트가 뜨고, 앱이 외부 서버에 요청을 보내지 않는다. 라이선스(`LICENSE`)와 고지(`NOTICE`)를 같은 폴더에 둔다.
 - **TradingView 표기**는 두 가지로 지킨다. 링크는 차트의 `attributionLogo`(기본 켜짐)를 끄지 않는 것으로, 고지(`NOTICE`) 문장은 설정 → 오픈소스 라이선스(`showLicensePage`, `LicenseRegistry`)에 넣는 것으로. 라이선스 README가 "사용자가 볼 수 있는 앱 화면에 NOTICE의 고지와 TradingView 링크를 넣으라"고 한다.
-- **다리는 한 파일**(`lib/stock_chart.dart`)에만 둔다. Dart → JS는 `runJavaScript`로 봉 목록(JSON)을 넘기고, JS → Dart는 `JavaScriptChannel`로 "준비됨", "더 과거가 필요함"을 보낸다. 화면 코드는 이 위젯과 차트 API 클라이언트(`lib/chart_api.dart`)만 안다.
+- **다리는 한 파일**(`lib/stock_chart.dart`, 2026-11-20부터 `lib/ui/stock/web_chart.dart`, ADR-0027)에만 둔다. Dart → JS는 `runJavaScript`로 봉 목록(JSON)을 넘기고, JS → Dart는 `JavaScriptChannel`로 "준비됨", "더 과거가 필요함"을 보낸다. 화면 코드는 이 위젯과 차트 API 클라이언트(`lib/chart_api.dart`)만 안다.
 - 위젯 테스트에서는 WebView를 띄우지 않는다. 화면이 차트 위젯을 만드는 함수를 주입받아, 테스트는 넘긴 봉만 기록하는 가짜를 넣는다.
 - 원화는 가격 축을 소수 없이, 달러는 소수 두 자리로 그린다(통화를 차트에 넘긴다). 패널 구분선은 `line` 색.
 - 지금 그리는 것: 캔들(패널 0), 거래량(패널 1). 지표 패널(RSI, MACD)과 일목, 켜진 날 마커는 4단계 `method`에서 붙인다. 일목 구름(두 선 사이 칠하기)은 기본 기능에 없어 플러그인을 만든다.

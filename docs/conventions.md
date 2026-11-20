@@ -36,7 +36,7 @@
 | | 파일 | 폴더 | 예 |
 | --- | --- | --- | --- |
 | Python | `snake_case.py` | `snake_case` 패키지 | `check_service.py`, `domain/checking/` |
-| Dart | `snake_case.dart` | `snake_case` | `home_screen.dart`, `account_api.dart` |
+| Dart | `snake_case.dart` | `snake_case`. `lib/`는 `app`·`domain`·`ports`·`services`·`adapters`·`ui` 계층 폴더로 나눈다 ([ADR-0027](adr/0027-app-layers-ports-adapters.md)) | `ui/home/home_screen.dart`, `adapters/http/account_api.dart` |
 | TypeScript | React 컴포넌트는 `PascalCase.tsx`, 그 밖은 `camelCase.ts` | `camelCase` | `AccountHome.tsx`, `accountApi.ts` |
 | 테스트 | Python `tests/test_모듈.py`, Dart `test/화면_test.dart` | | `test_market.py`, `shell_test.dart` |
 
@@ -217,7 +217,7 @@ Co-Authored-By: ... (Claude가 쓴 커밋만)
 | 계층 | layer | `core → domain → services → api`처럼 역할로 나눈 코드 묶음 | 층 |
 | 구조화된 데이터 | structured data | 문장이 아니라 필드로 나뉜 값 (`Evaluation`) | 구조 |
 | 엔드포인트 | endpoint | 서버 API 하나를 가리키는 메서드 + 경로 (`GET /v1/symbols`) | 주소 (API를 가리킬 때. 서버 URL·DB 접속 주소·연락 주소는 그대로 "주소") |
-| 라우트 주소 | route | 앱 화면 하나를 가리키는 go_router 경로 (`/home/stock/005930`). 원본은 `app/lib/router.dart` | 주소 (화면 이동을 가리킬 때) |
+| 라우트 주소 | route | 앱 화면 하나를 가리키는 go_router 경로 (`/home/stock/005930`). 원본은 `app/lib/app/router.dart` | 주소 (화면 이동을 가리킬 때) |
 
 ## 9. 테스트
 

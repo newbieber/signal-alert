@@ -27,7 +27,7 @@
 
 A. go_router 18.1.4를 쓴다.
 
-- 라우트 주소 표와 들어가는 규칙은 `app/lib/router.dart`가 원본이다. 들어갈 수 있는지는 `entryFor` 하나가 정한다: ~~로그인 전 → `/login`~~, 가입 직후 → `/intro`, 그 밖에는 가려던 곳. (2026-11-20 바꿈, [ADR-0026](0026-browse-without-login.md): 로그인 전에도 둘러보기 화면은 들어가고, 로그인이 필요한 경로 목록에 있는 곳만 `/login?from=가려던 곳`으로 보낸다.)
+- 라우트 주소 표와 들어가는 규칙은 `app/lib/router.dart`(2026-11-20부터 `app/lib/app/router.dart`, ADR-0027)가 원본이다. 들어갈 수 있는지는 `entryFor` 하나가 정한다: ~~로그인 전 → `/login`~~, 가입 직후 → `/intro`, 그 밖에는 가려던 곳. (2026-11-20 바꿈, [ADR-0026](0026-browse-without-login.md): 로그인 전에도 둘러보기 화면은 들어가고, 로그인이 필요한 경로 목록에 있는 곳만 `/login?from=가려던 곳`으로 보낸다.)
 - 로그인 상태는 `SessionStore`(ChangeNotifier) 하나에 두고, 라우터가 `refreshListenable`로 듣는다. 로그인·로그아웃·안내 완료 상태가 바뀌면 라우터가 `redirect`를 다시 실행한다.
 - 같은 탭 안에서 하위 화면으로 갈 때는 `context.go`(라우트 주소대로 쌓기), 다른 화면 위에 잠깐 띄울 때(내 정보 → 처리방침)는 `context.push`를 쓴다.
 

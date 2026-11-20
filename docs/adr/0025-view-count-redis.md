@@ -65,7 +65,7 @@
 
 - compose `redis:8.8.3`(6380), `SIGNAL_REDIS_URL`, `redis` 8.1.0. 포트 `ViewCounter`, 어댑터 `RedisViewCounter`, `services/view_service.py`(`record_view`, `flush_views`, `viewer_key`, `device_viewer_key`), 테이블 `stock_view_days` (마이그레이션 `a41d86000adc`), `--flush-views`, `--once`에서 옮기기. 처음 만든 누적 칸 `stocks.view_count`는 커밋 전에 되돌렸다.
 - 검색 API `GET /v1/symbols?q=&limit=` (시작 일치 → 최근 30일 조회 수 → 이름순, `%`·`_`는 글자 그대로, 이스케이프 글자는 `!`). 차트 API가 첫 쪽을 주면 응답 뒤에 센다.
-- 앱: `lib/device.dart`(기기 ID, `shared_preferences`), 차트 요청에 `Authorization`(로그인했으면)·`X-Device-Id`.
+- 앱: `lib/adapters/storage/device_id.dart`(기기 ID, `shared_preferences`), 차트 요청에 `Authorization`(로그인했으면)·`X-Device-Id`.
 - 테스트: 같은 사람 하루 한 번, Redis 멈춤은 로그만, 옮긴 뒤 검색 순서가 바뀜, 31일 전 조회는 빠짐, 차트 첫 쪽만 세고 과거 쪽·직접 호출·틀린 기기 ID는 안 셈, 로그인하면 회원으로 만료 토큰이면 기기로, 실제 Redis에 100명 동시 → 정확히 100. 서버 테스트 182 → 196 (MySQL·Redis까지 213), 앱 26 → 31.
 - 실측 (Mac, 개발 서버 + Docker MySQL·Redis, 확인용 종목은 지움): 같은 기기 3번 + 다른 기기 1번 + 헤더 없는 호출 1번 → Redis 2 → `--flush-views` → `stock_view_days` 2 → 조회 수 2회인 "ZZCHECK Beta"가 이름순으로 앞선 "ZZCHECK Alpha"보다 위.
 
