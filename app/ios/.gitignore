@@ -27,6 +27,20 @@ Flutter/flutter_export_environment.sh
 ServiceDefinitions.json
 Runner/GeneratedPluginRegistrant.*
 
+# 서명 키와 인증서. 공개 저장소에 절대 올리지 않는다.
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+
+# 배포용 빌드 결과물
+*.ipa
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+
 # Exceptions to above rules.
 !default.mode1v3
 !default.mode2v3

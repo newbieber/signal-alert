@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# app 폴더를 따로 열면 생기는 이 PC 전용 파일
+/app/.gradle/
+/app/local.properties
