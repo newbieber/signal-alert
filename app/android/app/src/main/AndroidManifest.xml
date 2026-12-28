@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 서버 API를 부른다. debug·profile 매니페스트의 같은 권한은 배포용 빌드에 들어가지 않는다. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="시그널"
         android:name="${applicationName}"
