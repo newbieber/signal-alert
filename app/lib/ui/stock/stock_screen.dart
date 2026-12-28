@@ -5,6 +5,7 @@ import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/ui/common/colors.dart';
 import 'package:signal_app/ui/common/format.dart';
+import 'package:signal_app/ui/common/mark.dart';
 import 'package:signal_app/ui/common/notice.dart';
 import 'package:signal_app/ui/common/parts.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
@@ -127,7 +128,7 @@ class _StockScreenState extends State<StockScreen> {
           if (_error == null && page == null)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: MarkLoading()),
             ),
           if (page != null) ...[
             _PriceHeader(page: page, candles: _candles),

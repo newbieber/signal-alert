@@ -89,6 +89,8 @@ signal은 내 종목이 내가 정한 조건에 닿으면 알린다. 사고팔�
 | `icon/signal-icon.svg` | 원본. iOS 앱 아이콘, 앱 스토어(1024), 웹 파비콘 |
 | `icon/signal-icon-android-foreground.svg` | 안드로이드 적응형 아이콘 앞면. 배경은 `#1C1915` 단색 |
 | `icon/signal-icon-monochrome.svg` | 안드로이드 13 테마 아이콘, 푸시 알림 작은 아이콘 |
+| `icon/signal-splash.svg` | 시작 화면. 램프가 꺼진 그림이고, 앱 안의 스플래시에서 켜진다 |
+| `icon/render.cjs` | 위 SVG로 앱에 넣는 PNG를 만드는 스크립트 |
 | `icon/png/` | 미리 렌더링한 PNG (1024, 512, 180, 120, 48, 적응형 432) |
 
 규칙:
@@ -97,7 +99,8 @@ signal은 내 종목이 내가 정한 조건에 닿으면 알린다. 사고팔�
 - 48px에서도 선과 램프가 보이게 선 굵기를 1024 기준 58로 둔다. 더 가늘게 하지 않는다.
 - 안드로이드 앞면과 한 가지 색 아이콘은 그림을 가운데 안전 영역(지름 61%) 안에 둔다.
 - 아이콘에 글자(`S`, `signal`)를 넣지 않는다.
-- 앱에 넣는 일(iOS `AppIcon`, 안드로이드 `mipmap`)은 이 파일로 따로 한다. 넣을 때 쓰는 도구(`flutter_launcher_icons` 등)를 고르면 ADR로 남긴다.
+- SVG를 바꾸면 `icon/render.cjs`를 다시 돌려 앱(iOS `AppIcon`·`LaunchImage`, 안드로이드 `mipmap`)에 넣는다. 안드로이드 `drawable/splash_mark.xml`과 `app/lib/ui/common/mark.dart`는 같은 좌표를 손으로 맞춘다 ([ADR-0032](../adr/0032-app-icon-and-splash.md)).
+- 불러오는 중 표시(`MarkLoading`)는 이 그림의 가격 선을 `ink`로 그린다. 램프 색은 쓰지 않는다.
 
 ## 7. 화면 부품
 
@@ -171,7 +174,6 @@ plan.md 10번과 home.md 6-1을 따른다.
 
 | 정할 것 | 제안 | 언제 |
 | --- | --- | --- |
-| 아이콘을 앱에 넣는 도구 | `flutter_launcher_icons` | 아이콘을 넣을 때 |
 | 가격 방향 색 설정 | 기기 지역으로 기본값, 설정에서 바꿈 | 두 번째 나라를 열 때 |
 | 차트 라이브러리가 이 색·표시를 다 받는지 | 3단계에서 고를 때 이 문서 7-4로 확인 | 3단계 |
 | 어두운 화면 | 기기 설정을 따른다 | 1~3단계 화면이 정해진 뒤 |

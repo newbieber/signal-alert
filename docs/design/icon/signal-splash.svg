@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 시작 화면 그림. 배경색은 #1C1915. 앱 아이콘과 같은 그림에서 램프만 꺼져 있다.
+       이 그림에서 앱 안의 스플래시(app/lib/ui/splash/)로 이어지면서 램프가 켜진다.
+       안드로이드 12의 시작 아이콘 크기(288dp, 가운데 지름 2/3만 보임)에 맞췄다. -->
+  <g transform="translate(512 512) scale(0.70) translate(-512 -512)">
+    <line x1="150" y1="664" x2="874" y2="664" stroke="#F4F1EA" stroke-opacity="0.32" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 54"/>
+    <polyline points="160,330 330,478 450,402 620,664" fill="none" stroke="#F4F1EA" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="620,664 864,360" fill="none" stroke="#F4F1EA" stroke-opacity="0.42" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="620" cy="664" r="86" fill="#4A443B"/>
+    <circle cx="620" cy="664" r="86" fill="none" stroke="#1C1915" stroke-width="18"/>
+  </g>
+</svg>

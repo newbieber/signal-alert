@@ -13,6 +13,7 @@ import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/ui/common/theme.dart';
+import 'package:signal_app/ui/splash/splash_gate.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 
 /// 앱 전체. **구현체(어댑터)를 고르는 곳은 여기 하나**다 (ADR-0027, 서버의 create_app·cli와 같은 자리).
@@ -29,6 +30,7 @@ class SignalApp extends StatefulWidget {
     this.settings,
     this.chartView,
     this.devShell = false,
+    this.splash = false,
     this.locale,
     this.iphone,
   });
@@ -40,6 +42,9 @@ class SignalApp extends StatefulWidget {
   final SettingsService? settings;
   final ChartViewBuilder? chartView;
   final bool devShell;
+
+  /// 켤 때 스플래시를 덮을지. 앱(main)만 켜고, 화면 테스트는 바로 화면을 본다.
+  final bool splash;
   final String? locale;
   final bool? iphone;
 
@@ -87,6 +92,11 @@ class _SignalAppState extends State<SignalApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(title: 'signal', theme: signalTheme(), routerConfig: router);
+    return MaterialApp.router(
+      title: 'signal',
+      theme: signalTheme(),
+      routerConfig: router,
+      builder: widget.splash ? (context, child) => SplashGate(child: child!) : null,
+    );
   }
 }

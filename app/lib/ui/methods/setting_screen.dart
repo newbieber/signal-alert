@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:signal_app/domain/method_settings.dart';
 import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/ui/common/colors.dart';
+import 'package:signal_app/ui/common/mark.dart';
 import 'package:signal_app/ui/common/theme.dart';
 import 'package:signal_app/ui/methods/parameter_text.dart';
 import 'package:signal_app/ui/methods/stepper_field.dart';
@@ -160,7 +161,7 @@ class _SettingScreenState extends State<SettingScreen> {
               ),
             )
           : scope == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: MarkLoading())
           // 저장 단추는 늘 아래에 보인다. 키보드가 올라오면 body와 함께 밀려 올라간다.
           : Column(
               children: [

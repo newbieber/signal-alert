@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면 그림. 원본: docs/design/icon/signal-splash.svg (램프가 꺼진 아이콘 그림) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.7"
+        android:scaleY="0.7">
+        <!-- 기준선 -->
+        <path
+            android:pathData="M150,664h2M206,664h2M262,664h2M318,664h2M374,664h2M430,664h2M486,664h2M542,664h2M598,664h2M654,664h2M710,664h2M766,664h2M822,664h2"
+            android:strokeWidth="22"
+            android:strokeAlpha="0.32"
+            android:strokeColor="#F4F1EA"
+            android:strokeLineCap="round" />
+        <!-- 가격 선 -->
+        <path
+            android:pathData="M160,330L330,478L450,402L620,664"
+            android:strokeWidth="58"
+            android:strokeColor="#F4F1EA"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M620,664L864,360"
+            android:strokeWidth="58"
+            android:strokeAlpha="0.42"
+            android:strokeColor="#F4F1EA"
+            android:strokeLineCap="round" />
+        <!-- 꺼진 램프 -->
+        <path
+            android:fillColor="#4A443B"
+            android:pathData="M534,664a86,86 0,1 1,172 0a86,86 0,1 1,-172 0"
+            android:strokeWidth="18"
+            android:strokeColor="#1C1915" />
+    </group>
+</vector>

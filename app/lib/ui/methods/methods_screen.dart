@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:signal_app/domain/method_settings.dart';
 import 'package:signal_app/services/settings_service.dart';
 import 'package:signal_app/ui/common/colors.dart';
+import 'package:signal_app/ui/common/mark.dart';
 import 'package:signal_app/ui/common/notice.dart';
 import 'package:signal_app/ui/common/parts.dart';
 import 'package:signal_app/ui/methods/parameter_text.dart';
@@ -84,7 +85,7 @@ class _MethodsScreenState extends State<MethodsScreen> {
           ] else if (scopes == null)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: MarkLoading()),
             )
           else
             for (final scope in scopes)

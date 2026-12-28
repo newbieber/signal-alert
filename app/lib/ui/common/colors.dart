@@ -29,6 +29,12 @@ const downColor = Color(0xFF2A67D9);
 /// 등락 방향의 색. 0이면 보조 글자색.
 Color changeColor(num change) => change > 0 ? upColor : (change < 0 ? downColor : ink2Color);
 
+/// 앱 아이콘과 스플래시에만 쓰는 색 (ui-concept.md 6번). 아이콘의 램프는 어두운 바탕 위라 [lampColor]보다 밝다.
+const markInkColor = Color(0xFF1C1915);
+const markLineColor = Color(0xFFF4F1EA);
+const markLampColor = Color(0xFFF0A63A);
+const markLampOffColor = Color(0xFF4A443B);
+
 /// 종목 첫 글자 표시의 바탕. 뜻이 없는 색이라 가격 색·램프 색과 겹치지 않는 것만 둔다.
 const avatarColors = [
   Color(0xFF3B5B92),

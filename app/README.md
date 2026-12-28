@@ -38,7 +38,8 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | `services/` | 유스케이스와 로그인 상태 | `account_service.dart`, `chart_service.dart`, `search_service.dart`, `settings_service.dart`(바꾼 값만 보냄), `session.dart` |
 | `adapters/http/` | 서버 API 클라이언트. snake_case와 거래일 문자열은 여기서만 바꾼다 | `account_api.dart`, `chart_api.dart`, `search_api.dart`, `settings_api.dart` |
 | `adapters/storage/` | 기기 저장소. 서버로 보내지 않는다 | `device_id.dart`(조회 수 중복 거르기, ADR-0025), `recent_stocks.dart`(최근 본 종목 10개) |
-| `ui/common/` | 하단 탭, 고지, 색 토큰, 테마, 여러 화면이 쓰는 부품, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `theme.dart`, `parts.dart`, `format.dart` |
+| `ui/common/` | 하단 탭, 고지, 색 토큰, 테마, 여러 화면이 쓰는 부품, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `theme.dart`, `parts.dart`, `format.dart`, `mark.dart`(아이콘 그림과 불러오는 중 표시) |
+| `ui/splash/` | 앱을 켤 때 네이티브 시작 화면에서 이어받는 스플래시 (ADR-0032) | `splash_gate.dart` |
 | `ui/home/` | 홈 탭: 검색창, 최근 본 종목(마지막 종가와 작은 선) | `home_screen.dart` |
 | `ui/watch/` | 관심 탭. 종목 담기를 만들 때 채운다 (ADR-0031) | `watch_screen.dart` |
 | `ui/stock/` | 검색(0.3초 디바운스, 늦은 응답 버리기, 최근 본 종목), 종목 상세(가격·기간 단추·차트), 차트 계약과 WebView 구현(ADR-0024) | `search_screen.dart`, `stock_screen.dart`, `chart_view.dart`, `web_chart.dart` |

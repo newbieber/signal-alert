@@ -9,5 +9,5 @@ const devShell = bool.fromEnvironment('SIGNAL_DEV_SHELL');
 
 void main() {
   addChartLicense();
-  runApp(SignalApp(session: SessionStore(), devShell: devShell));
+  runApp(SignalApp(session: SessionStore(), devShell: devShell, splash: true));
 }
