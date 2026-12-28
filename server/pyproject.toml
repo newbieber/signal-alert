@@ -16,6 +16,7 @@ dependencies = [
     "python-dotenv>=1.2.3",
     "redis>=8.1.0",
     "sqlalchemy[asyncio]>=2.0.44",
+    "tzdata>=2025.2 ; sys_platform == 'win32'",
 ]
 
 [project.scripts]

@@ -84,7 +84,7 @@ flowchart LR
 
 Docker, [uv](https://docs.astral.sh/uv/), Node.js, Flutter가 필요하다. 시세와 슬랙, 구글 로그인을 쓰려면 각자 발급받은 키를 `.env`에 넣어야 한다. 키 종류와 자세한 명령은 [server/README.md](server/README.md)에 있다.
 
-먼저 `server/.env.example`을 `server/.env`로 복사한다. 명령은 Windows PowerShell과 Mac이 같다. 다만 **한국어 Windows에서는 아직 서버 명령이 실패할 수 있다.** `alembic.ini`의 한글 주석을 cp949로 읽고, 시간대 데이터(`tzdata`)가 기본으로 없기 때문이다.
+먼저 `server/.env.example`을 `server/.env`로 복사한다. 명령은 Windows PowerShell과 Mac이 같다.
 
 ```text
 # 서버 (http://127.0.0.1:8010)
