@@ -1,4 +1,4 @@
-# signal 전용 MySQL. agent-lab(3306)과 동시에 띄울 수 있게 호스트 포트는 3307.
+# signal 전용 MySQL. 다른 MySQL(3306)과 동시에 띄울 수 있게 호스트 포트는 3307.
 # Windows PowerShell과 Mac 모두 같은 명령으로 동작한다.
 services:
   mysql:
@@ -26,9 +26,9 @@ services:
       retries: 20
 
   # 알림 큐 (ADR-0019). 릴레이가 alerts의 번호를 발행하고 소비자(--consume)가 읽어 슬랙에 보낸다.
-  # KRaft 단일 노드(브로커와 컨트롤러가 한 컨테이너). agent-lab이 9092를 쓰므로 호스트 포트는 9094.
+  # KRaft 단일 노드(브로커와 컨트롤러가 한 컨테이너). 기본 포트 9092와 겹치지 않게 호스트 포트는 9094.
   # KAFKA_* 환경 변수를 하나라도 주면 이미지의 기본 설정이 통째로 빠지므로 필요한 값을 모두 적는다.
-  # 광고 주소(ADVERTISED)를 호스트 포트와 같게 둬야 한다. 9092로 광고하면 클라이언트가 agent-lab 쪽 Kafka로 붙는다.
+  # 광고 주소(ADVERTISED)를 호스트 포트와 같게 둬야 한다. 9092로 광고하면 클라이언트가 다른 Kafka로 붙는다.
   kafka:
     image: apache/kafka:4.1.0
     container_name: signal-kafka

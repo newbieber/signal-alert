@@ -20,7 +20,7 @@ class Settings(BaseSettings):
         default="sqlite+aiosqlite:///signal.db",
         validation_alias="SIGNAL_DATABASE_URL",
     )
-    # 알림 큐 (ADR-0019). 로컬은 compose.yaml의 Kafka. agent-lab이 9092를 쓰므로 9094.
+    # 알림 큐 (ADR-0019). 로컬은 compose.yaml의 Kafka. 기본 포트 9092와 겹치지 않게 9094.
     kafka_bootstrap: str = Field(default="127.0.0.1:9094", validation_alias="SIGNAL_KAFKA_BOOTSTRAP")
     # 조회 수 세기 (ADR-0025). 비어 있으면 세지 않는다.
     redis_url: str = Field(default="", validation_alias="SIGNAL_REDIS_URL")

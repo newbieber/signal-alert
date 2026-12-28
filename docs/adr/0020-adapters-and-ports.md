@@ -1,14 +1,12 @@
 # ADR-0020: `repositories/`를 `adapters/`로, 포트(Protocol)는 `services/ports.py`로 — services의 import는 허용 목록으로 검사한다
 
-> (선택) English one-liner:
-
 - 상태: 결정됨. [ADR-0002](0002-server-architecture.md) 결정 2번("외부 연동 인터페이스는 `repositories/base.py` 한 곳에")에서 정한 위치를 바꾼다. 규칙(services는 포트만 안다)은 그대로다
 - 날짜: 2026-11-10
-- 관련: [ADR-0002](0002-server-architecture.md) 서버 구조, [ADR-0016](0016-market-data-adapters.md) 시세 어댑터, [ADR-0019](0019-batch-outbox-kafka.md) 배치·Outbox·Kafka, [ADR-0010](0010-glossary.md) 이름 바꾸기는 이름만 담는 커밋으로, 면접 노트 `notes/interview/signal-market-data-adapter.md` Q2
+- 관련: [ADR-0002](0002-server-architecture.md) 서버 구조, [ADR-0016](0016-market-data-adapters.md) 시세 어댑터, [ADR-0019](0019-batch-outbox-kafka.md) 배치·Outbox·Kafka, [ADR-0010](0010-glossary.md) 이름 바꾸기는 이름만 담는 커밋으로
 
 ## 맥락
 
-사용자가 "repositories 폴더의 개념이 헷갈린다"고 물었다 (2026-11-10). 들여다보니:
+`repositories` 폴더가 무엇을 뜻하는지 헷갈렸다 (2026-11-10). 들여다보니:
 
 1. **이름이 실제 역할보다 좁다.** `repositories/`에는 DB 저장소(`symbol_repo.py`, `account_repo.py`)뿐 아니라 토스(`toss.py`), 구글 로그인(`google_identity.py`), 슬랙(`slack.py`), 터미널(`console.py`), 시세 출처 조립(`market_data.py`), 포트(`base.py`)가 같이 있었다. Repository 패턴(저장된 데이터를 메모리 컬렉션처럼 다루게 해 주는 패턴)에 들어맞는 건 DB 저장소 둘뿐이다. ADR-0002도 이 점을 단점으로 적었다("`repositories`에 KIS·FCM도 들어감").
 2. **포트가 어댑터 폴더에 있다.** 포트는 안쪽(services)이 외부 시스템에 바라는 기능을 적은 인터페이스인데, 구현체와 같은 폴더인 `repositories/base.py`에 있었다. 그래서 폴더만 보고는 의존 방향(화살표)을 알 수 없다.
@@ -49,22 +47,7 @@ C와 E.
 - Repository라는 말은 `adapters/db/`의 클래스 이름(`SqlAlchemySymbolRepository` 등)과 포트 이름(`SymbolRepository`, `AccountRepository`)에 남는다.
 - 구현체는 조립 지점(`create_app`, `cli`. `tasks.py`는 2026-11-18에 없앴다)에서 만들어 services에 주입한다(의존성 주입). services 안에서는 구현체를 만들지 않는다. 세션이 필요한 저장소는 "열 때마다 새 세션으로 저장소를 주는 함수"(`SymbolRepositoryFactory`)를 넘긴다. 시세를 받는 동안 DB 연결을 붙잡지 않으려고, 종목을 읽는 짧은 동안만 연다.
 - 커밋은 셋으로 나눈다. 이 ADR → 이름 바꾸기만(동작·테스트 수 그대로) → 위반 고치기 + 허용 목록 테스트.
-- 이 ADR 전에 쓴 ADR·노트의 `repositories/…` 경로는 위 표로 읽는다. 지금 쓰는 문서(README, architecture, conventions, CLAUDE.md, 패키지 docstring)는 새 경로로 고친다.
-
-## 이유
-
-> 내 말로 다시 쓰기. "금지 목록이 아니라 허용 목록으로 검사하는 이유"를 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
+- 이 ADR 전에 쓴 ADR의 `repositories/…` 경로는 위 표로 읽는다. 지금 쓰는 문서(README, architecture, conventions, 패키지 docstring)는 새 경로로 고친다.
 
 ## 다시 볼 때
 

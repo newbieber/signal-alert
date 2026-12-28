@@ -32,7 +32,7 @@ class OutboxAlert:
 def encode_alert_message(alert_id: int) -> bytes:
     """큐에 넣을 메시지. 알림 번호만 담는다.
 
-    소비자는 어차피 sent_at을 적으려고 DB를 만지므로, 보내기 직전에 alerts 행을 읽는다(2026-11-19 사용자 결정).
+    소비자는 어차피 sent_at을 적으려고 DB를 만지므로, 보내기 직전에 alerts 행을 읽는다(2026-11-19 결정).
     그래서 문장이 메시지와 DB 두 곳에 나뉘지 않고, 메시지 모양을 바꿀 일도 적다.
     """
     return json.dumps({"alert_id": alert_id}).encode()

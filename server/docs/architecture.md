@@ -116,8 +116,8 @@ flowchart TD
 | `CheckRunRepository` | 매일 검사 실행 잡기(`claim`)·끝내기(`finish`, 알림과 같이 `complete`). 같은 시장·거래일은 한 번만 | `SqlAlchemyCheckRuns` (`check_runs`, `alerts`) | — | — (못 잡으면 `None`) |
 | `AlertOutbox` | 큐에 안 넣은 알림 하나를 잠그고 넣은 뒤 `published_at` 기록 (`publish_next`) | `SqlAlchemyAlertOutbox` (`alerts`) | — | 넣기 예외를 그대로 올림 |
 | `AlertDeliveries` | 번호로 알림을 잠그고 `sent_at`이 빌 때만 보낸 뒤 기록 (`deliver`) | `SqlAlchemyAlertOutbox` (`alerts`) | — | 보내기 예외를 그대로 올림 |
-| `AlertPublisher` | 알림 메시지를 큐에 넣고 받았다는 답까지 기다림 | `KafkaAlertPublisher` | SQS (9주차에 정함) | `QueueError` |
-| `AlertQueue` | 큐에서 메시지 하나 읽기·ack(오프셋 커밋) | `KafkaAlertQueue` | SQS (9주차에 정함) | `QueueError` |
+| `AlertPublisher` | 알림 메시지를 큐에 넣고 받았다는 답까지 기다림 | `KafkaAlertPublisher` | SQS (AWS로 올릴 때 정함) | `QueueError` |
+| `AlertQueue` | 큐에서 메시지 하나 읽기·ack(오프셋 커밋) | `KafkaAlertQueue` | SQS (AWS로 올릴 때 정함) | `QueueError` |
 | `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
 | `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `AccountRepository` | 회원·세션·접속기록, commit | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
@@ -263,13 +263,13 @@ sequenceDiagram
 
 여섯 단계 모두 domain과 services의 인터페이스는 바뀌지 않고, 구현체 파일과 경로만 늘어난다. C(기능별 모듈)는 폴더가 요구사항과 1:1로 맞아 보기 좋지만, 4단계 하나만 해도 candles·settings·watchlist·devices·alerts 다섯 저장소를 모두 읽는다. 유스케이스 하나가 모듈 다섯 개에 걸치면 기능별로 나눈 세로 경계는 문서에만 있는 경계가 된다.
 
-**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=)`와 서비스 함수의 인자(`execute_daily_check(alert_requests, check_runs, source, notifier)`)로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 가운데 네트워크나 개발 MySQL을 쓰는 테스트는 없다(2026-11-18 기준 142개). DB는 SQLite 메모리나 임시 파일을 쓴다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다. 면접에서 "외부 API를 어떻게 테스트했나"라는 질문에 코드로 답할 수 있다.
+**셋째, 가짜 객체(테스트 더블)를 넣기 쉽다.** `create_app(settings, identity_source=)`와 서비스 함수의 인자(`execute_daily_check(alert_requests, check_runs, source, notifier)`)로 외부 연동을 모두 갈아 끼울 수 있다. 테스트 가운데 네트워크나 개발 MySQL을 쓰는 테스트는 없다(2026-11-18 기준 142개). DB는 SQLite 메모리나 임시 파일을 쓴다. 토스 401 재발급, 슬랙 500, 구글 토큰 검증 모두 `httpx.MockTransport`나 가짜 클래스로 돌린다.
 
-**넷째, 시간은 기능에 쓴다.** (2026-11-20 고침: 처음 제목은 "첫 버전은 혼자 쓴다"였다. 설계는 여러 사용자를 전제로 하므로(plan.md 6번) 사용자 수를 근거로 쓰지 않는다.) 이력서에 남는 건 "일봉 5년치 저장, 회원별 조건 검사, 푸시 알림, 테스트 N개" 같은 숫자인데, 폴더 이름을 바꾸는 일은 숫자로 남지 않는다. 그래서 구조는 기능 개발을 막지 않을 만큼만 정하고, 시간은 기능에 쓴다.
+**넷째, 시간은 기능에 쓴다.** (2026-11-20 고침: 처음 제목은 "첫 버전은 혼자 쓴다"였다. 설계는 여러 사용자를 전제로 하므로(plan.md 6번) 사용자 수를 근거로 쓰지 않는다.) 폴더 이름을 바꾸는 일로 제품이 나아지지는 않는다. 그래서 구조는 기능 개발을 막지 않을 만큼만 정하고, 시간은 기능에 쓴다.
 
 **다섯째, 나중에 B나 C로 옮겨 갈 길이 막히지 않는다.** B로 가려면 `base.py`를 `domain/ports.py`로 옮기고 import 경로를 고치면 되고, C로 가려면 `accounts` 관련 파일(domain/accounts, account_repo, account_service, api/v1/accounts)을 한 폴더로 모으면 된다. 파일이 이미 그 단위로 나뉘어 있으니 다시 짤 필요 없이 옮기기만 하면 된다.
 
-## 5. 면접에서 한 문장으로
+## 5. 한 문단 요약
 
 > "계층형으로 나누고, 외부 연동은 포트·어댑터로 분리했습니다. 도메인은 프레임워크에 의존하지 않고, 서비스는 Protocol로 정의한 포트에만 의존하며, 어떤 구현체를 쓸지는 조립 지점에서만 정합니다. 처음에는 원칙만 Hexagonal과 같게 하고 폴더 이름은 그대로 뒀는데, 이름이 하는 일과 달라 헷갈리고 금지 목록 테스트가 규칙 위반을 놓친 일이 생겨서 폴더 이름을 포트·어댑터로 바꾸고 검사도 허용 목록으로 바꿨습니다. 시세 출처를 토스에서 KIS로 바꿀 때 서비스 코드와 서비스 테스트를 한 줄도 고치지 않고 끝나는지로 이 구조가 맞는지 확인할 계획입니다."
 

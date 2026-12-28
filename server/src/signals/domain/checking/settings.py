@@ -21,7 +21,7 @@ from signals.domain.checking.system import Condition, Kind, LessThan, Parameter,
 ACCOUNT_SCOPE = "account"
 
 # 계좌 크기는 선택 항목이다. 0이면 "넣지 않음"이고 수량 계산만 비운다 (알림은 그대로).
-# 원화·달러를 따로 받는다. 하나로 받으면 서버가 환율과 그 시점을 정해야 한다 (사용자 결정 2026-11-20).
+# 원화·달러를 따로 받는다. 하나로 받으면 서버가 환율과 그 시점을 정해야 한다 (결정 2026-11-20).
 ACCOUNT_PARAMETERS = (
     Parameter("account_krw", "원화 계좌 크기", 0, minimum=0, maximum=10_000_000_000_000, kind=Kind.NUMBER, unit="원"),
     Parameter("account_usd", "달러 계좌 크기", 0, minimum=0, maximum=10_000_000_000, kind=Kind.NUMBER, unit="달러"),

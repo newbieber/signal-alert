@@ -1,10 +1,8 @@
 # ADR-0004: 만드는 순서 — 찾고 보는 화면부터, 화면과 API를 같이, 시세는 토스 유지
 
-> (선택) English one-liner:
-
 - 상태: 결정됨. 같은 날 [ADR-0019](0019-batch-outbox-kafka.md)에서 2단계(종목 검색) 뒤에 "배치·알림 기반" 단계를 끼워 넣었고, [ADR-0020](0020-adapters-and-ports.md)에서 `repositories/`를 `adapters/`로 바꿨다(시세 코드는 지금 `adapters/market_data`). 화면과 API를 같이 만든다는 결정은 그대로다
 - 날짜: 2026-11-10
-- 관련: [plan.md](../../plan.md) 12번 만드는 순서, [ADR-0001](0001-market-data-source.md) 시세 출처, [docs/screens/home.md](../screens/home.md) 9번, 면접 노트 `notes/interview/signal-build-order.md`
+- 관련: [plan.md](../../plan.md) 12번 만드는 순서, [ADR-0001](0001-market-data-source.md) 시세 출처, [docs/screens/home.md](../screens/home.md) 9번
 
 ## 맥락
 

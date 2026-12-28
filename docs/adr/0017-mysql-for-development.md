@@ -1,14 +1,12 @@
 # ADR-0017: 개발 DB는 Docker MySQL 8.4 — 테스트는 SQLite 메모리 DB 그대로
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-10
 - 관련: [ADR-0002](0002-server-architecture.md) "다시 볼 때"의 저장, [ADR-0011](0011-db-conventions.md) DB 컨벤션, [ADR-0012](0012-utc-everywhere.md) 시각은 UTC, `server/compose.yaml`, `server/src/signals/core/database.py`
 
 ## 맥락
 
-사용자가 "도커에 MySQL을 쓰고 있으니 코드도 MySQL로 맞아야 하지 않나"라고 물었다 (2026-11-10). 확인해 보니:
+도커에 MySQL을 쓰고 있으니 코드도 MySQL에 맞춰야 하는지 확인했다 (2026-11-10).
 
 - `compose.yaml`(MySQL 8.4, 호스트 3307)과 `.env.example`의 `MYSQL_*`는 있었지만, 서버는 `SIGNAL_DATABASE_URL=sqlite+aiosqlite`로 `signal.db` 파일을 쓰고 있었다. MySQL 드라이버도 없었다. ADR-0002에 이미 적어 둔 "문서와 코드가 다르다"는 문제가 그대로 남아 있었다.
 - `signal-mysql` 컨테이너는 만들어진 적이 없었다. 옛 이름 `hujimoto-mysql`(같은 3307)이 멈춘 채 남아 있었다.
@@ -40,21 +38,6 @@ B.
 - MySQL `.env`의 `MYSQL_HOST`는 아무도 읽지 않아 `.env.example`에서 뺐다. 서버는 `SIGNAL_DATABASE_URL`만 본다.
 
 2026-11-10 실제로 확인한 것: 테이블 4개가 만들어짐, 유일 제약 이름이 `uq_members_provider_subject`(NAMING_CONVENTION), `+09:00` 시각을 넣으면 `00:30:15.123456`(UTC, 마이크로초 유지)으로 저장되고 같은 순간으로 읽힘, `String(32)`에 40자를 넣으면 MySQL이 거부(1406), `uv run signal`로 서버가 MySQL에서 뜨고 `GET /` 응답.
-
-## 이유
-
-> 내 말로 다시 쓰기. "개발 DB는 MySQL로 바꾸면서 테스트는 SQLite로 남긴 이유"를 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
 
 ## 다시 볼 때
 

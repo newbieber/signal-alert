@@ -1,14 +1,12 @@
 # ADR-0011: DB 컨벤션 — SQL 관례를 따로 두고, SQLAlchemy 이름 규칙으로 적용한다
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-10
 - 관련: [docs/conventions.md](../conventions.md) 12번 (원본), [ADR-0002](0002-server-architecture.md) 4번 Alembic, [ADR-0009](0009-api-contract.md) API 계약, [plan.md](../../plan.md) 9번 데이터
 
 ## 맥락
 
-앞으로 테이블이 다섯 개 늘어난다 (`candles`, 매매법 수치, 즐겨찾기, 기기, 알림 기록 — plan.md 9번). 사용자가 물었다: DB 컨벤션이 따로 있는가, 아니면 파이썬 컨벤션에 SQLAlchemy를 적용하면 맞춰지는가.
+앞으로 테이블이 다섯 개 늘어난다 (`candles`, 매매법 수치, 즐겨찾기, 기기, 알림 기록 — plan.md 9번). DB 컨벤션을 따로 둘지, 파이썬 컨벤션에 SQLAlchemy를 적용하면 저절로 맞춰지는지부터 정해야 한다.
 
 테이블·컬럼 이름, 키, 제약 이름, 저장 타입, 마이그레이션처럼 DB에 남는 것은 파이썬 코드 구조와 따로 정해야 한다. 나중에 다른 언어나 도구가 같은 DB를 읽어도 그대로 남는 규칙이기 때문이다. SQLAlchemy는 매핑 도구일 뿐이라 이런 규칙을 강제하지 않는다.
 
@@ -48,21 +46,6 @@ B와 D. 규칙 전체는 [conventions.md 12번](../conventions.md#12-db)이 원�
 - 지금 테이블과 다른 세 군데(문자열 시각, 외래키, 제약 이름)는 Alembic을 넣을 때 첫 마이그레이션들로 맞춘다. `access_logs.member_id`는 `nullable`로 바꾸고 빈 문자열 대신 `NULL`을 쓴다.
 - plan.md 9번 초안 이름 `settings`·`watchlist`는 복수형 규칙에 맞춰 `method_settings`·`watchlist_items`로 쓴다.
 - (2026-11-10 덧붙임) 이 ADR의 `candles`는 [ADR-0015](0015-realtime-readiness.md)에서 `daily_candles`로 이름을 정했다.
-
-## 이유
-
-> 내 말로 다시 쓰기. "`candles`만 자연키를 기본키로 쓰는 이유"를 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
 
 ## 다시 볼 때
 

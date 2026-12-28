@@ -1,6 +1,6 @@
 # signal
 
-여러 사람이 웹이나 앱에서 종목을 즐겨찾기해 두면, 그 종목이 정해 둔 매매법 조건에 맞을 때 알람을 보내는 서버다. 주문은 내지 않는다.
+정해 둔 종목이 매매법 조건에 맞을 때 알림을 보내는 서버다. 회원이 앱에서 직접 종목을 담고 매매법을 적용하는 기능은 아직 없다. 주문은 내지 않는다.
 
 웹은 [`../web`](../web), 앱은 [`../app`](../app)에 있고, 둘 다 이 서버의 `GET /`를 호출한다. 검사와 슬랙 알림도 이 서버가 맡는다.
 
@@ -12,7 +12,7 @@
 
 판정은 끝난 거래일로만 한다. 한국은 15:30, 미국은 뉴욕 시각 16:00가 지난 평일을 끝난 거래일로 본다. 그 시각 전의 봉은 판정에서 빼고, 가격만 메시지에 `오늘 봉 … (마감 전)`으로 적는다. 휴장일 달력이 없어서 휴장일에는 마지막으로 끝난 거래일을 다시 본다.
 
-종목 선정(매출·이익·배당)은 하지 않는다. 알림도 단계를 나누지 않고 조건이 켜졌다는 사실만 보낸다. 1:2:6 분할 매수는 나중에 만들 채점 기능의 규칙 초안에 적어 두었다 ([plan.md 부록 A](../plan.md#부록-a-채점-규칙-초안)).
+종목 선정(매출·이익·배당)은 하지 않는다. 알림도 단계를 나누지 않고 조건이 켜졌다는 사실만 보낸다. 1:2:6 분할 매수는 나중에 만들 채점 기능의 규칙 초안에 적어 두었다 ([plan.md 부록 A](../plan.md#부록-a-채점-규칙-초안-추후-개발)).
 
 ## 정해 두었고, 아직 없는 것
 
@@ -86,12 +86,12 @@
 먼저 개발 DB(MySQL)를 띄운다. Docker Desktop이 켜져 있어야 한다.
 
 ```
-docker compose up -d     # MySQL 8.4(127.0.0.1:3307) + Kafka 4.1(127.0.0.1:9094). 처음 한 번은 준비에 30초쯤 걸린다
+docker compose up -d     # MySQL 8.4(3307) + Kafka 4.1(9094) + Redis 8(6380). 처음 한 번은 준비에 30초쯤 걸린다
 docker compose ps        # mysql STATUS가 healthy면 준비됨
-docker compose down      # 끌 때. 데이터는 볼륨 mysql-data·kafka-data에 남는다
+docker compose down      # 끌 때. 데이터는 볼륨 mysql-data·kafka-data·redis-data에 남는다
 ```
 
-Kafka는 알림 큐다. 릴레이가 알림 번호를 토픽 `signal.alerts`에 넣고 소비자가 읽어 슬랙에 보낸다. 토픽은 릴레이·소비자가 시작할 때 없으면 만든다. agent-lab의 Kafka가 9092를 쓰므로 signal은 9094다(`.env`의 `KAFKA_PORT`, `SIGNAL_KAFKA_BOOTSTRAP`). 확인 명령(공통):
+Kafka는 알림 큐다. 릴레이가 알림 번호를 토픽 `signal.alerts`에 넣고 소비자가 읽어 슬랙에 보낸다. 토픽은 릴레이·소비자가 시작할 때 없으면 만든다. 다른 Kafka의 기본 포트 9092와 겹치지 않게 9094를 쓴다(`.env`의 `KAFKA_PORT`, `SIGNAL_KAFKA_BOOTSTRAP`). 확인 명령(공통):
 
 ```
 docker exec signal-kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server 127.0.0.1:9094 --topic signal.alerts

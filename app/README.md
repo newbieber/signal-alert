@@ -50,10 +50,6 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 
 테스트는 공통으로 `flutter test`다. 커밋 전에는 `dart format lib test`, `flutter analyze`, `flutter test`를 돌린다 ([컨벤션 11번](../docs/conventions.md#11-커밋-전-확인)).
 
-이 프로젝트는 (../server)와 통신하여 사용자가 등록한 종목(코드)와 정의한 매수 시그널을 푸시 알림을 보내주는 기능과 차트기능을 제공한다.
-/ios 디렉토리는 아이폰을 대상으로 개발을 진행
-/android 디렉토리는 안드로이드 휴대폰을 대상으로 개발을 진행
-
 ## 종목 상세와 차트 (3단계)
 
 차트는 TradingView Lightweight Charts를 WebView에 띄워 그린다 ([ADR-0024](../docs/adr/0024-chart-lightweight-charts.md)). JS 파일은 앱 안(`assets/chart/`)에 넣어 두어 오프라인에서도 뜨고 CDN을 부르지 않는다. 데이터는 서버 차트 API에서 200봉씩 받고, 차트를 과거 끝까지 밀거나 1년·5년을 누르면 그만큼 과거를 더 받는다. 서버는 저장한 일봉만 읽으므로 이때 토스를 부르지 않는다.

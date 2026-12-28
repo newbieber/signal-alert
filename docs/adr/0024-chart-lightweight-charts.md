@@ -1,11 +1,8 @@
 # ADR-0024: 앱 차트는 TradingView Lightweight Charts를 WebView에 띄워 그린다
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-20
-- 관련: [plan.md](../plan.md) 12번 3단계, [docs/screens/stock.md](screens/stock.md) 4번·10번 "차트 라이브러리", [docs/design/ui-concept.md](design/ui-concept.md) 7-4 차트, [ADR-0023](0023-daily-candles-and-backfill.md) 차트 API, [ADR-0015](0015-realtime-readiness.md) 보충(닫힌 봉 + 열린 봉)
-- 면접 노트: [notes/interview/signal-candles-storage.md](../../notes/interview/signal-candles-storage.md) Q9
+- 관련: [plan.md](../../plan.md) 12번 3단계, [docs/screens/stock.md](../screens/stock.md) 4번·10번 "차트 라이브러리", [docs/design/ui-concept.md](../design/ui-concept.md) 7-4 차트, [ADR-0023](0023-daily-candles-and-backfill.md) 차트 API, [ADR-0015](0015-realtime-readiness.md) 보충(닫힌 봉 + 열린 봉)
 
 ## 맥락
 
@@ -31,7 +28,7 @@
 
 ## 결정
 
-**A. Lightweight Charts를 WebView에 띄운다.** **사용자 결정 (2026-11-20)**: "Lightweight Charts로 할게요. 지표 패널을 나눠 담을 수 있으니까."
+**A. Lightweight Charts를 WebView에 띄운다.** **결정 (2026-11-20)**: "Lightweight Charts로 할게요. 지표 패널을 나눠 담을 수 있으니까."
 
 - 버전 `lightweight-charts@5.2.1`(2026-08-12). 5.3.0(2026-11-10)은 나온 지 열흘이라 쓰지 않는다. 버전을 올릴 때는 이 줄을 고친다.
 - **JS 파일은 앱에 넣는다** (`app/assets/chart/`). CDN에서 받지 않는다. 오프라인에서도 차트가 뜨고, 앱이 외부 서버에 요청을 보내지 않는다. 라이선스(`LICENSE`)와 고지(`NOTICE`)를 같은 폴더에 둔다.
@@ -40,21 +37,6 @@
 - 위젯 테스트에서는 WebView를 띄우지 않는다. 화면이 차트 위젯을 만드는 함수를 주입받아, 테스트는 넘긴 봉만 기록하는 가짜를 넣는다.
 - 원화는 가격 축을 소수 없이, 달러는 소수 두 자리로 그린다(통화를 차트에 넘긴다). 패널 구분선은 `line` 색.
 - 지금 그리는 것: 캔들(패널 0), 거래량(패널 1). 지표 패널(RSI, MACD)과 일목, 켜진 날 마커는 4단계 `method`에서 붙인다. 일목 구름(두 선 사이 칠하기)은 기본 기능에 없어 플러그인을 만든다.
-
-## 이유
-
-> 내 말로 다시 쓰기. "Flutter 앱인데 굳이 WebView에 JS 차트를 띄우는 이유"를 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
 
 ## 만든 것 (2026-11-20)
 

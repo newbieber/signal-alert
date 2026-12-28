@@ -1,7 +1,5 @@
 # ADR-0010: 용어 통일 — 한국어 한 개념에 영어 이름 하나, 매매법은 method
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-10
 - 관련: [docs/conventions.md](../conventions.md) 8번 용어집 (원본), [ADR-0002](0002-server-architecture.md) 서버 구조, [plan.md](../../plan.md) 9번
@@ -40,21 +38,6 @@ B와 D.
 - 매매법: API·DB·앱·웹은 `method`. 서버 Python 클래스는 `TradingMethod`. 바꿀 때 봉 단위 `interval`을 같이 둔다 ([ADR-0015](0015-realtime-readiness.md)). 지금의 `System`, `ready_systems()`, `system.py`는 4단계를 시작할 때 이름을 바꾸고, 그 커밋은 이름 변경만 담는다.
 - 켜짐은 `fired`, 처음 켜짐은 `newly_fired` 그대로 쓴다. 화면 문구만 "켜짐"이다.
 - 내 종목·즐겨찾기·담기는 코드에서 모두 `watchlist`(`add`, `remove`)다. 화면 문구는 "담기"로 맞춘다.
-
-## 이유
-
-> 내 말로 다시 쓰기. "이름 하나를 맞추는 데 ADR까지 쓰는 이유"를 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
 
 ## 다시 볼 때
 

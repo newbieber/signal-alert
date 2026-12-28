@@ -1,11 +1,8 @@
 # ADR-0022: 종목 목록은 토스에서 매일 받아 `stocks`에 두고, 매일 검사는 알림 요청이 있는 종목만 본다
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-16
 - 관련: [plan.md](../../plan.md) 12번 2단계(검색)·2-1단계(배치), [docs/screens/stock.md](../screens/stock.md) 3번·10번, [ADR-0011](0011-db-conventions.md) 키 규칙, [ADR-0019](0019-batch-outbox-kafka.md) 배치, [ADR-0020](0020-adapters-and-ports.md) 포트
-- 면접 노트: [notes/interview/signal-symbol-search.md](../../../notes/interview/signal-symbol-search.md)
 
 ## 맥락
 
@@ -36,14 +33,14 @@
 
 B와 b. 그리고 `symbols` 테이블을 `stocks`로 바꾸고, 매일 검사가 보는 목록은 테이블과 떼어 **알림 요청**으로 둔다.
 
-- **`stocks` 테이블** (종목 목록, 종목 마스터): 대리키 `id`(BigInteger, 테스트 SQLite는 Integer) + `symbol` 유일 제약(`uq_stocks_symbol`). 칸은 `symbol`, `name`, `market`(KR·US, CHECK), `exchange`, `security_type`, `is_common_share`, `isin_code`, `is_listed`, `updated_at`. **사용자 결정 (2026-11-16)**: 기본키는 symbol이 아니라 bigint, symbol은 유니크 키.
-- **상장 폐지는 지우지 않는다.** 목록에서 빠진 종목은 `is_listed`를 끈다(소프트 삭제). **사용자 결정 (2026-11-16)**. 검색에는 다른 종목과 같은 순서로 보이고 화면에서 "상장 폐지"로 구분하며, 담을 수 없다(서버에서도 막음). **사용자 결정 (2026-11-16)**, 자세한 건 [stock.md](../screens/stock.md) 3번·5번.
+- **`stocks` 테이블** (종목 목록, 종목 마스터): 대리키 `id`(BigInteger, 테스트 SQLite는 Integer) + `symbol` 유일 제약(`uq_stocks_symbol`). 칸은 `symbol`, `name`, `market`(KR·US, CHECK), `exchange`, `security_type`, `is_common_share`, `isin_code`, `is_listed`, `updated_at`. **결정 (2026-11-16)**: 기본키는 symbol이 아니라 bigint, symbol은 유니크 키.
+- **상장 폐지는 지우지 않는다.** 목록에서 빠진 종목은 `is_listed`를 끈다(소프트 삭제). **결정 (2026-11-16)**. 검색에는 다른 종목과 같은 순서로 보이고 화면에서 "상장 폐지"로 구분하며, 담을 수 없다(서버에서도 막음). **결정 (2026-11-16)**, 자세한 건 [stock.md](../screens/stock.md) 3번·5번.
 - **받기**: `uv run signal --sync-stocks` (`services/stock_service.py`). 거래소마다 받아 넣고 고치고 끈다. 받지 못했거나 **빈 목록**이 온 거래소는 건드리지 않는다. 거래소를 옮긴 종목(코스닥 → 코스피)은 symbol로 찾아 고친다. 매일 부르는 일은 2-1단계 배치가 맡는다.
-- **티커가 바뀐 종목은 같은 행을 고친다** (FB → META). symbol로 못 찾은 종목은 `isin_code`로 한 번 더 찾아, 오늘 목록에서 빠진 옛 행이 하나뿐이면 그 행의 `symbol`만 UPDATE한다. 행의 `id`가 그대로라 `stock_id`로 가리키는 알림 요청은 고치지 않는다. `isin_code`가 비었거나 같은 ISIN이 여러 행·여러 종목이면 맞추지 않고 옛 행 끔 + 새 행 추가로 둔다(잘못 합치면 다른 종목의 알림이 섞인다). **사용자 결정 (2026-11-18)**: 미루면 갈라진 행이 쌓여 나중에 데이터까지 고쳐야 하므로 지금 고친다.
-- **알림 요청** (`AlertRequest`: 종목, 매매법, 알릴 조건): 매일 검사·측정·`GET /`는 `stocks`가 아니라 알림 요청을 읽는다. 시세는 종목마다 한 번 받고, 요청한 조건 중 처음 켜진 것만 보낸다. **사용자 결정 (2026-11-16)**: 각 종목별로 사용자가 알림을 요청한 항목만 알린다.
+- **티커가 바뀐 종목은 같은 행을 고친다** (FB → META). symbol로 못 찾은 종목은 `isin_code`로 한 번 더 찾아, 오늘 목록에서 빠진 옛 행이 하나뿐이면 그 행의 `symbol`만 UPDATE한다. 행의 `id`가 그대로라 `stock_id`로 가리키는 알림 요청은 고치지 않는다. `isin_code`가 비었거나 같은 ISIN이 여러 행·여러 종목이면 맞추지 않고 옛 행 끔 + 새 행 추가로 둔다(잘못 합치면 다른 종목의 알림이 섞인다). **결정 (2026-11-18)**: 미루면 갈라진 행이 쌓여 나중에 데이터까지 고쳐야 하므로 지금 고친다.
+- **알림 요청** (`AlertRequest`: 종목, 매매법, 알릴 조건): 매일 검사·측정·`GET /`는 `stocks`가 아니라 알림 요청을 읽는다. 시세는 종목마다 한 번 받고, 요청한 조건 중 처음 켜진 것만 보낸다. **결정 (2026-11-16)**: 각 종목별로 사용자가 알림을 요청한 항목만 알린다.
 - **알림 요청은 `alert_requests` 테이블에 둔다** (`adapters/db/alert_request_repo.py`). 칸은 대리키 `id`, `stock_id`(`stocks.id` 외래키), `method`, `created_at`이고 `(stock_id, method)`에 유일 제약을 건다. 넣기·빼기는 `uv run signal --add-alert SYMBOL` / `--remove-alert SYMBOL`. `stocks`에 없거나 상장 폐지된 종목은 거절한다. 조건은 아직 고르지 않아 그 매매법의 모든 조건을 알리고, 매매법은 판정 규칙이 있는 것을 모두 넣는다. `symbols.txt`는 지웠다.
-  - 2026-11-16에는 `symbols.txt`를 그대로 두고 테이블은 "추후"로 미뤘다. **사용자 결정 (2026-11-18)**: `symbols.txt` 대신 테이블로 바로 구현. 포트(`AlertRequestSource`)는 그대로라 매일 검사 코드는 바뀌지 않았다.
-  - **사용자 결정 (2026-11-18)**: 종목은 `symbol` 문자열이 아니라 `stock_id`로 가리킨다. 티커가 바뀌어도 요청 행을 고치지 않게 하려는 것이다. 티커 변경은 위 "티커가 바뀐 종목은 같은 행을 고친다"와 짝이다.
+  - 2026-11-16에는 `symbols.txt`를 그대로 두고 테이블은 "추후"로 미뤘다. **결정 (2026-11-18)**: `symbols.txt` 대신 테이블로 바로 구현. 포트(`AlertRequestSource`)는 그대로라 매일 검사 코드는 바뀌지 않았다.
+  - **결정 (2026-11-18)**: 종목은 `symbol` 문자열이 아니라 `stock_id`로 가리킨다. 티커가 바뀌어도 요청 행을 고치지 않게 하려는 것이다. 티커 변경은 위 "티커가 바뀐 종목은 같은 행을 고친다"와 짝이다.
   - 회원 칸(`member_id`)은 아직 없다. 회원별 요청, 종목별 매수·매도 조건 저장은 plan.md 12번 4~6단계에서 수치·즐겨찾기와 같이 정한다.
 - 포트: `AlertRequestSource`, `StockRepository`, `StockListSource`가 생기고 `SymbolRepository`는 없어졌다. 종목 목록은 시세와 같은 출처에서 받는다(`build_stock_list`).
 

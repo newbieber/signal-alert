@@ -1,4 +1,4 @@
-"""Kafka로 알림 번호를 넣고 읽는 구현체 (confluent-kafka, agent-lab과 같은 클라이언트).
+"""Kafka로 알림 번호를 넣고 읽는 구현체 (confluent-kafka).
 
 confluent-kafka는 동기 라이브러리라 기다리는 호출(flush, poll, commit)은 asyncio.to_thread로 돌린다.
 

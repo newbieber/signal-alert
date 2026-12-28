@@ -101,7 +101,7 @@ def test_account_values_are_saved_in_the_same_table_and_settings_are_per_member(
 
 
 def test_my_page_shows_only_what_was_saved_with_names(tmp_path):
-    """열람은 저장한 그대로를 보인다. 기본값은 회원의 정보가 아니라서 넣지 않는다 (면접 노트 Q14)."""
+    """열람은 저장한 그대로를 보인다. 기본값은 회원의 정보가 아니라서 넣지 않는다."""
     with _client(tmp_path) as client:
         mine, yours = _token(client, "person-a"), _token(client, "person-b")
         before = client.get("/v1/accounts/me", headers=mine).json()

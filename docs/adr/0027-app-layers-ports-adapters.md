@@ -1,10 +1,8 @@
 # ADR-0027: 앱 lib/도 서버처럼 계층(ui → services → ports → domain)과 포트·어댑터로 나눈다
 
-> (선택) English one-liner:
-
 - 상태: 결정됨
 - 날짜: 2026-11-20
-- 관련: [ADR-0002](0002-server-architecture.md) 서버 계층형, [ADR-0020](0020-adapters-and-ports.md) 서버 adapters·ports, [ADR-0003](0003-app-navigation.md) 앱 화면 이동, [ADR-0024](0024-chart-lightweight-charts.md) 차트, [app/README.md](../app/README.md)
+- 관련: [ADR-0002](0002-server-architecture.md) 서버 계층형, [ADR-0020](0020-adapters-and-ports.md) 서버 adapters·ports, [ADR-0003](0003-app-navigation.md) 앱 화면 이동, [ADR-0024](0024-chart-lightweight-charts.md) 차트, [app/README.md](../../app/README.md)
 
 ## 맥락
 
@@ -14,7 +12,7 @@
 - **화면이 구현체를 직접 알았다.** `StockScreen`은 `ChartApi()`를, `AuthScreen`은 `AccountApi()`를 기본값으로 만들었다. 테스트는 `MockClient`로 HTTP를 흉내 내야 했다.
 - **한 파일이 너무 많은 일을 했다.** `stock_screens.dart` 445줄에 검색, 종목 상세, 가격 표기, 색 토큰이 같이 있었다.
 
-서버는 계층형 + 포트·어댑터로 정리되어 있다 (ADR-0002, 0020). 사용자가 앱도 같은 원칙으로 나누자고 했다: "레이어드 아키텍처와 헥사고날 사용할 거 같은데."
+서버는 계층형 + 포트·어댑터로 정리되어 있다 (ADR-0002, 0020). 앱도 같은 원칙으로 나누려 한다.
 
 ## 선택지
 
@@ -34,7 +32,7 @@
 
 ## 결정
 
-**A와 나.** **사용자 결정 (2026-11-20)**: 큰 틀은 "A. 계층 먼저", 서비스 층은 "처음부터 둠".
+**A와 나.** **결정 (2026-11-20)**: 큰 틀은 "A. 계층 먼저", 서비스 층은 "처음부터 둠".
 
 ```
 lib/
@@ -60,21 +58,6 @@ lib/
   - `SessionStore`(로그인 상태)는 화면들이 읽는 앱 상태라 `app/`에 두면 `ui → app`으로 거꾸로 간다. 그래서 `services/session.dart`에 두고, 서비스 층에는 `flutter/foundation.dart`(ChangeNotifier)만 허용한다.
   - WebView 차트(`web_chart.dart`)는 바깥 시스템을 부르는 어댑터가 아니라 화면을 그리는 위젯이라 `ui/stock/`에 둔다. `webview_flutter`는 ui에서만 허용한다.
 - 디바운스와 늦게 온 응답 버리기는 타이머·화면 상태라 검색 화면에 둔다. 검색어 다듬기와 최근 본 종목은 `SearchService`가 한다.
-
-## 이유
-
-> 내 말로 다시 쓰기. "화면이 HTTP 클라이언트를 직접 모르게 했을 때 얻는 것"을 두 문장으로 여기 적는다.
->
-
-## 트레이드오프
-
-### 얻는 것
-
->
-
-### 잃는 것
-
->
 
 ## 만든 것 (2026-11-20)
 
