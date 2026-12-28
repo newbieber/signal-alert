@@ -1,0 +1,38 @@
+# 비밀 정보 (server, web의 .env 포함). 예시 파일만 커밋한다.
+.env
+.env.*
+!.env.example
+
+# 로컬 SQLite
+*.db
+*.database
+
+# Python
+.venv/
+__pycache__/
+*.py[oc]
+*.egg-info/
+build/
+dist/
+
+# 테스트 · 린트 캐시
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+
+# Node (web)
+node_modules/
+
+# Flutter (app)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.obsidian/
