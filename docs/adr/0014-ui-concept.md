@@ -1,6 +1,6 @@
 # ADR-0014: UI 컨셉 — "등대", 조용한 종이·먹 바탕에 켜짐만 램프 빛 하나
 
-- 상태: 결정됨
+- 상태: 일부 바뀜 (2026-12-28, [ADR-0031](0031-light-ui-and-four-tabs.md): 분위기는 C에서 밝은 바탕으로, 주 버튼은 먹색에서 초록으로. 램프 규칙 F와 아이콘 I는 그대로)
 - 날짜: 2026-11-10
 - 관련: [docs/design/ui-concept.md](../design/ui-concept.md) (원본), [docs/design/concept-board.html](../design/concept-board.html) (시안), [docs/screens/home.md](../screens/home.md) 6-1, [plan.md](../../plan.md) 2번·10번
 

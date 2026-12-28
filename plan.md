@@ -11,7 +11,7 @@
 - 회원 정보 조건: [accounts-privacy.md](accounts-privacy.md)
 - 고른 것과 그 이유: [docs/adr/](docs/adr/) — 0001 시세 출처, 0002 서버 구조, 0003 앱 화면 이동, 0004 만드는 순서, 0005 순위 원칙, 0006 첫 화면, 0007 개발용 입구, 0008 컨벤션, 0009 API 계약, 0010 용어, 0011 DB 컨벤션, 0012 시각은 UTC, 0013 앱·웹 시각 규칙, 0014 UI 컨셉, 0015 실시간 대비, 0016 시세 어댑터, 0017 개발 DB MySQL, 0018 검사 시각은 코드 상수, 0019 배치·Outbox·Kafka, 0020 adapters·ports, 0021 문서 용어와 문장, 0022 종목 목록·알림 요청, 0023 일봉 저장·백필, 0024 차트 라이브러리, 0025 조회 수 Redis, 0026 로그인 없이 둘러보기, 0027 앱 계층·포트·어댑터, 0028 내 수치 한 테이블, 0029 대표 매매법·사용자 지정, 0030 계좌 크기 수집 근거
 - 이름·포맷·커밋·API 규칙: [docs/conventions.md](docs/conventions.md)
-- UI 컨셉·색·아이콘: [docs/design/ui-concept.md](docs/design/ui-concept.md), 시안 [docs/design/concept-board.html](docs/design/concept-board.html)
+- UI 컨셉·색·아이콘: [docs/design/ui-concept.md](docs/design/ui-concept.md), 시안 [docs/design/concept-v2.html](docs/design/concept-v2.html)
 
 ## 1. 누가, 어떤 불편 때문에 쓰나
 
@@ -161,7 +161,7 @@ signal이 하는 일은 두 가지다. 가르치지는 않고, 채점도 첫 버
 
 2026-11-10에 순서를 바꿨다 ([ADR-0004](docs/adr/0004-build-order-screens-first.md)). 앱에 들어와 종목을 찾아보는 흐름(검색 → 종목 상세)이 먼저 있어야 차트·담기·적용을 어디에 붙일지 정할 수 있다. KIS 키가 아직 없어서 시세 출처는 토스 그대로 간다.
 
-1. 앱 틀: 하단 탭 세 개, 홈 자리, 설정 탭, 첫 실행 안내.
+1. 앱 틀: 하단 탭 세 개(2026-12-28 네 개로 바뀜, [ADR-0031](docs/adr/0031-light-ui-and-four-tabs.md)), 홈 자리, 설정 탭, 첫 실행 안내.
 2. 종목 검색 (`GET /v1/symbols?q=`, `stocks` 범위, [ADR-0022](docs/adr/0022-stock-list-and-alert-requests.md)). 2026-11-20: 검색 API(시작 일치 → 최근 30일 조회 수 → 이름순, [ADR-0025](docs/adr/0025-view-count-redis.md))와 앱 검색 화면(디바운스, 늦은 응답 버리기, 최근 본 종목은 기기에만)까지 됨. 로그인 없이 쓴다 ([ADR-0026](docs/adr/0026-browse-without-login.md)).
    - 2-1. 배치·알림 기반 ([ADR-0019](docs/adr/0019-batch-outbox-kafka.md)): Alembic → 매일 검사를 API 서버에서 떼어 낸 배치로(`check_runs`로 한 번만 시작) → `alerts` outbox → 릴레이 → Kafka → 소비자(지금은 슬랙). 3단계 `daily_candles` 전에 끝낸다. 2026-11-18: Alembic, 배치 분리(`--once`·`--schedule`)와 `check_runs`, `alerts` outbox와 릴레이(`--relay`)까지 됨. 2026-11-19: Kafka(9094)와 소비자(`--consume`, `sent_at`)까지 됨 → 2-1단계 끝. 다음은 3단계 종목 상세·차트(`daily_candles`).
 3. 종목 상세와 차트 (요구사항 1). 받은 일봉을 `daily_candles`에 5년치 저장한다. 토스 일봉 API는 한 번에 최대 200봉을 최신순으로 주고, 그 이전 구간은 `nextBefore` 커서로 받는다 (5년 ≈ 종목당 7번). 2026-11-19: `daily_candles`·`candle_backfills` 테이블, upsert 저장소(MySQL로도 테스트), 백필(`--backfill`, 이어 받기, 429면 전체 멈춤), 매일 수집(`--collect`, 가장 최신 거래일과 겹칠 때까지), 매일 검사가 수집한 뒤 DB에서 읽어 판정(수집 실패 종목은 판정 안 함 → failed)까지 됨, 차트 API `GET /v1/symbols/{symbol}/chart`(저장한 일봉만, `before`로 쪽 단위, 처음 여는 종목만 토스 1번)까지 됨, 수정주가(매일 수집이 겹치는 봉으로 보정을 알아채면 옛 과거를 지우고 백필이 다시 채움)까지 됨 ([ADR-0023](docs/adr/0023-daily-candles-and-backfill.md)). 실제 토스 호출은 Windows에서 확인. 2026-11-20: 앱 종목 상세(가격·전일 대비·기간 단추 3개월·1년·5년·일봉 캔들과 거래량 차트, 과거로 밀면 더 받기)까지 됨. 차트는 Lightweight Charts를 WebView에 ([ADR-0024](docs/adr/0024-chart-lightweight-charts.md)). 남은 것: 실제 기기에서 차트 확인.

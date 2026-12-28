@@ -41,11 +41,53 @@ void main() {
     await _open(tester, MethodsScreen(settings: _service(server, signedIn: false)));
 
     expect(find.text('후지모토'), findsOneWidget);
-    expect(find.text('조건: RSI 매수 · RSI 매도'), findsOneWidget);
-    expect(find.textContaining('RSI 매수, 이 값 이하 30'), findsOneWidget);
-    expect(find.textContaining('거래당 위험 1%'), findsOneWidget); // 비율은 %로
-    expect(find.text('내 수치 정하기 ›'), findsOneWidget);
-    expect(find.text('내 값 정하기 ›'), findsOneWidget); // 회원 값에는 조건이 없다
+    expect(find.text('보는 지표: RSI'), findsOneWidget);
+    expect(find.text('매수 조건 1'), findsOneWidget);
+    expect(find.text('매도 조건 1'), findsOneWidget);
+    expect(find.text('내 수치 정하기'), findsOneWidget); // 회원 값에는 버튼 대신 줄마다 값이 있다
+    expect(find.text('입력 안 함'), findsOneWidget); // 계좌 크기 0
+    expect(find.text('1%'), findsOneWidget); // 비율은 %로
+    expect(server.requests.where((r) => r.url.path.contains('/me/')), isEmpty); // 로그인 전에는 내 값을 부르지 않는다
+
+    expect(find.text('RSI 매수, 이 값 이하'), findsNothing);
+    await tester.tap(find.text('기본 수치 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('RSI 매수, 이 값 이하'), findsOneWidget);
+    expect(find.text('빠른 선'), findsOneWidget); // MACD 묶음 안에서는 앞 낱말을 뺀다
+    expect(find.text('12일'), findsOneWidget);
+  });
+
+  testWidgets('매매법 탭의 회원 값은 저장하면 바로 바뀐다', (tester) async {
+    final server = FakeSettingsServer();
+    final settings = _service(server);
+    await _open(tester, MethodsScreen(settings: settings));
+    expect(find.text('1%'), findsOneWidget);
+
+    final account = (await settings.scopes()).last;
+    await settings.save(account, {'account_krw': 30000000, 'risk_pct': 0.02}, null);
+    await tester.pumpAndSettle();
+    expect(find.text('30,000,000원'), findsOneWidget);
+    expect(find.text('2%'), findsOneWidget);
+  });
+
+  testWidgets('문장 속 숫자를 단추로 바꾸고, 최소·최대를 넘지 않는다', (tester) async {
+    final server = FakeSettingsServer()
+      ..saved['fujimoto'] = {
+        'overrides': {'rsi_buy': 2},
+        'alerts': null,
+      };
+    await _open(tester, SettingScreen(scopeKey: 'fujimoto', settings: _service(server)));
+    expect(find.text('RSI 값이'), findsOneWidget);
+    expect(find.text('이하일 때'), findsOneWidget);
+
+    String shown() => tester.widget<TextField>(find.byKey(const ValueKey('field-rsi_buy'))).controller!.text;
+    final less = find.byTooltip('RSI 매수, 이 값 이하 줄이기');
+    await tester.tap(less);
+    expect(shown(), '1');
+    await tester.tap(less);
+    expect(shown(), '1'); // 최소 1
+    await tester.tap(find.byTooltip('RSI 매수, 이 값 이하 늘리기'));
+    expect(shown(), '2');
   });
 
   testWidgets('내 수치는 기본값으로 채우고, 바꾼 값만 저장한다', (tester) async {
@@ -56,7 +98,7 @@ void main() {
     expect(find.text('기본 30'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('field-rsi_buy')), '25');
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'RSI 매도')); // 매도 알림 끄기
+    await tester.tap(find.widgetWithText(SwitchListTile, 'RSI 매도')); // 매도 알림 끄기
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
 
@@ -69,11 +111,16 @@ void main() {
     expect(find.text('저장했습니다.'), findsOneWidget);
   });
 
-  testWidgets('서버가 거절하면 그 칸 아래에 문장을 보인다', (tester) async {
+  testWidgets('서버가 거절하면 그 칸 아래에 문장을 보이고, 접어 두었으면 펼친다', (tester) async {
     final server = FakeSettingsServer();
     await _open(tester, SettingScreen(scopeKey: 'fujimoto', settings: _service(server)));
 
+    await tester.tap(find.text('계산 기준'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('field-macd_fast')), '30');
+    await tester.tap(find.text('계산 기준')); // 다시 접는다
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('field-macd_fast')), findsNothing);
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
 
@@ -97,7 +144,7 @@ void main() {
     final server = FakeSettingsServer();
     await _open(tester, SettingScreen(scopeKey: 'account', settings: _service(server)));
 
-    expect(find.text('알림 받을 조건'), findsNothing);
+    expect(find.text('매수 조건'), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('field-risk_pct')), '2');
     await tester.enterText(find.byKey(const ValueKey('field-account_krw')), '30,000,000');
     await tester.tap(find.text('저장'));
@@ -119,12 +166,8 @@ void main() {
     await _open(tester, SettingScreen(scopeKey: 'fujimoto', settings: _service(server)));
     expect(tester.widget<TextField>(find.byKey(const ValueKey('field-rsi_buy'))).controller!.text, '25');
 
-    await tester.ensureVisible(find.text('기본값으로 되돌리기'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('기본값으로 되돌리기'));
     await tester.pump();
-    await tester.ensureVisible(find.text('저장'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
 

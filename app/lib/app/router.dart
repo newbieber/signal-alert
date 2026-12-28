@@ -19,24 +19,26 @@ import 'package:signal_app/ui/stock/chart_view.dart';
 import 'package:signal_app/ui/stock/search_screen.dart';
 import 'package:signal_app/ui/stock/stock_screen.dart';
 import 'package:signal_app/ui/stock/web_chart.dart';
+import 'package:signal_app/ui/watch/watch_screen.dart';
 
 /// 화면 경로 목록. 이렇게 정한 이유는 docs/adr/0003-app-navigation.md에 있다.
 ///
 /// ```text
 /// /login                 로그인·가입
 /// /intro                 첫 실행 안내 (가입 뒤 한 번)
-/// /home                  내 종목 탭
+/// /home                  홈 탭 (검색, 최근 본 종목)
 ///   /home/search         검색
 ///   /home/stock/:symbol  종목 상세 (푸시를 누르면 여기로 바로)
+/// /watch                 관심 탭 (담은 종목, 5단계에서 채운다)
 /// /methods               매매법 탭 (대표 매매법과 기본 수치)
 ///   /methods/:scope      내 수치 (로그인 필요)
-/// /settings              설정 탭
-///   /settings/privacy    내 정보
+/// /settings              내 정보 탭
+///   /settings/privacy    계정 관리
 ///   /settings/policy     개인정보 처리방침
 /// ```
 ///
 /// 접근 가능 여부는 [entryFor] 한 곳에서만 판단하고, 화면마다 로그인 여부를 다시 확인하지 않는다.
-/// 로그인하지 않아도 둘러보기 화면(홈·검색·종목 상세·매매법·설정·처리방침)은 들어가고,
+/// 로그인하지 않아도 둘러보기 화면(홈·검색·종목 상세·관심·매매법·내 정보·처리방침)은 들어가고,
 /// [loginRequired]에 있는 기능 화면만 로그인으로 보낸다 (docs/adr/0026-browse-without-login.md).
 GoRouter buildRouter({
   required SessionStore session,
@@ -78,10 +80,7 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => ListenableBuilder(
-                  listenable: session,
-                  builder: (context, _) => HomeScreen(session: session),
-                ),
+                builder: (context, state) => HomeScreen(searches: searches, charts: charts),
                 routes: [
                   GoRoute(
                     path: 'search',
@@ -97,6 +96,17 @@ GoRouter buildRouter({
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/watch',
+                builder: (context, state) => ListenableBuilder(
+                  listenable: session,
+                  builder: (context, _) => WatchScreen(session: session),
+                ),
               ),
             ],
           ),
@@ -182,7 +192,7 @@ String? entryFor(SessionStore session, Uri uri) {
 Widget _privacy(BuildContext context, SessionStore session, AccountService accounts) {
   final member = session.member;
   if (session.token.isEmpty || member == null) {
-    return const NeedsLogin(title: '내 정보');
+    return const NeedsLogin(title: '계정 관리');
   }
   return AccountHome(
     accounts: accounts,

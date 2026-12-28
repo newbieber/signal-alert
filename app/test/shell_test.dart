@@ -113,6 +113,7 @@ void main() {
       '/home',
       '/home/search',
       '/home/stock/005930',
+      '/watch',
       '/methods',
       '/settings',
       '/settings/policy',
@@ -138,22 +139,28 @@ void main() {
     expect(entryFor(fresh, Uri.parse('/intro')), '/home');
   });
 
-  testWidgets('로그인하지 않아도 앱을 열면 홈이고, 내 종목 칸만 로그인 안내다', (tester) async {
+  testWidgets('로그인하지 않아도 앱을 열면 둘러보는 홈이고, 관심 탭만 로그인 안내다', (tester) async {
     await _open(tester);
     expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
-    expect(find.text('로그인하면 담은 종목과 오늘 상태가 보입니다'), findsOneWidget);
-    expect(find.text('거래량 많은 종목'), findsOneWidget);
+    expect(find.text('최근 본 종목'), findsOneWidget);
+    expect(find.text('로그인'), findsNothing);
+    expect(find.text(disclaimer), findsOneWidget);
+
+    await tester.tap(find.text('관심'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그인'), findsOneWidget);
+    expect(find.textContaining('준비하고 있습니다'), findsOneWidget); // 아직 없는 기능을 있는 것처럼 보이지 않는다
 
     _router(tester).go('/home/stock/005930');
     await tester.pumpAndSettle();
-    expect(find.text('삼성전자  005930'), findsOneWidget);
+    expect(find.text('005930 · 한국'), findsOneWidget);
   });
 
-  testWidgets('로그인하지 않고 내 정보를 열면 로그인으로 가고, 로그인하면 내 정보로 돌아온다', (tester) async {
+  testWidgets('로그인하지 않고 계정 관리를 열면 로그인으로 가고, 로그인하면 계정 관리로 돌아온다', (tester) async {
     final session = await _open(tester);
-    await tester.tap(find.text('설정'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('내 정보'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계정 관리'));
     await tester.pumpAndSettle();
     expect(find.text('구글로 로그인'), findsOneWidget);
 
@@ -164,7 +171,7 @@ void main() {
 
   testWidgets('로그인 화면을 닫으면 온 곳으로 돌아간다', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('설정'));
+    await tester.tap(find.text('내 정보'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
@@ -177,14 +184,18 @@ void main() {
 
   testWidgets('개발용 입구는 플래그가 없으면 보이지 않는다', (tester) async {
     await _open(tester, devShell: false);
+    await tester.tap(find.text('관심'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
     expect(find.text('구글로 로그인'), findsOneWidget);
     expect(find.text('로그인 없이 틀 보기 (개발용)'), findsNothing);
   });
 
-  testWidgets('개발용 입구로 들어오면 첫 실행 안내 세 장 뒤에 홈과 탭 세 개가 보인다', (tester) async {
+  testWidgets('개발용 입구로 들어오면 첫 실행 안내 세 장 뒤에 가려던 매매법 탭과 탭 네 개가 보인다', (tester) async {
     await _open(tester);
+    await tester.tap(find.text('관심'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('로그인 없이 틀 보기 (개발용)'));
@@ -192,21 +203,20 @@ void main() {
     expect(find.text('signal은 알려 주기만 합니다.'), findsOneWidget);
     await _skipIntro(tester);
 
-    expect(find.text('내 종목'), findsWidgets);
-    expect(find.text('매매법'), findsOneWidget);
-    expect(find.text('설정'), findsOneWidget);
-    expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
-    expect(find.text('먼저 매매법을 고르고 내 수치를 정하세요'), findsOneWidget);
-    expect(find.text('거래량 많은 종목'), findsOneWidget);
+    expect(_router(tester).state.matchedLocation, '/methods');
+    final tabs = tester.widgetList<NavigationDestination>(find.byType(NavigationDestination)).map((tab) => tab.label);
+    expect(tabs, ['홈', '관심', '매매법', '내 정보']);
     expect(find.text(disclaimer), findsOneWidget);
   });
 
-  testWidgets('로그인한 회원은 안내 없이 홈으로, 빈 화면의 버튼은 매매법 탭으로 간다', (tester) async {
+  testWidgets('로그인한 회원은 안내 없이 홈으로, 관심 탭의 버튼은 매매법 탭으로 간다', (tester) async {
     await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
-    expect(find.text('먼저 매매법을 고르고 내 수치를 정하세요'), findsOneWidget);
+    expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
+    await tester.tap(find.text('관심'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('매매법 고르기'));
     await tester.pumpAndSettle();
-    expect(find.text('내 수치 정하기 ›'), findsOneWidget);
+    expect(find.text('내 수치 정하기'), findsOneWidget);
     expect(_router(tester).state.matchedLocation, '/methods');
   });
 
@@ -220,7 +230,7 @@ void main() {
     await tester.tap(find.text('삼성전자'));
     await tester.pumpAndSettle();
     expect(_router(tester).state.matchedLocation, '/home/stock/005930');
-    expect(find.text('삼성전자  005930'), findsOneWidget);
+    expect(find.text('005930 · 한국'), findsOneWidget);
 
     _router(tester).go('/home/search');
     await tester.pumpAndSettle();
@@ -232,7 +242,7 @@ void main() {
     await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
     _router(tester).go('/home/stock/005930');
     await tester.pumpAndSettle();
-    expect(find.text('삼성전자  005930'), findsOneWidget);
+    expect(find.text('005930 · 한국'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
     await tester.pageBack();
@@ -240,29 +250,29 @@ void main() {
     expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
   });
 
-  testWidgets('다른 탭에 갔다 와도 내 종목 탭에 쌓인 화면이 남는다', (tester) async {
+  testWidgets('다른 탭에 갔다 와도 홈 탭에 쌓인 화면이 남는다', (tester) async {
     await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
     await tester.tap(find.text('종목 이름이나 코드 검색'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchScreen), findsOneWidget);
 
-    await tester.tap(find.text('설정'));
+    await tester.tap(find.text('내 정보'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('내 종목'));
+    await tester.tap(find.text('홈'));
     await tester.pumpAndSettle();
     expect(find.byType(SearchScreen), findsOneWidget);
 
     // 지금 탭을 한 번 더 누르면 첫 화면으로 돌아간다.
-    await tester.tap(find.text('내 종목'));
+    await tester.tap(find.text('홈'));
     await tester.pumpAndSettle();
     expect(find.text('종목 이름이나 코드 검색'), findsOneWidget);
   });
 
-  testWidgets('설정 탭에서 내 정보와 처리방침을 연다', (tester) async {
+  testWidgets('내 정보 탭에서 계정 관리와 처리방침을 연다', (tester) async {
     await _open(tester, session: SessionStore()..signIn('t', _member, firstTime: false));
-    await tester.tap(find.text('설정'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('내 정보'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계정 관리'));
     await tester.pumpAndSettle();
     expect(find.text('이메일 me@example.com'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -274,15 +284,15 @@ void main() {
     expect(find.text('수집 항목과 목적'), findsOneWidget);
   });
 
-  testWidgets('미리보기에서는 내 정보가 로그인을 요구하고, 나가면 로그인하지 않은 둘러보기로 돌아온다', (tester) async {
+  testWidgets('미리보기에서는 계정 관리가 로그인을 요구하고, 나가면 로그인하지 않은 둘러보기로 돌아온다', (tester) async {
     final session = await _open(tester);
     session.enterPreview();
     session.finishIntro();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('설정'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('내 정보'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('계정 관리'));
     await tester.pumpAndSettle();
     expect(find.text('로그인이 필요합니다.'), findsOneWidget);
 
@@ -290,7 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('미리보기 나가기'));
     await tester.pumpAndSettle();
-    expect(find.text('로그인'), findsOneWidget); // 설정 탭의 로그인 줄
+    expect(find.text('로그인'), findsOneWidget); // 내 정보 탭의 로그인 버튼
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
@@ -300,13 +310,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('후지모토'), findsOneWidget);
 
-    await tester.tap(find.text('내 수치 정하기 ›'));
+    await tester.tap(find.text('내 수치 정하기'));
     await tester.pumpAndSettle();
     expect(find.text('구글로 로그인'), findsOneWidget);
 
     session.signIn('t', _member, firstTime: false);
     await tester.pumpAndSettle();
     expect(_router(tester).state.matchedLocation, '/methods/fujimoto');
-    expect(find.text('알림 받을 조건'), findsOneWidget);
+    expect(find.text('어떤 때 알려 드릴까요?'), findsOneWidget);
   });
 }

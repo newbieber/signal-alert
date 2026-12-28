@@ -38,11 +38,12 @@ flutter run --dart-define=SIGNAL_DEV_SHELL=true
 | `services/` | 유스케이스와 로그인 상태 | `account_service.dart`, `chart_service.dart`, `search_service.dart`, `settings_service.dart`(바꾼 값만 보냄), `session.dart` |
 | `adapters/http/` | 서버 API 클라이언트. snake_case와 거래일 문자열은 여기서만 바꾼다 | `account_api.dart`, `chart_api.dart`, `search_api.dart`, `settings_api.dart` |
 | `adapters/storage/` | 기기 저장소. 서버로 보내지 않는다 | `device_id.dart`(조회 수 중복 거르기, ADR-0025), `recent_stocks.dart`(최근 본 종목 10개) |
-| `ui/common/` | 하단 탭, 고지, 색 토큰, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `format.dart` |
-| `ui/home/` | 내 종목 탭 첫 화면: 검색창, 내 종목, 시장 순위 | `home_screen.dart` |
+| `ui/common/` | 하단 탭, 고지, 색 토큰, 테마, 여러 화면이 쓰는 부품, 가격 표기 | `shell.dart`, `notice.dart`, `colors.dart`, `theme.dart`, `parts.dart`, `format.dart` |
+| `ui/home/` | 홈 탭: 검색창, 최근 본 종목(마지막 종가와 작은 선) | `home_screen.dart` |
+| `ui/watch/` | 관심 탭. 종목 담기를 만들 때 채운다 (ADR-0031) | `watch_screen.dart` |
 | `ui/stock/` | 검색(0.3초 디바운스, 늦은 응답 버리기, 최근 본 종목), 종목 상세(가격·기간 단추·차트), 차트 계약과 WebView 구현(ADR-0024) | `search_screen.dart`, `stock_screen.dart`, `chart_view.dart`, `web_chart.dart` |
-| `ui/methods/` | 매매법 탭(대표 매매법과 기본 수치, 로그인 없이), 내 수치(`/methods/:scope`, 로그인 필요: 선언으로 칸을 그리고 바꾼 값만 저장, 서버 거절 문장을 칸 아래에) | `methods_screen.dart`, `setting_screen.dart`, `parameter_text.dart`(비율 %·단위 표기) |
-| `ui/settings/` | 설정 탭, 내 정보, 처리방침 | `settings_screen.dart`, `account_home.dart`, `privacy_policy.dart` |
+| `ui/methods/` | 매매법 탭(대표 매매법과 기본 수치, 로그인 없이), 내 수치(`/methods/:scope`, 로그인 필요: 선언으로 칸을 그리고 바꾼 값만 저장, 서버 거절 문장을 칸 아래에) | `methods_screen.dart`, `setting_screen.dart`, `stepper_field.dart`(− 30 +), `parameter_text.dart`(비율 %·단위 표기, 지표별 묶음, 조건 문장) |
+| `ui/settings/` | 내 정보 탭, 계정 관리, 처리방침 | `settings_screen.dart`, `account_home.dart`, `privacy_policy.dart` |
 | `ui/auth/` | 로그인·가입, 첫 실행 안내 | `auth_screen.dart`, `intro_screen.dart` |
 | `assets/chart/` | Lightweight Charts 5.2.1 JS, 다리(`index.html`·`chart.js`), `LICENSE`·`NOTICE` | |
 

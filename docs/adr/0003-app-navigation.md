@@ -1,6 +1,6 @@
 # ADR-0003: 앱 화면 이동 — go_router로 하단 탭과 라우트 주소를 만든다
 
-- 상태: 결정됨
+- 상태: 결정됨 (하단 탭은 2026-12-28 네 개로 바뀜, [ADR-0031](0031-light-ui-and-four-tabs.md))
 - 날짜: 2026-11-10
 - 관련: [plan.md](../../plan.md) 5번 화면·12번 만드는 순서 1단계, [docs/screens/home.md](../screens/home.md) 3번 앱 틀, [docs/screens/stock.md](../screens/stock.md)
 

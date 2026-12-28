@@ -6,6 +6,7 @@ import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/ui/common/colors.dart';
 import 'package:signal_app/ui/common/format.dart';
 import 'package:signal_app/ui/common/notice.dart';
+import 'package:signal_app/ui/common/parts.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 import 'package:signal_app/ui/stock/web_chart.dart';
 
@@ -118,9 +119,9 @@ class _StockScreenState extends State<StockScreen> {
   Widget build(BuildContext context) {
     final page = _first;
     return Scaffold(
-      appBar: AppBar(title: Text(page == null ? widget.symbol : '${page.name}  ${page.symbol}')),
+      appBar: AppBar(),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         children: [
           if (_error != null) _Failed(message: _error!, onRetry: _load),
           if (_error == null && page == null)
@@ -134,9 +135,9 @@ class _StockScreenState extends State<StockScreen> {
             if (_candles.isEmpty)
               const _Note('아직 저장된 일봉이 없습니다.')
             else ...[
-              _PeriodButtons(selected: _period, onSelected: _choose),
+              SizedBox(height: 2, child: _loadingOlder ? const LinearProgressIndicator() : null),
               SizedBox(
-                height: 360,
+                height: 340,
                 child: widget.chartView(
                   ChartViewProps(
                     candles: _candles,
@@ -148,7 +149,14 @@ class _StockScreenState extends State<StockScreen> {
                   ),
                 ),
               ),
-              if (_loadingOlder) const LinearProgressIndicator(),
+              const SizedBox(height: 12),
+              ChoiceBar<ChartPeriod>(
+                choices: {for (final p in ChartPeriod.values) p: p.label},
+                selected: _period,
+                onSelected: _choose,
+              ),
+              const SizedBox(height: 28),
+              _DaySummary(candle: _candles.last, currency: page.currency),
             ],
           ],
           const Disclaimer(),
@@ -158,6 +166,7 @@ class _StockScreenState extends State<StockScreen> {
   }
 }
 
+/// 이름, 마지막 종가, 등락, 기준일. 가격이 이 화면에서 가장 크다.
 class _PriceHeader extends StatelessWidget {
   const _PriceHeader({required this.page, required this.candles});
 
@@ -167,57 +176,70 @@ class _PriceHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final market = page.market == 'KR' ? '한국' : '미국';
-    final lines = <Widget>[
-      Row(
+    final last = candles.lastOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${page.symbol} · $market', style: text.bodyMedium),
-          if (!page.isListed) ...[const SizedBox(width: 8), Text('상장 폐지', style: text.bodyMedium)],
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(page.name, style: text.titleMedium),
+              Text(
+                '${page.symbol} · ${marketName(page.market)}${page.isListed ? '' : ' · 상장 폐지'}',
+                style: text.bodySmall,
+              ),
+            ],
+          ),
+          if (last != null) ...[
+            const SizedBox(height: 2),
+            Text(formatPrice(last.close, page.currency), style: text.headlineSmall),
+            const SizedBox(height: 2),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                if (candles.length > 1) _change(text, candles[candles.length - 2].close, last.close),
+                Text('${last.sessionDate.month}월 ${last.sessionDate.day}일 장 마감 기준', style: text.bodySmall),
+              ],
+            ),
+          ],
         ],
       ),
-    ];
-    if (candles.isNotEmpty) {
-      final last = candles.last;
-      lines.add(Text(formatPrice(last.close, page.currency), style: text.headlineSmall));
-      if (candles.length > 1) {
-        final previous = candles[candles.length - 2].close;
-        final diff = last.close - previous;
-        final color = diff > 0 ? upColor : (diff < 0 ? downColor : null);
-        final sign = diff > 0 ? '+' : '';
-        final ratio = previous == 0 ? 0 : diff / previous * 100;
-        lines.add(
-          Text(
-            '$sign${formatPrice(diff, page.currency)} ($sign${ratio.toStringAsFixed(2)}%)',
-            style: text.bodyLarge?.copyWith(color: color),
-          ),
-        );
-      }
-      final day = last.sessionDate;
-      lines.add(Text('${day.month}월 ${day.day}일 장 마감 기준', style: text.bodySmall));
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines),
+    );
+  }
+
+  Widget _change(TextTheme text, double previous, double close) {
+    final diff = close - previous;
+    return Text(
+      '${diff > 0 ? '+' : ''}${formatPrice(diff, page.currency)} (${formatRatio(changeRatio(previous, close))})',
+      style: text.titleSmall?.copyWith(color: changeColor(diff)),
     );
   }
 }
 
-class _PeriodButtons extends StatelessWidget {
-  const _PeriodButtons({required this.selected, required this.onSelected});
+/// 마지막 거래일의 시가·고가·저가·거래량. 이미 받은 일봉에서 꺼내므로 서버를 더 부르지 않는다.
+class _DaySummary extends StatelessWidget {
+  const _DaySummary({required this.candle, required this.currency});
 
-  final ChartPeriod selected;
-  final ValueChanged<ChartPeriod> onSelected;
+  final ChartCandle candle;
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: SegmentedButton<ChartPeriod>(
-        segments: [for (final p in ChartPeriod.values) ButtonSegment(value: p, label: Text(p.label))],
-        selected: {selected},
-        showSelectedIcon: false,
-        onSelectionChanged: (chosen) => onSelected(chosen.first),
-      ),
+    final day = candle.sessionDate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${day.month}월 ${day.day}일 시세', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ValueRow(label: '시가', value: formatPrice(candle.open, currency)),
+        ValueRow(label: '고가', value: formatPrice(candle.high, currency)),
+        ValueRow(label: '저가', value: formatPrice(candle.low, currency)),
+        ValueRow(label: '거래량', value: '${formatCount(candle.volume)}주'),
+      ],
     );
   }
 }

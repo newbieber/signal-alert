@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:signal_app/domain/stock.dart';
 import 'package:signal_app/services/search_service.dart';
-import 'package:signal_app/ui/common/colors.dart';
+import 'package:signal_app/ui/common/parts.dart';
 
 /// 검색 화면 (docs/screens/stock.md 3번). 로그인 없이 들어오는 둘러보기 화면이다 (ADR-0026).
 ///
@@ -97,10 +97,20 @@ class _SearchScreenState extends State<SearchScreen> {
     final results = _results;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
+        actionsPadding: const EdgeInsets.only(right: 8),
         title: TextField(
           controller: _query,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '종목 이름이나 코드', border: InputBorder.none),
+          decoration: const InputDecoration(
+            hintText: '종목 이름이나 코드',
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide.none,
+            ),
+          ),
           textInputAction: TextInputAction.search,
           onChanged: _changed,
           onSubmitted: (value) {
@@ -109,10 +119,12 @@ class _SearchScreenState extends State<SearchScreen> {
           },
         ),
         actions: [
-          if (_query.text.isNotEmpty)
+          if (_query.text.isEmpty)
+            const SizedBox(width: 12)
+          else
             IconButton(
               tooltip: '지우기',
-              icon: const Icon(Icons.close),
+              icon: const Icon(Icons.close_rounded),
               onPressed: () {
                 _query.clear();
                 _changed('');
@@ -126,13 +138,13 @@ class _SearchScreenState extends State<SearchScreen> {
           if (_text.isEmpty) ...[
             if (_recent.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text('최근 본 종목', style: text.titleSmall),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Text('최근 본 종목', style: text.titleMedium),
               ),
-            for (final stock in _recent) _StockRow(stock: stock, onTap: () => _open(stock)),
+            for (final stock in _recent) StockRow(stock: stock, onTap: () => _open(stock)),
           ] else if (_error != null)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -143,29 +155,11 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             )
           else if (results != null && results.isEmpty)
-            const Padding(padding: EdgeInsets.all(16), child: Text('찾는 종목이 없습니다.'))
+            const Padding(padding: EdgeInsets.all(20), child: Text('찾는 종목이 없습니다.'))
           else if (results != null)
-            for (final stock in results) _StockRow(stock: stock, onTap: () => _open(stock)),
+            for (final stock in results) StockRow(stock: stock, onTap: () => _open(stock)),
         ],
       ),
-    );
-  }
-}
-
-class _StockRow extends StatelessWidget {
-  const _StockRow({required this.stock, required this.onTap});
-
-  final FoundStock stock;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final market = stock.market == 'KR' ? '한국' : '미국';
-    final color = stock.isListed ? null : ink2Color;
-    return ListTile(
-      title: Text(stock.name, style: TextStyle(color: color)),
-      subtitle: Text('${stock.symbol} · $market${stock.isListed ? '' : ' · 상장 폐지'}', style: TextStyle(color: color)),
-      onTap: onTap,
     );
   }
 }

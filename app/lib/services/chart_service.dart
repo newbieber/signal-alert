@@ -13,6 +13,11 @@ class ChartService {
 
   Future<ChartPage> first(String symbol) => _source.fetch(symbol);
 
+  /// 목록에 보일 최근 일봉 몇 개. 서버는 `before`가 없는 요청만 "종목을 봤다"로 세고, 저장한 일봉이 없으면 토스를 부른다.
+  /// 목록을 그리는 일은 둘 다 해당하지 않으므로, 아직 오지 않은 날짜를 `before`로 넘긴다 (ADR-0025).
+  Future<ChartPage> glance(String symbol) =>
+      _source.fetch(symbol, before: DateTime.now().toUtc().add(const Duration(days: 7)), limit: 20);
+
   /// [before]보다 과거 한 쪽.
   Future<ChartPage> older(String symbol, DateTime before) => _source.fetch(symbol, before: before);
 

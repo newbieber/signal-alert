@@ -1,9 +1,9 @@
 // 앱 차트 (ADR-0024). Dart가 window.signalChart의 함수를 부르고, 이 파일은 SignalChart 채널로 Dart에 알린다.
-// 색은 docs/design/ui-concept.md 7-4: 봉 up·down, 거래량 line, 바탕 paper, 글자 ink-2.
+// 색은 docs/design/ui-concept.md 7-4: 봉 up·down, 거래량은 옅은 회색(volume), 바탕 paper, 글자 ink-2.
 // 지표 패널(RSI, MACD)과 켜진 날 마커는 4단계(method)에서 붙인다.
 (function () {
   'use strict';
-  const C = { paper: '#F4F1EA', ink2: '#5C564C', line: '#D8D1C4', up: '#C8372D', down: '#2C64C9' };
+  const C = { paper: '#FFFFFF', ink2: '#626B67', line: '#E6EAE8', volume: '#C9D0CD', up: '#CE2A2E', down: '#2A67D9' };
   // 보이는 맨 왼쪽 봉이 이만큼 안쪽으로 들어오면 더 과거를 달라고 한다.
   const OLDER_MARGIN = 20;
 
@@ -15,9 +15,9 @@
       background: { color: C.paper }, textColor: C.ink2, attributionLogo: true,
       panes: { separatorColor: C.line },
     },
-    grid: { vertLines: { color: C.line }, horzLines: { color: C.line } },
-    rightPriceScale: { borderColor: C.line },
-    timeScale: { borderColor: C.line },
+    grid: { vertLines: { visible: false }, horzLines: { color: C.line } },
+    rightPriceScale: { borderVisible: false },
+    timeScale: { borderVisible: false },
     localization: { locale: 'ko-KR' },
   });
   const candles = chart.addSeries(LWC.CandlestickSeries, {
@@ -25,7 +25,7 @@
     wickUpColor: C.up, wickDownColor: C.down,
   });
   // 거래량은 아래 패널(1)에 따로 둔다.
-  const volume = chart.addSeries(LWC.HistogramSeries, { color: C.line, priceFormat: { type: 'volume' } }, 1);
+  const volume = chart.addSeries(LWC.HistogramSeries, { color: C.volume, priceFormat: { type: 'volume' } }, 1);
   const panes = chart.panes();
   if (panes.length > 1) panes[1].setHeight(80);
 
@@ -40,7 +40,11 @@
   // 원화는 소수 없이, 그 밖(달러)은 소수 두 자리.
   function useCurrency(currency) {
     const krw = currency === 'KRW';
-    candles.applyOptions({ priceFormat: { type: 'price', precision: krw ? 0 : 2, minMove: krw ? 1 : 0.01 } });
+    const digits = krw ? 0 : 2;
+    const text = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    candles.applyOptions({
+      priceFormat: { type: 'custom', minMove: krw ? 1 : 0.01, formatter: price => text.format(price) },
+    });
   }
 
   function draw() {

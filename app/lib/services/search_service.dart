@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:signal_app/domain/stock.dart';
 import 'package:signal_app/ports/recent_stock_store.dart';
 import 'package:signal_app/ports/stock_search.dart';
@@ -21,5 +22,11 @@ class SearchService {
 
   Future<List<FoundStock>> recent() => _recent.load();
 
-  Future<void> remember(FoundStock stock) => _recent.add(stock);
+  /// 최근 본 종목이 바뀔 때마다 하나씩 는다. 이미 떠 있는 홈이 목록을 다시 읽는 신호다.
+  final ValueNotifier<int> recentChanged = ValueNotifier(0);
+
+  Future<void> remember(FoundStock stock) async {
+    await _recent.add(stock);
+    recentChanged.value++;
+  }
 }

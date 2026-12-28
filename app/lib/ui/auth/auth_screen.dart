@@ -126,18 +126,11 @@ class _AuthScreenState extends State<AuthScreen> {
     final buttons = loginProviders(_locale, iphone: _iphone);
 
     return Scaffold(
-      appBar: widget.onClose == null
-          ? null
-          : AppBar(
-              leading: CloseButton(onPressed: widget.onClose),
-              title: const Text('로그인'),
-            ),
+      appBar: widget.onClose == null ? null : AppBar(leading: CloseButton(onPressed: widget.onClose)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            const Text('앱'),
-            const SizedBox(height: 8),
             Text(login ? '로그인' : '회원가입', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
             Text(login ? '가입할 때 쓴 소셜 계정으로 들어옵니다. 비밀번호 칸은 없습니다.' : '비밀번호는 만들지 않습니다. 공급자 이름과 그 공급자가 준 번호로 사람을 구분합니다.'),
@@ -174,7 +167,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
             ],
             const SizedBox(height: 8),
-            Text('지역 ${region.isEmpty ? '그 밖' : region}'),
+            Text('지역 ${region.isEmpty ? '그 밖' : region}', style: Theme.of(context).textTheme.bodySmall),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(onPressed: _openPolicy, child: const Text('개인정보 처리방침')),
@@ -182,7 +175,7 @@ class _AuthScreenState extends State<AuthScreen> {
             for (final provider in buttons) ...[
               OutlinedButton(
                 onPressed: busy ? null : () => _choose(provider),
-                child: Align(alignment: Alignment.centerLeft, child: Text(buttonLabel(provider, verb))),
+                child: Text(buttonLabel(provider, verb)),
               ),
               const SizedBox(height: 8),
             ],

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:signal_app/domain/market.dart';
+import 'package:signal_app/ui/common/colors.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -31,7 +32,7 @@ class _WebStockChartState extends State<WebStockChart> {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFFF4F1EA))
+      ..setBackgroundColor(paperColor)
       ..addJavaScriptChannel('SignalChart', onMessageReceived: _received)
       ..loadFlutterAsset('assets/chart/index.html');
   }

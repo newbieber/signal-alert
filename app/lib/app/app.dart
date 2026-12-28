@@ -12,6 +12,7 @@ import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/services/settings_service.dart';
+import 'package:signal_app/ui/common/theme.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 
 /// 앱 전체. **구현체(어댑터)를 고르는 곳은 여기 하나**다 (ADR-0027, 서버의 create_app·cli와 같은 자리).
@@ -86,13 +87,6 @@ class _SignalAppState extends State<SignalApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'signal',
-      theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFFF4F1EA),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1C1915)),
-      ),
-      routerConfig: router,
-    );
+    return MaterialApp.router(title: 'signal', theme: signalTheme(), routerConfig: router);
   }
 }

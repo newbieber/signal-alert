@@ -46,7 +46,7 @@ class _IntroScreenState extends State<IntroScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                          Text(title, style: Theme.of(context).textTheme.headlineMedium),
                           const SizedBox(height: 12),
                           Text(body),
                         ],

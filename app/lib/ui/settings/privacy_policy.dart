@@ -60,10 +60,8 @@ class PrivacyPolicy extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           children: [
-            const Text('앱'),
-            const SizedBox(height: 8),
             Text('개인정보 처리방침', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 12),
             const Text('가입 전에 읽는 방침입니다. 버전 2026-11-20.'),

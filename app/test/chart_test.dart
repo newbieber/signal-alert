@@ -167,11 +167,19 @@ void main() {
       );
       await _open(tester, api, chart);
 
-      expect(find.text('삼성전자  005930'), findsOneWidget);
+      expect(find.text('삼성전자'), findsOneWidget);
+      expect(find.text('005930 · 한국'), findsOneWidget);
       expect(find.text('72,000원'), findsOneWidget);
       expect(find.text('+1,500원 (+2.13%)'), findsOneWidget);
       expect(find.text('1월 5일 장 마감 기준'), findsOneWidget);
       expect(chart.last.candles.length, 5);
+
+      // 차트 아래에 마지막 거래일의 시세
+      await tester.scrollUntilVisible(find.text('3,521,000주'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('1월 5일 시세'), findsOneWidget);
+      expect(find.text('71,600원'), findsOneWidget);
+      expect(find.text('72,300원'), findsOneWidget);
+      expect(find.text('71,500원'), findsOneWidget);
       expect(chart.last.visibleLast, ChartPeriod.threeMonths.sessions);
       expect(chart.last.hasOlder, isFalse);
     });

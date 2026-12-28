@@ -55,10 +55,10 @@ class _AccountHomeState extends State<AccountHome> {
   Widget build(BuildContext context) {
     final member = widget.member;
     return Scaffold(
-      appBar: AppBar(title: const Text('내 정보')),
+      appBar: AppBar(title: const Text('계정 관리')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             const Text('열람입니다. 비밀번호 칸은 없습니다.'),
             const SizedBox(height: 12),
@@ -162,7 +162,7 @@ class _AccountHomeState extends State<AccountHome> {
             Text('알림 받을 조건 ${alerts == null ? '모든 조건' : (alerts.isEmpty ? '없음' : alerts.join(', '))}'),
         ],
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => widget.onSetting(setting.scope),
     );
   }

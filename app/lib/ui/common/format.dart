@@ -13,6 +13,15 @@ String formatPrice(double value, String? currency) {
   return currency == 'USD' ? '${negative ? '-' : ''}\$$body' : '${negative ? '-' : ''}$body';
 }
 
+/// 거래량처럼 단위 없는 수: 1,100,295.
+String formatCount(int value) => _grouped(value.toString());
+
+/// 앞 값에서 뒤 값으로 몇 % 바뀌었나. 앞 값이 0이면 0.
+double changeRatio(double previous, double close) => previous == 0 ? 0 : (close - previous) / previous * 100;
+
+/// 등락률 "+2.13%", "-0.80%".
+String formatRatio(double ratio) => '${ratio > 0 ? '+' : ''}${ratio.toStringAsFixed(2)}%';
+
 String _grouped(String digits) {
   final out = StringBuffer();
   for (var i = 0; i < digits.length; i++) {

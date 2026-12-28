@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:signal_app/domain/method_settings.dart';
 import 'package:signal_app/ports/settings_gateway.dart';
 import 'package:signal_app/services/session.dart';
@@ -12,12 +13,23 @@ class SettingsService {
   final SettingsGateway _gateway;
   final SessionStore _session;
 
+  final ValueNotifier<int> _saved = ValueNotifier(0);
+
+  /// 저장했거나 로그인 상태가 바뀌었을 때 알린다. 이미 떠 있는 매매법 탭이 내 값을 다시 읽는 신호다.
+  late final Listenable changes = Listenable.merge([_session, _saved]);
+
+  /// 내 설정을 읽을 수 있는지. 미리보기는 로그인한 것처럼 보이지만 토큰이 없다.
+  bool get canRead => _session.token.isNotEmpty;
+
   Future<List<ScopeDecl>> scopes() => _gateway.scopes();
 
   Future<SettingView> read(String scope) => _gateway.read(_token(), scope);
 
-  Future<SettingView> save(ScopeDecl scope, Map<String, Object> values, List<String>? alerts) =>
-      _gateway.save(_token(), scope.key, changedOnly(scope.parameters, values), alerts);
+  Future<SettingView> save(ScopeDecl scope, Map<String, Object> values, List<String>? alerts) async {
+    final view = await _gateway.save(_token(), scope.key, changedOnly(scope.parameters, values), alerts);
+    _saved.value++;
+    return view;
+  }
 
   String _token() {
     final token = _session.token;
