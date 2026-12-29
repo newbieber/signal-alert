@@ -2,13 +2,14 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from signals.adapters.db.tables import AccessLogRow, MemberRow, MemberSettingRow, SessionRow
 from signals.core.clock import to_utc
 from signals.domain.accounts.membership import AccessRecord, Member
+from signals.domain.accounts.session import StoredSession
 from signals.services.ports import RepositoryConflict
 
 
@@ -99,14 +100,36 @@ class SqlAlchemyAccountRepository:
     async def save_session(self, member_id: str, token_hash: str, at: datetime) -> None:
         self._session.add(SessionRow(token_hash=token_hash, member_id=member_id, created_at=stamp(at)))
 
-    async def member_by_token_hash(self, token_hash: str) -> Member | None:
-        member_id = await self._session.scalar(select(SessionRow.member_id).where(SessionRow.token_hash == token_hash))
-        if member_id is None:
+    async def session_by_token_hash(self, token_hash: str) -> StoredSession | None:
+        session = await self._session.scalar(select(SessionRow).where(SessionRow.token_hash == token_hash))
+        if session is None:
             return None
-        row = await self._session.scalar(select(MemberRow).where(MemberRow.id == member_id))
+        row = await self._session.scalar(select(MemberRow).where(MemberRow.id == session.member_id))
         if row is None:
             return None
-        return _member(row)
+        return StoredSession(
+            member=_member(row), created_at=parse_stamp(session.created_at), last_used_at=session.last_used_at
+        )
+
+    async def touch_session(self, token_hash: str, at: datetime) -> None:
+        await self._session.execute(
+            update(SessionRow).where(SessionRow.token_hash == token_hash).values(last_used_at=at)
+        )
+
+    async def delete_expired_sessions(self, created_before: datetime, used_before: datetime) -> int:
+        """created_before 전에 로그인했거나, used_before 전에 마지막으로 쓴 세션을 지운다. 지운 수를 돌려준다."""
+        # created_at은 "2026-11-10T06:30:00Z" 모양의 글자라, 같은 모양으로 바꿔 글자끼리 견준다.
+        never_touched = and_(SessionRow.last_used_at.is_(None), SessionRow.created_at <= stamp(used_before))
+        result = await self._session.execute(
+            delete(SessionRow).where(
+                or_(
+                    SessionRow.created_at <= stamp(created_before),
+                    SessionRow.last_used_at <= used_before,
+                    never_touched,
+                )
+            )
+        )
+        return result.rowcount
 
     async def delete_session(self, token_hash: str) -> None:
         await self._session.execute(delete(SessionRow).where(SessionRow.token_hash == token_hash))

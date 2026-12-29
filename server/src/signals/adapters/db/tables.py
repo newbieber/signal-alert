@@ -118,6 +118,8 @@ class SessionRow(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     member_id: Mapped[str] = mapped_column(String(36), index=True)
     created_at: Mapped[str] = mapped_column(String(40))
+    # 마지막으로 쓴 순간 (ADR-0039). 한 시간에 한 번만 고쳐 적는다. 비어 있으면 로그인한 뒤 아직 고쳐 적지 않은 것이다.
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class AccessLogRow(Base):

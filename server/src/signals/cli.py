@@ -20,6 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from signals.adapters.cache.redis_views import RedisViewCounter
+from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
 from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_repositories
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
@@ -37,6 +38,7 @@ from signals.core.database import make_engine, make_session_factory
 from signals.domain.checking.market import SEOUL
 from signals.domain.checking.measure import DEFAULT_HORIZONS
 from signals.domain.support.notice import NoticeRejected
+from signals.services.account_service import AccountService
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
 from signals.services.candle_service import backfill_daily, collect_daily, refresh_daily
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
@@ -208,6 +210,11 @@ async def run_daily_check(settings) -> bool:
         )
         # 조회 수 옮기기는 검사 결과와 상관없다. 실패해도 로그만 남긴다 (ADR-0025).
         await _flush_views(settings, session_factory)
+        # 만료된 로그인 세션을 치운다 (ADR-0039). 검사 결과와 상관없다.
+        async with session_factory() as session:
+            purged = await AccountService(SqlAlchemyAccountRepository(session)).purge_expired_sessions()
+        if purged:
+            log(f"만료된 로그인 세션 {purged}개를 지웠습니다.")
         try:
             with open_publisher(settings) as publisher:
                 relayed = await relay_alerts(SqlAlchemyAlertOutbox(session_factory), publisher)

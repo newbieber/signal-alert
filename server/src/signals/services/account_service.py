@@ -19,6 +19,7 @@ from signals.domain.accounts.membership import (
     assert_can_login,
     assert_can_signup,
 )
+from signals.domain.accounts.session import ABSOLUTE, IDLE, SESSION_EXPIRED, is_expired, needs_touch
 from signals.services.ports import AccountRepository, RepositoryConflict
 
 
@@ -102,10 +103,27 @@ class AccountService:
         return member, token, await self._repo.list_access(member.id)
 
     async def authenticate(self, token: str) -> Member:
-        member = await self._repo.member_by_token_hash(token_hash(token))
-        if member is None:
+        """토큰의 주인. 없는 토큰이면 AuthRequired, 만료된 세션이면 지우고 AuthRequired (ADR-0039)."""
+        hashed = token_hash(token)
+        session = await self._repo.session_by_token_hash(hashed)
+        if session is None:
             raise AuthRequired(AUTH_REQUIRED)
-        return member
+        now = utcnow()
+        if is_expired(session.created_at, session.used_at, now):
+            await self._repo.delete_session(hashed)
+            await self._repo.commit()
+            raise AuthRequired(SESSION_EXPIRED)
+        if needs_touch(session.used_at, now):
+            await self._repo.touch_session(hashed, now)
+            await self._repo.commit()
+        return session.member
+
+    async def purge_expired_sessions(self) -> int:
+        """만료된 세션을 모두 지운다. 다시 쓰이지 않아 authenticate가 지울 기회가 없는 줄을 치운다. 지운 수를 돌려준다."""
+        now = utcnow()
+        removed = await self._repo.delete_expired_sessions(now - ABSOLUTE, now - IDLE)
+        await self._repo.commit()
+        return removed
 
     async def record_view(self, member: Member) -> tuple[AccessRecord, ...]:
         await self._repo.add_log(member.id, "view", utcnow())

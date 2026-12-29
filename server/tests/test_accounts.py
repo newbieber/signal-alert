@@ -203,7 +203,7 @@ def test_privacy_document_matches_what_signup_stores(tmp_path, monkeypatch):
     assert "비밀번호" in text
     assert "로그인한 화면에서" in text
     assert "privacy@example.com" in text
-    assert body["version"] == "2026-11-20"
+    assert body["version"] == "2026-12-29"
     assert "거래당 위험 비율" in text
     assert "기기 임의 ID" in text
 
@@ -249,7 +249,7 @@ async def _hash_and_delete() -> None:
         await service.withdraw(member)
         assert await repo.find("google", "sub-1") is None
         assert await repo.logs_for_member(member.id) == 0
-        assert await repo.member_by_token_hash(token_hash(token)) is None
+        assert await repo.session_by_token_hash(token_hash(token)) is None
     await engine.dispose()
 
 
