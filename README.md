@@ -126,4 +126,5 @@ flutter run
 | [accounts-privacy.md](accounts-privacy.md) | 회원 정보를 다룰 때 지킬 조건 |
 | [docs/release-checklist.md](docs/release-checklist.md) | 출시 전 수동 점검표 |
 | [docs/runbook.md](docs/runbook.md) | 운영 안내: 증상별 조치 (초안) |
+| [docs/design-changes-2026-12-29.md](docs/design-changes-2026-12-29.md) | 2026-12-29에 바뀌거나 더해진 설계 모음 (ADR-0033~0042) |
 | [docs/dev-checklist](docs/dev-checklist/README.md) | 앱·웹 개발 점검 목록 (보편적인 기준)과 묶음별 상세 |
