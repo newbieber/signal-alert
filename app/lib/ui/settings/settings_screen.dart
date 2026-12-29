@@ -42,6 +42,7 @@ class SettingsScreen extends StatelessWidget {
             () => context.go('/settings/privacy'),
           ),
           _row(Icons.help_outline_rounded, '공지와 도움말', '공지, 자주 묻는 질문, 문의', () => context.go('/settings/support')),
+          _row(Icons.article_outlined, '이용약관', null, () => context.go('/settings/terms')),
           _row(Icons.shield_outlined, '개인정보 처리방침', null, () => context.go('/settings/policy')),
           _row(
             Icons.description_outlined,

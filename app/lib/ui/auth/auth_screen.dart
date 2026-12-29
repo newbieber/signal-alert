@@ -5,6 +5,7 @@ import 'package:signal_app/domain/account.dart';
 import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/domain/login_providers.dart';
 import 'package:signal_app/ui/settings/privacy_policy.dart';
+import 'package:signal_app/ui/settings/terms_screen.dart';
 
 enum AuthMode { login, signup }
 
@@ -47,6 +48,7 @@ class _AuthScreenState extends State<AuthScreen> {
   AuthMode mode = AuthMode.login;
   String notice = '';
   bool ageAffirmed = false;
+  bool termsAgreed = false;
   bool marketing = false;
   bool chinaAccepted = false;
   bool busy = false;
@@ -68,6 +70,10 @@ class _AuthScreenState extends State<AuthScreen> {
     final region = regionFromLocale(_locale);
     if (mode == AuthMode.signup && !ageAffirmed) {
       setState(() => notice = '만 14세 이상임을 확인해 주세요.');
+      return;
+    }
+    if (mode == AuthMode.signup && !termsAgreed) {
+      setState(() => notice = '이용약관을 읽고 동의해 주세요.');
       return;
     }
     if (mode == AuthMode.signup && region == 'CN' && !chinaAccepted) {
@@ -93,6 +99,7 @@ class _AuthScreenState extends State<AuthScreen> {
               credential: google.code,
               redirectUri: google.redirectUri,
               ageAffirmed: ageAffirmed,
+              termsAgreed: termsAgreed,
               marketingOptIn: marketing,
               region: region,
               chinaNoticeAccepted: chinaAccepted,
@@ -112,6 +119,10 @@ class _AuthScreenState extends State<AuthScreen> {
         busy = false;
       });
     }
+  }
+
+  void _openTerms() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => TermsScreen(accounts: widget.accounts)));
   }
 
   void _openPolicy() {
@@ -153,6 +164,13 @@ class _AuthScreenState extends State<AuthScreen> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
+                value: termsAgreed,
+                onChanged: busy ? null : (value) => setState(() => termsAgreed = value ?? false),
+                title: const Text('이용약관을 읽었고 동의합니다. 동의해야 가입할 수 있습니다.'),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
                 value: marketing,
                 onChanged: busy ? null : (value) => setState(() => marketing = value ?? false),
                 title: const Text('이벤트·홍보 안내를 받겠습니다. 거절해도 가입할 수 있습니다.'),
@@ -170,7 +188,12 @@ class _AuthScreenState extends State<AuthScreen> {
             Text('지역 ${region.isEmpty ? '그 밖' : region}', style: Theme.of(context).textTheme.bodySmall),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: _openPolicy, child: const Text('개인정보 처리방침')),
+              child: Wrap(
+                children: [
+                  TextButton(onPressed: _openTerms, child: const Text('이용약관')),
+                  TextButton(onPressed: _openPolicy, child: const Text('개인정보 처리방침')),
+                ],
+              ),
             ),
             for (final provider in buttons) ...[
               OutlinedButton(

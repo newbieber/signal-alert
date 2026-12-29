@@ -68,6 +68,11 @@ class _AccountHomeState extends State<AccountHome> {
             Text('만 14세 이상 확인 ${member.ageAffirmedAt}'),
             if (member.chinaNoticeAt != null) Text('중국 처리 고지 동의 ${member.chinaNoticeAt}'),
             Text('처리방침 버전 ${member.policyVersion}'),
+            Text(
+              member.termsVersion == null
+                  ? '이용약관 동의 기록 없음 (약관이 생기기 전에 가입)'
+                  : '이용약관 버전 ${member.termsVersion} · 동의 ${member.termsAgreedAt}',
+            ),
             Text('가입 ${member.createdAt}'),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,

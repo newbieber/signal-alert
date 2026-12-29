@@ -7,12 +7,16 @@ abstract interface class AccountGateway {
     required String credential,
     required String redirectUri,
     required bool ageAffirmed,
+    required bool termsAgreed,
     required bool marketingOptIn,
     required String region,
     required bool chinaNoticeAccepted,
   });
 
   Future<Session> login({required String credential, required String redirectUri});
+
+  /// 이용약관 본문. 로그인 없이 부른다 (ADR-0041).
+  Future<TermsDocument> terms();
 
   Future<Member> view(String token);
 

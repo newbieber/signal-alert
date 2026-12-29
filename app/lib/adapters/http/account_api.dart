@@ -17,6 +17,7 @@ class AccountApi implements AccountGateway {
     required String credential,
     required String redirectUri,
     required bool ageAffirmed,
+    required bool termsAgreed,
     required bool marketingOptIn,
     required String region,
     required bool chinaNoticeAccepted,
@@ -30,12 +31,38 @@ class AccountApi implements AccountGateway {
           'credential': credential,
           'redirect_uri': redirectUri,
           'age_affirmed': ageAffirmed,
+          'terms_agreed': termsAgreed,
           'marketing_opt_in': marketingOptIn,
           'region': region,
           'china_notice_accepted': chinaNoticeAccepted,
         }),
       ),
     );
+  }
+
+  @override
+  Future<TermsDocument> terms() async {
+    final http.Response response;
+    try {
+      response = await _client.get(Uri.parse('$base/v1/terms'));
+    } catch (error) {
+      throw AccountException('서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.');
+    }
+    if (response.statusCode != 200) {
+      throw AccountException('이용약관을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요. (${response.statusCode})');
+    }
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return TermsDocument(
+        version: body['version'] as String,
+        articles: [
+          for (final row in (body['articles'] as List).cast<Map<String, dynamic>>())
+            TermsArticle(row['title'] as String, (row['paragraphs'] as List).cast<String>()),
+        ],
+      );
+    } catch (error) {
+      throw AccountException('이용약관 형식이 예상과 다릅니다.');
+    }
   }
 
   @override
@@ -127,6 +154,8 @@ class AccountApi implements AccountGateway {
       createdAt: '${body['created_at'] ?? ''}',
       access: items,
       settings: settings,
+      termsVersion: body['terms_version'] is String ? body['terms_version'] as String : null,
+      termsAgreedAt: body['terms_agreed_at'] is String ? body['terms_agreed_at'] as String : null,
     );
   }
 

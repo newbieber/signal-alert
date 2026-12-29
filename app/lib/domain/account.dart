@@ -57,6 +57,8 @@ class Member {
     required this.createdAt,
     required this.access,
     this.settings = const [],
+    this.termsVersion,
+    this.termsAgreedAt,
   });
 
   final String provider;
@@ -70,6 +72,25 @@ class Member {
   final String createdAt;
   final List<AccessItem> access;
   final List<SavedSetting> settings;
+
+  /// 가입할 때 동의한 이용약관의 버전과 그 시각 (ADR-0041). 약관이 생기기 전에 가입했으면 비어 있다.
+  final String? termsVersion;
+  final String? termsAgreedAt;
+}
+
+/// 이용약관 본문 (서버 `GET /v1/terms`).
+class TermsDocument {
+  const TermsDocument({required this.version, required this.articles});
+
+  final String version;
+  final List<TermsArticle> articles;
+}
+
+class TermsArticle {
+  const TermsArticle(this.title, this.paragraphs);
+
+  final String title;
+  final List<String> paragraphs;
 }
 
 class Session {

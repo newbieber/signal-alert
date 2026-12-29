@@ -16,6 +16,7 @@ import 'package:signal_app/ui/methods/setting_screen.dart';
 import 'package:signal_app/ui/settings/account_home.dart';
 import 'package:signal_app/ui/settings/privacy_policy.dart';
 import 'package:signal_app/ui/settings/settings_screen.dart';
+import 'package:signal_app/ui/settings/terms_screen.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
 import 'package:signal_app/ui/stock/search_screen.dart';
 import 'package:signal_app/ui/stock/stock_screen.dart';
@@ -37,6 +38,7 @@ import 'package:signal_app/ui/watch/watch_screen.dart';
 /// /settings              내 정보 탭
 ///   /settings/privacy    계정 관리
 ///   /settings/policy     개인정보 처리방침
+///   /settings/terms      이용약관
 ///   /settings/support    공지와 도움말 (공지, 자주 묻는 질문, 문의)
 /// ```
 ///
@@ -146,6 +148,10 @@ GoRouter buildRouter({
                     ),
                   ),
                   GoRoute(path: 'policy', builder: (context, state) => const PrivacyPolicy()),
+                  GoRoute(
+                    path: 'terms',
+                    builder: (context, state) => TermsScreen(accounts: accounts),
+                  ),
                   GoRoute(
                     path: 'support',
                     builder: (context, state) => SupportScreen(supports: supports),
