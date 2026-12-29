@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>signal 웹 시안</title>
+<!-- 규칙: docs/design/ui-concept.md. 색 값은 그 문서 3-1 표와 같다. 종목·가격·순위는 모두 가상의 예시다.
+     브라우저로 바로 연다. 밖에서 받아 오는 파일은 없다. -->
+<style>
+:root{--paper:#fff;--fill:#f4f6f5;--ink:#191d1b;--ink2:#626b67;--muted:#87908c;--line:#e6eae8;--key:#007a5a;--key-soft:#e5f4ef;--key-text:#006e52;--lamp:#c77800;--lamp-text:#8f5400;--lamp-soft:#fff3dc;--up:#ce2a2e;--down:#2a67d9;--vol:#c9d0cd}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{font:15px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;word-break:keep-all}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px;border-radius:6px}
+
+/* 시안 바: 디자인 밖. 화면을 고르는 곳 */
+.bar{position:sticky;top:0;z-index:9;background:var(--ink);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 16px;font-size:13px;overflow-x:auto;white-space:nowrap}
+.bar b{margin-right:10px}.bar button{padding:5px 11px;border-radius:99px;color:#c9d0cd;font-weight:600}.bar button.on{background:#fff;color:var(--ink)}
+.bar>*{flex:none}.bar .sp{flex:1 0 12px}.bar label{display:flex;gap:6px;align-items:center;color:#c9d0cd;cursor:pointer}
+
+/* 주석: 디자인 밖. 켜고 끌 수 있다 */
+.tg{display:inline-block;vertical-align:middle;margin-left:8px;font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:0;padding:4px 6px;border-radius:4px;border:1px dashed var(--muted);color:var(--ink2);background:#fff;white-space:nowrap}
+.memo{margin:40px 0 0;border:1px dashed var(--muted);border-radius:8px;padding:14px 16px;font-size:13px;color:var(--ink2)}.memo b{color:var(--ink)}.memo li{margin-left:18px}
+body.nonote .tg,body.nonote .memo{display:none}
+
+.wrap{max-width:1120px;margin:auto;padding:0 24px}
+header.site{border-bottom:1px solid var(--line)}
+header.site .wrap{display:flex;align-items:center;gap:8px;height:64px}
+.brand{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700;letter-spacing:-.02em;margin-right:16px}
+nav{display:flex;gap:2px}nav button{padding:10px 12px;border-radius:12px;font-weight:600;color:var(--ink2)}nav button.on{color:var(--ink);background:var(--fill)}
+.hsearch{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:14px;padding:9px 14px;color:var(--ink2);width:240px;font-size:14px}
+.txt{color:var(--ink2);font-weight:600;padding:10px 8px}
+main{padding:36px 0 56px}
+h1{font-size:44px;line-height:1.18;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+h2{font-size:26px;letter-spacing:-.02em;line-height:1.3;font-weight:700}
+h3{font-size:18px;letter-spacing:-.01em;font-weight:700;margin-bottom:12px}
+.sub{color:var(--ink2)}.cap{font-size:13px;color:var(--ink2)}
+.up{color:var(--up)}.down{color:var(--down)}
+section{margin-top:56px}section:first-child{margin-top:0}
+.grid{display:grid;gap:28px 40px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.side{grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+.card{background:var(--fill);border-radius:20px;padding:20px}
+aside .card+.card{margin-top:12px}
+.btn{display:inline-block;background:var(--key);color:#fff;font-weight:700;font-size:16px;padding:14px 22px;border-radius:16px;text-align:center}
+.btn.sec{background:var(--fill);color:var(--ink)}
+.btn.wide{display:block;width:100%}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:7px 13px;border-radius:99px;font-size:13px;font-weight:600;color:var(--ink2);background:var(--fill)}.seg button.on{background:var(--ink);color:#fff}
+.per{display:inline-flex;background:var(--fill);border-radius:12px;padding:3px}.per button{padding:7px 16px;font-size:13px;font-weight:600;color:var(--ink2);border-radius:10px}.per button.on{background:#fff;color:var(--ink)}
+table{width:100%;border-collapse:collapse}th{font-size:13px;font-weight:400;color:var(--ink2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}td{padding:12px 10px;vertical-align:middle}td.r,th.r{text-align:right}
+tr.go{cursor:pointer}tr.go:hover td{background:var(--fill)}tr.go td:first-child{border-radius:12px 0 0 12px}tr.go td:last-child{border-radius:0 12px 12px 0}
+tr.lit td{background:var(--lamp-soft)}
+.rank{font-weight:700;color:var(--ink2);width:28px}
+.nm b{display:block;font-size:16px;font-weight:600}.nm small{font-size:13px;color:var(--ink2)}
+.logo{width:36px;height:36px;border-radius:12px;background:var(--fill);display:inline-grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+tr.go:hover .logo{background:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--lamp);flex:none}.dot.ring{background:none;border:2px solid var(--lamp)}.dot.off{background:#cdd3d0}
+.state{display:flex;align-items:center;gap:8px}.state.today{color:var(--lamp-text);font-weight:600}.state.none{color:var(--ink2)}
+.cond{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--fill);margin-bottom:8px}.cond .n{flex:1}.cond b{display:block;font-size:16px}.cond small{color:var(--ink2);font-size:13px}.cond em{font-style:normal;font-weight:600;font-size:13px;color:var(--ink2)}
+.cond.lit{background:var(--lamp-soft)}.cond.lit em{color:var(--lamp-text)}
+.gauge{position:relative;height:6px;border-radius:3px;background:#dfe4e2;margin-top:10px}.gauge i{position:absolute;top:-4px;width:2px;height:14px;background:var(--muted)}.gauge u{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.kv div{display:flex;justify-content:space-between;padding:8px 0;font-size:14px}.kv span{color:var(--ink2)}.kv b{font-weight:600}
+.price{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.chart{display:block;width:100%;height:auto}.chart text{font-size:12px;fill:var(--ink2)}.chart .cl{font-weight:600}.chart .cg{stroke:var(--line);stroke-width:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;font-size:13px;font-weight:600;background:var(--fill);color:var(--ink2)}.chip.on{color:var(--ink)}.chip:not(.on) .dot{background:#cdd3d0}
+.steps{counter-reset:s}.steps>div{counter-increment:s}.steps>div:before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;margin-bottom:14px}
+.steps b{display:block;font-size:18px;margin-bottom:4px}
+ul.plain{list-style:none;padding:0}ul.plain li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}ul.plain li:last-child{border:0}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-size:16px;font-weight:600;padding:16px 0;list-style:none;display:flex;justify-content:space-between}summary:after{content:"+";color:var(--muted);font-weight:400;font-size:20px;line-height:1}details[open] summary:after{content:"−"}details p{padding:0 0 16px;color:var(--ink2);max-width:68ch}
+.push{background:#fff;border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}.push b{display:block}
+.set{padding:18px 0;border-bottom:1px solid var(--line)}.set .h{display:flex;justify-content:space-between;align-items:center}.set b{font-size:16px}
+.sw{width:46px;height:28px;border-radius:99px;background:#d5dad7;padding:3px;flex:none}.sw:after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:margin .15s}.sw.on{background:var(--key)}.sw.on:after{margin-left:18px}
+.sent{margin-top:8px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;background:var(--key-soft);color:var(--key-text);font-weight:700;border-radius:10px;font-size:16px}.step button{width:36px;height:36px;color:var(--key-text);font-weight:700}.step span{min-width:28px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}.cal span{padding:6px 0 12px;border-radius:10px;position:relative;color:var(--ink2)}.cal .hd{padding:4px 0;font-size:12px}.cal .on{color:var(--ink);font-weight:600}.cal .on:after{content:"";position:absolute;left:50%;bottom:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--lamp)}.cal .td{background:#fff}
+.term{padding:28px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term p{max-width:62ch}.term dl{display:grid;grid-template-columns:110px 1fr;gap:6px 16px;margin-top:12px;font-size:14px}.term dt{color:var(--ink2)}
+.toc{position:sticky;top:60px}.toc button{display:block;padding:8px 0;color:var(--ink2);font-weight:600;text-align:left}
+.pill{display:inline-block;background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--ink2);margin:10px 6px 0 0}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--ink2)}footer .wrap{display:flex;gap:8px 24px;flex-wrap:wrap}footer p{flex:1 1 100%}
+.note{font-size:13px;color:var(--ink2);margin-top:12px}
+@media(max-width:900px){.g2,.g3,.g4,.side{grid-template-columns:1fr}.g4.steps{grid-template-columns:1fr 1fr}h1{font-size:32px}.hsearch{display:none}nav{overflow-x:auto}.wrap{padding:0 20px}.toc{position:static;display:flex;gap:16px;flex-wrap:wrap}.hide-s{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="bar"><b>signal 웹 시안</b><span id="tabs"></span><span class="sp"></span><label><input type="checkbox" id="nt" checked>주석 보기</label></div>
+<div id="app"></div>
+<script>{
+/* ── 가상의 일봉 (정해진 씨앗으로 매번 같은 값) ── */
+const SEED=657;
+const rng=s=>()=>(s=s*16807%2147483647)/2147483647;
+function gen(seed){const r=rng(seed),N=1300,raw=[];let p=100;
+  for(let i=0;i<N;i++){const left=N-1-i,drift=left<11?-.0075:left<60?.0015:.0003,o=p*(1+(r()-.5)*.008),c=o*(1+(r()-.5)*.036+drift),h=Math.max(o,c)*(1+r()*.012),l=Math.min(o,c)*(1-r()*.012);raw.push({o,h,l,c,v:(.6+r())*(1+Math.abs(c/o-1)*30)});p=c}
+  const k=46000/raw[N-1].c,q=x=>Math.round(x*k/50)*50;
+  return raw.map(x=>{const o=q(x.o),c=q(x.c);return{o,c,h:Math.max(q(x.h),o,c),l:Math.min(q(x.l),o,c),v:Math.round(x.v*1e6)}})}
+function dates(n){const out=[],d=new Date(2026,11,28);while(out.length<n){const w=d.getDay();if(w&&w<6&&!(d.getMonth()==11&&d.getDate()==25))out.unshift(new Date(d));d.setDate(d.getDate()-1)}return out}
+const ema=(a,n)=>{const k=2/(n+1);let e=a[0];return a.map((x,i)=>e=i?x*k+e*(1-k):x)};
+function rsiOf(c,n=14){const out=Array(c.length).fill(null);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],u=Math.max(d,0),dn=Math.max(-d,0);if(i<=n){g+=u/n;l+=dn/n}else{g=(g*(n-1)+u)/n;l=(l*(n-1)+dn)/n}if(i>=n)out[i]=100-100/(1+g/(l||1e-9))}return out}
+function build(seed){const D=gen(seed),c=D.map(x=>x.c),rsi=rsiOf(c),e12=ema(c,12),e26=ema(c,26),macd=c.map((_,i)=>e12[i]-e26[i]),sig=ema(macd,9);return{D,c,rsi,macd,sig,T:dates(D.length)}}
+const M=build(SEED),{D,rsi,macd,sig,T}=M,L=D.length-1;
+const macdBuy=i=>macd[i]>sig[i]&&macd[i]>macd[i-1];
+/* 처음 켜진 날만 모은다 (어제는 꺼져 있었고 오늘 켜짐) */
+function events(lo,hi,kinds){const ev=[];for(let i=80;i<=L;i++){
+  if(kinds.lo&&rsi[i]<=lo&&rsi[i-1]>lo)ev.push({i,k:'lo',name:`RSI ${lo} 이하`,val:`RSI ${rsi[i].toFixed(1)}`});
+  if(kinds.hi&&rsi[i]>=hi&&rsi[i-1]<hi)ev.push({i,k:'hi',name:`RSI ${hi} 이상`,val:`RSI ${rsi[i].toFixed(1)}`});
+  if(kinds.mb&&macdBuy(i)&&!macdBuy(i-1))ev.push({i,k:'mb',name:'MACD 매수',val:`MACD ${macd[i].toFixed(0)}`})}return ev}
+/* 일목: 삼역호전의 세 가지 */
+const hl=(i,n)=>{let h=-1e9,l=1e9;for(let j=i-n+1;j<=i;j++){h=Math.max(h,D[j].h);l=Math.min(l,D[j].l)}return(h+l)/2};
+const ichi=(()=>{const ten=hl(L,9),kij=hl(L,26),a=(hl(L-26,9)+hl(L-26,26))/2,b=hl(L-26,52);return[['전환선이 기준선보다 위',ten>kij],['종가가 구름 상단보다 위',D[L].c>Math.max(a,b)],['종가가 26일 전 고가보다 위',D[L].c>D[L-26].h]]})();
+
+const won=n=>n.toLocaleString('ko-KR')+'원',md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+const pct=(a,b)=>((a/b-1)*100),sgn=x=>(x>0?'+':'')+x.toFixed(1)+'%',cls=x=>x>0?'up':x<0?'down':'sub';
+const last=D[L],prev=D[L-1],chg=last.c-prev.c,chgP=pct(last.c,prev.c),ASOF=md(T[L])+' 장 마감 기준';
+
+/* ── 차트: 봉, 거래량, RSI, MACD. 지표선은 먹 계열, 켜진 날만 램프 색 ── */
+function chart(o){const n=Math.min(o.n,D.length),off=D.length-n,d=D.slice(off),W=o.w||880,R=58,PW=W-R,st=PW/n,bw=Math.max(.6,Math.min(9,st*.62)),X=i=>st*i+st/2;
+  const Hs={price:o.ph||250,vol:44,rsi:104,macd:88},lo=o.lo??30,hi=o.hi??70;let y=0,s='';
+  const ax=(yy,t)=>`<text x="${PW+8}" y="${yy+4}">${t}</text>`,lab=(top,t)=>`<text x="2" y="${top+12}" class="cl">${t}</text>`;
+  const line=(arr,Y,st2)=>`<polyline points="${arr.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" ${st2}/>`;
+  for(const p of o.panels){const h=Hs[p],top=y;
+    if(p=='price'){const mx=Math.max(...d.map(x=>x.h)),mn=Math.min(...d.map(x=>x.l)),Y=v=>top+8+(mx-v)/(mx-mn)*(h-34);
+      for(let g=0;g<3;g++){const v=mn+(mx-mn)*(g+.5)/3;s+=`<path d="M0 ${Y(v)}H${PW}" class="cg"/>`+ax(Y(v),(Math.round(v/100)*100).toLocaleString('ko-KR'))}
+      d.forEach((c,i)=>{const col=c.c>=c.o?'var(--up)':'var(--down)';s+=`<path d="M${X(i).toFixed(1)} ${Y(c.h).toFixed(1)}V${Y(c.l).toFixed(1)}" stroke="${col}" stroke-width="${bw<2?.7:1}"/>`;if(bw>=1.4)s+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Y(Math.max(c.o,c.c)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,Math.abs(Y(c.o)-Y(c.c))).toFixed(1)}" rx="${bw>4?1:0}" fill="${col}"/>`});
+      (o.ev||[]).filter(e=>e.i>=off).forEach(e=>s+=`<circle cx="${X(e.i-off).toFixed(1)}" cy="${top+h-8}" r="4.5" fill="var(--lamp)" stroke="#fff" stroke-width="1.5"><title>${md(T[e.i])} · ${e.name} 켜짐 (${e.val})</title></circle>`)}
+    if(p=='vol'){const mx=Math.max(...d.map(x=>x.v));d.forEach((c,i)=>{const bh=c.v/mx*(h-6);s+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(top+h-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="var(--vol)"/>`})}
+    if(p=='rsi'){const Y=v=>top+18+(90-Math.max(10,Math.min(90,v)))/80*(h-24),a=rsi.slice(off);s+=lab(top,'RSI 14');
+      for(const[v,t]of[[hi,hi],[lo,lo]])s+=`<path d="M0 ${Y(v)}H${PW}" stroke="var(--muted)" stroke-dasharray="3 4"/>`+ax(Y(v),t);
+      s+=line(a,Y,'stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"')}
+    if(p=='macd'){const a=macd.slice(off),b=sig.slice(off),mx=Math.max(...a.map(Math.abs),...b.map(Math.abs))||1,Y=v=>top+18+(mx-v)/(2*mx)*(h-24);s+=lab(top,'MACD 12·26·9');
+      s+=`<path d="M0 ${Y(0)}H${PW}" class="cg"/>`+ax(Y(0),'0');
+      a.forEach((v,i)=>{const hv=v-b[i];s+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Math.min(Y(hv),Y(0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5,Math.abs(Y(hv)-Y(0))).toFixed(1)}" fill="var(--vol)"/>`});
+      s+=line(a,Y,'stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"')+line(b,Y,'stroke="var(--ink2)" stroke-width="1.4" stroke-dasharray="4 3"')}
+    y+=h+12}
+  if(!o.noaxis){const every=n>400?6:n>120?2:1;for(let i=1;i<n;i++){const a=T[off+i],b=T[off+i-1];if(a.getMonth()!=b.getMonth()&&a.getMonth()%every==0)s+=`<text x="${X(i).toFixed(1)}" y="${y+10}">${n>400?String(a.getFullYear()).slice(2)+'년 ':''}${a.getMonth()+1}월</text>`}y+=16}
+  return`<svg class="chart" viewBox="0 0 ${W} ${y}" role="img" aria-label="${o.label||'일봉 차트'}">${s}</svg>`}
+function spark(seed,up,w=64,h=26){const r=rng(seed);let y=h/2;const p=[];for(let i=0;i<16;i++){y+=(r()-.5)*7+(up?-.5:.5);y=Math.max(3,Math.min(h-3,y));p.push(`${(i*w/15).toFixed(1)},${y.toFixed(1)}`)}return`<svg width="${w}" height="${h}" aria-hidden="true"><polyline points="${p.join(' ')}" fill="none" stroke="var(--${up?'up':'down'})" stroke-width="1.8" stroke-linejoin="round"/></svg>`}
+
+/* ── 가상의 종목 ── */
+const ST=[['가상전자','900010','코스피',last.c,chgP,18.2],['가상바이오','900020','코스닥',31450,5.8,12.9],['예시반도체','900030','코스피',84200,3.1,9.4],['가상에너지','900040','코스피',118500,-0.9,3.1],['예시모터스','900050','코스피',22850,1.4,7.7],['가상화학','900060','코스피',57300,-3.6,5.2],['예시통신','900070','코스피',39900,0.3,2.4],['가상금융','900080','코스피',14250,-1.2,11.6],['예시조선','900090','코스피',67800,7.2,6.8],['가상게임','900100','코스닥',9840,-5.1,4.3]]
+  .map(([n,code,mk,p,c,v],i)=>({n,code,mk,p,c,v,i}));
+const stockRow=(s,rank)=>`<tr class="go" data-go="stock">${rank!=null?`<td class="rank">${rank+1}</td>`:''}<td><div style="display:flex;gap:12px;align-items:center"><span class="logo">${s.n.slice(2,3)}</span><span class="nm"><b>${s.n}</b><small>${s.code} · ${s.mk}</small></span></div></td>`;
+
+/* ── 부품 ── */
+const TG={now:'지금 데이터로 됨',srv:'서버 작업 필요',plan:'기획 결정 필요',new:'새 콘텐츠'};
+const tg=(...k)=>k.map(x=>`<span class="tg">${TG[x]||x}</span>`).join('');
+const memo=(...li)=>`<div class="memo"><b>이 화면 메모</b><ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+const mark=`<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 8l6 5 4-3 5 9" fill="none" stroke="#191d1b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 19l7-9" stroke="#c9d0cd" stroke-width="2.6" stroke-linecap="round"/><circle cx="18" cy="19" r="3.6" fill="#c77800"/></svg>`;
+const mag=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zm5-2l4 4"/></svg>`;
+const NAV=[['home','홈'],['watch','관심'],['methods','매매법'],['terms','지표 사전']];
+const site=(cur,inner,logged)=>`<header class="site"><div class="wrap"><button class="brand" data-go="intro">${mark}signal</button><nav>${NAV.map(([k,t])=>`<button data-go="${k}" class="${k==cur?'on':''}">${t}</button>`).join('')}</nav><div class="hsearch">${mag}종목 이름이나 코드</div><button class="txt">${logged?'내 정보':'로그인'}</button></div></header><main><div class="wrap">${inner}</div></main><footer><div class="wrap"><p>지표와 알림은 과거와 현재의 값이며 앞날을 보장하지 않습니다. signal은 종목을 권하지 않고 주문을 내지 않습니다.</p><span>개인정보 처리방침</span><span>오픈소스 라이선스</span><span>시세: 하루 한 번, 끝난 거래일의 일봉</span></div></footer>`;
+const disclaim=`<p class="note">지표와 알림은 과거와 현재의 값이며 앞날을 보장하지 않습니다.</p>`;
+
+/* ── 상태 ── */
+const S={scr:(location.hash||'#intro').slice(1),sort:'v',per:60,show:{lo:1,hi:1,mb:0},lo:30,hi:70,on:{lo:1,hi:1,mb:1,ms:0,ic:1}};
+const PER=[[60,'3개월'],[250,'1년'],[1250,'5년']];
+
+/* ── 화면 ── */
+const V={};
+V.intro=()=>{const ev=events(30,70,{lo:1});return site('',`
+<section class="grid g2" style="align-items:center;gap:48px">
+  <div><h1>내가 정한 조건에 닿은 날, 알려 드립니다</h1>
+    <p class="sub" style="font-size:17px;margin:18px 0 28px;max-width:44ch">매매법의 조건과 수치는 내가 고릅니다. signal은 매일 내 종목의 일봉을 확인하고, 조건이 켜진 사실만 전합니다. 주문은 내지 않습니다.</p>
+    <button class="btn" data-go="methods">매매법 고르기</button> <button class="txt" data-go="home" style="margin-left:8px">로그인 없이 둘러보기 ›</button></div>
+  <div class="card"><div class="push"><span class="dot" style="margin-top:6px"></span><div><b>가상전자 · 후지모토 · RSI 30 이하 켜짐</b><span class="cap">RSI ${rsi[L].toFixed(1)} · ${ASOF}</span></div></div>
+    <div style="margin-top:14px">${chart({n:60,w:560,panels:['price'],ph:200,ev,label:'가상전자 3개월 일봉과 조건이 켜진 날'})}</div>
+    <p class="cap">알림과 차트의 예시입니다. 종목과 시세는 가상의 값입니다.</p></div>
+</section>
+<section><h2>하는 일과 하지 않는 일 ${tg('new')}</h2>
+  <div class="grid g2" style="margin-top:20px">
+    <div class="card"><h3>합니다</h3><ul class="plain"><li><b>보여 줍니다</b><span class="sub">차트에 매매법의 지표와, 과거에 조건이 켜진 날을 표시합니다.</span></li><li><b>알립니다</b><span class="sub">내가 고른 조건이 처음 켜진 날 한 번 알립니다.</span></li></ul></div>
+    <div class="card"><h3>하지 않습니다</h3><ul class="plain"><li><b>주문</b><span class="sub">사고파는 일은 쓰던 증권사 앱에서 직접 합니다.</span></li><li><b>종목 권유</b><span class="sub">어떤 종목을 사라고 먼저 말하지 않습니다.</span></li><li><b>수익 약속</b><span class="sub">조건이 켜졌다는 사실은 앞날을 보장하지 않습니다.</span></li></ul></div>
+  </div></section>
+<section><h2>쓰는 순서 ${tg('new')}</h2>
+  <div class="grid g4 steps" style="margin-top:24px">
+    <div><b>매매법 고르기</b><span class="sub">알려진 매매법의 조건과 기본 수치를 봅니다.</span></div>
+    <div><b>내 수치 넣기</b><span class="sub">바꾸고 싶은 수치만 바꾸고, 알림 받을 조건을 켭니다.</span></div>
+    <div><b>종목 담기</b><span class="sub">담은 종목은 다음 날부터 내 수치로 확인합니다.</span></div>
+    <div><b>알림 받기</b><span class="sub">조건이 켜진 날 종목, 매매법, 조건 이름과 값이 옵니다.</span></div>
+  </div></section>
+<section class="grid g2">
+  <div><h2>언제, 무엇으로 확인하나 ${tg('new')}</h2>
+    <div class="kv" style="grid-template-columns:1fr;margin-top:16px"><div><span>확인하는 때</span><b>매일 아침 7시 10분 (한국 시각)</b></div><div><span>쓰는 시세</span><b>마지막으로 끝난 거래일의 일봉</b></div><div><span>시장</span><b>한국, 미국</b></div><div><span>알림을 보내는 날</span><b>조건이 처음 켜진 날 한 번</b></div><div><span>지금 쓸 수 있는 매매법</span><b>후지모토 시게루 (RSI · MACD · 일목)</b></div></div>
+    <p class="note">장중 시세로 확인하지 않습니다. 오늘 오후에 켜진 조건은 내일 아침에 알립니다.</p></div>
+  <div><h2>자주 묻는 것 ${tg('new')}</h2><div style="margin-top:8px">
+    <details open><summary>종목을 추천해 주나요</summary><p>아니요. 종목, 매매법, 수치를 모두 직접 고릅니다. signal은 그 조건이 켜졌는지만 확인합니다.</p></details>
+    <details><summary>실시간으로 알려 주나요</summary><p>아니요. 끝난 거래일의 일봉을 하루에 한 번 확인합니다.</p></details>
+    <details><summary>조건이 켜져 있는 동안 매일 알림이 오나요</summary><p>아니요. 꺼져 있다가 처음 켜진 날에만 한 번 보냅니다. 관심 화면에서는 "켜져 있음"으로 계속 보입니다.</p></details>
+    <details><summary>로그인하지 않으면 무엇을 할 수 있나요</summary><p>종목 검색, 차트, 매매법의 조건과 기본 수치를 볼 수 있습니다. 종목 담기, 내 수치 저장, 알림은 로그인한 뒤에 씁니다.</p></details>
+    <details><summary>내 정보는 어떻게 다루나요</summary><p>저장한 수치와 담은 종목은 내 정보 화면에서 모두 열람할 수 있고, 정정·처리정지·탈퇴를 직접 할 수 있습니다. 탈퇴하면 지웁니다.</p></details>
+  </div></div>
+</section>
+${memo('지금 웹의 첫 화면은 로그인뿐이다. 이 시안은 로그인 전에 무엇을 하는 서비스인지 먼저 읽게 한다.','문구는 README·plan 2번·10번에서 가져왔다. 새로 지어낸 약속은 없다.','"한국, 미국"과 "7시 10분"은 서버의 지금 동작이다. 공개 전에 바뀌면 같이 고친다.','화면의 주 버튼은 [매매법 고르기] 하나다 (ui-concept 원칙 5).')}`)};
+
+V.home=()=>{const key={v:s=>-s.v,u:s=>-s.c,d:s=>s.c}[S.sort],rows=[...ST].sort((a,b)=>key(a)-key(b));return site('home',`
+<div class="grid side">
+<div>
+  <section><div class="hsearch" style="width:auto;margin:0;padding:16px 18px;font-size:16px;border-radius:16px">${mag}종목 이름이나 코드로 찾기</div></section>
+  <section style="margin-top:36px"><h3>최근 본 종목 ${tg('now')}</h3>
+    <div class="grid g4" style="gap:12px">${ST.slice(0,4).map(s=>`<button class="card" data-go="stock" style="text-align:left;margin:0;padding:16px"><b style="display:block">${s.n}</b><span class="cap">${won(s.p)}</span><div style="margin:8px 0 4px">${spark(s.i+3,s.c>0,120,36)}</div><b class="${cls(s.c)}" style="font-size:14px">${sgn(s.c)}</b></button>`).join('')}</div>
+    <p class="note">이 브라우저에만 저장합니다. 서버로 보내지 않습니다.</p></section>
+  <section style="margin-top:40px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:8px"><h3 style="margin:0">시장 순위 ${tg('srv')}</h3>
+    <div class="seg">${[['v','거래량'],['u','많이 오른'],['d','많이 내린']].map(([k,t])=>`<button data-set="sort:${k}" class="${S.sort==k?'on':''}">${t}</button>`).join('')}</div></div>
+    <table><thead><tr><th></th><th>종목</th><th class="hide-s"></th><th class="r">종가</th><th class="r">등락률</th><th class="r hide-s">거래량</th></tr></thead><tbody>
+    ${rows.map((s,i)=>stockRow(s,i)+`<td class="hide-s">${spark(s.i+3,s.c>0)}</td><td class="r"><b>${won(s.p)}</b></td><td class="r ${cls(s.c)}" style="font-weight:600">${sgn(s.c)}</td><td class="r sub hide-s">${s.v.toFixed(1)}백만 주</td></tr>`).join('')}</tbody></table>
+    <p class="note">${ASOF}. 순위는 시세에서 나온 사실이며, signal의 판정과 관계없습니다.</p></section>
+</div>
+<aside>
+  <div class="card"><h3>오늘의 확인 ${tg('now','new')}</h3><div class="kv" style="grid-template-columns:1fr"><div><span>기준일</span><b>${md(T[L])} (한국)</b></div><div><span>확인을 마친 시각</span><b>오전 7시 12분</b></div><div><span>다음 확인</span><b>내일 오전 7시 10분</b></div></div></div>
+  <div class="card"><h3>매매법 ${tg('now')}</h3><b>후지모토 시게루</b><p class="sub" style="font-size:14px">RSI, MACD, 일목균형표 세 지표를 차례로 확인하는 방법</p><span class="pill">매수 조건 3</span><span class="pill">매도 조건 2</span><span class="pill">일봉</span><div style="margin-top:16px"><button class="btn sec wide" data-go="methods">조건과 기본 수치 보기</button></div></div>
+  <div class="card"><h3>지표 사전 ${tg('new','plan')}</h3><ul class="plain" style="font-size:14px"><li><b style="flex:none;width:52px">RSI</b><span class="sub">최근 오른 폭과 내린 폭을 비교한 0~100의 값</span></li><li><b style="flex:none;width:52px">MACD</b><span class="sub">짧은 평균과 긴 평균의 차이</span></li><li><b style="flex:none;width:52px">일목</b><span class="sub">기간별 최고가·최저가의 중간값으로 그린 다섯 선</span></li></ul><button class="txt" data-go="terms" style="padding:8px 0 0">전체 보기 ›</button></div>
+  <div class="card" style="background:none;border:1px dashed var(--muted)"><h3>오늘 조건이 많이 켜진 종목 ${tg('plan')}</h3><p class="cap">자리만 잡아 둔다. 법 검토 전에는 끈 채로 연다 (ADR-0005). 꺼져 있을 때는 칸 자체를 그리지 않는다.</p></div>
+</aside></div>
+${memo('앱 홈과 같은 순서(검색 → 최근 본 종목 → 시장 순위)를 넓은 화면에 맞춰 두 단으로 나눴다.','<b>오늘의 확인</b> 칸: 기준일·다음 확인 시각은 서버 <code>GET /</code>가 이미 준다. 마친 시각은 <code>check_runs</code>에 있고 응답에 더하면 된다.','<b>시장 순위</b>: 토스에는 순위 API가 없다. 공개용 시세로 바꿀 때 같이 붙인다 (ADR-0031 2단계). 그 전에는 칸을 두지 않는다.','이 화면에는 주 버튼(초록)이 없다. 둘러보는 화면이라 누를 곳은 모두 줄과 보조 버튼이다.')}`)};
+
+V.stock=()=>{const ev=events(30,70,S.show),r=rsi[L],lit=r<=30&&rsi[L-1]>30,mb=macdBuy(L),ic=ichi.every(x=>x[1]),yr=D.slice(-250);
+  const chips=[['lo','RSI 30 이하'],['hi','RSI 70 이상'],['mb','MACD 매수']];
+  return site('home',`
+<button class="txt" data-go="home" style="padding:0 0 12px">‹ 홈</button>
+<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
+  <div><div class="sub" style="font-weight:600">가상전자 <span class="cap">900010 · 코스피</span></div><div class="price">${won(last.c)}</div><div class="${cls(chg)}" style="font-weight:600">${chg>0?'+':''}${won(chg)} (${Math.abs(chgP).toFixed(1)}%) <span class="cap" style="font-weight:400">${ASOF}</span></div></div>
+  <div style="display:flex;gap:8px"><button class="btn sec">☆ 담기</button><button class="btn">이 종목 알림 받기</button></div>
+</div>
+<div class="grid side" style="margin-top:28px">
+<div>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+    <div class="per">${PER.map(([n,t])=>`<button data-set="per:${n}" class="${S.per==n?'on':''}">${t}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="cap">켜진 날 표시</span>${chips.map(([k,t])=>`<button class="chip ${S.show[k]?'on':''}" data-tog="show.${k}"><span class="dot"></span>${t}</button>`).join('')}</div></div>
+  ${chart({n:S.per,panels:['price','vol','rsi','macd'],ev,label:'가상전자 일봉, 거래량, RSI, MACD'})}
+  ${disclaim}
+  <section style="margin-top:40px"><h3>과거에 켜진 날 ${tg('srv','new')}</h3>
+    <table><thead><tr><th>날짜</th><th>조건</th><th class="r">그날의 값</th><th class="r">그날 종가</th></tr></thead><tbody>
+    ${ev.slice().reverse().slice(0,8).map(e=>`<tr class="${e.i==L?'lit':''}"><td>${T[e.i].getFullYear()}년 ${md(T[e.i])}</td><td><span class="state ${e.i==L?'today':''}"><span class="dot"></span>${e.name} 켜짐</span></td><td class="r">${e.val}</td><td class="r">${won(D[e.i].c)}</td></tr>`).join('')||'<tr><td colspan="4" class="sub">표시할 조건을 위에서 고르세요.</td></tr>'}</tbody></table>
+    <p class="note">꺼져 있다가 처음 켜진 날만 적습니다. 기본 수치로 계산한 값입니다.</p></section>
+</div>
+<aside>
+  <h3>후지모토 조건 ${tg('srv')}</h3>
+  <div class="cond ${lit?'lit':''}"><span class="dot ${r<=30?'':'off'}"></span><div class="n"><b>RSI ${r.toFixed(1)}</b><small>30 이하일 때 켜짐</small><div class="gauge" title="0에서 100 사이의 지금 값"><i style="left:30%"></i><i style="left:70%"></i><u style="left:${r}%"></u></div></div><em>${lit?'오늘 켜짐':r<=30?'켜져 있음':'꺼짐'}</em></div>
+  <div class="cond"><span class="dot ${mb?'ring':'off'}"></span><div class="n"><b>MACD ${macd[L].toFixed(0)}</b><small>시그널(${sig[L].toFixed(0)}) 위에서 오를 때 켜짐</small></div><em>${mb?'켜져 있음':'꺼짐'}</em></div>
+  <div class="cond" style="align-items:flex-start"><span class="dot ${ic?'ring':'off'}" style="margin-top:6px"></span><div class="n"><b>일목 삼역호전</b><small>아래 세 가지가 함께 맞을 때 켜짐</small><ul class="plain" style="font-size:13px;margin-top:6px">${ichi.map(([t,ok])=>`<li style="padding:6px 0;justify-content:space-between"><span>${t}</span><b style="font-weight:600;color:var(--${ok?'ink':'ink2'})">${ok?'맞음':'아님'}</b></li>`).join('')}</ul></div><em>${ic?'켜져 있음':'꺼짐'}</em></div>
+  <button class="txt" data-go="settings" style="padding:6px 0 0">내 수치로 바꾸기 ›</button>
+  <h3 style="margin-top:32px">숫자 ${tg('now','new')}</h3>
+  <div class="kv" style="grid-template-columns:1fr"><div><span>시가</span><b>${won(last.o)}</b></div><div><span>고가</span><b>${won(last.h)}</b></div><div><span>저가</span><b>${won(last.l)}</b></div><div><span>거래량</span><b>${last.v.toLocaleString('ko-KR')}주</b></div><div><span>1년 최고</span><b>${won(Math.max(...yr.map(x=>x.h)))}</b></div><div><span>1년 최저</span><b>${won(Math.min(...yr.map(x=>x.l)))}</b></div></div>
+</aside></div>
+${memo('넓은 화면이라 가격 차트 아래에 RSI·MACD 칸을 같이 편다. 앱은 가격 차트만 보인다.','<b>기준까지의 거리</b>: RSI 옆 막대에 지금 값(점)과 기준(세로선 30·70)을 같이 둔다. 얼마나 가까운지 숫자를 읽지 않고 안다.','<b>과거에 켜진 날</b> 표: 날짜·조건·그날 값·종가만 적는다. 그 뒤 수익률은 넣지 않는다. 넣으면 채점이 되고, 채점은 미뤄 둔 기능이다 (plan 7번).','<b>숫자</b> 칸은 저장한 일봉으로 계산한다. 시가총액·PER 같은 재무 값은 출처가 없어 넣지 않았다.','지표와 켜진 날은 차트 API에 <code>method</code>를 붙이는 일이 먼저다 (README "아직"). 주 버튼은 [이 종목 알림 받기] 하나.')}`,0)};
+
+V.watch=()=>{const r=rsi[L],rows=[[ST[0],'today',`RSI 30 이하 · 오늘 켜짐`,`RSI ${r.toFixed(1)}`],[ST[2],'on','RSI 70 이상 · 켜져 있음','RSI 73.4'],[ST[1],'none','켜진 조건 없음','RSI 58.1'],[ST[3],'none','켜진 조건 없음','RSI 44.6'],[ST[8],'wait','일봉을 받는 중입니다','—']];
+  const litDec=new Set(events(30,70,{lo:1,hi:1}).filter(e=>T[e.i].getFullYear()==2026&&T[e.i].getMonth()==11).map(e=>T[e.i].getDate()));[9,17].forEach(x=>litDec.add(x));
+  const cal=[...'일월화수목금토'].map(x=>`<span class="hd">${x}</span>`).join('')+'<span></span>'.repeat(2)+Array.from({length:31},(_,i)=>`<span class="${litDec.has(i+1)?'on':''} ${i+1==28?'td':''}">${i+1}</span>`).join('');
+  const log=[...events(30,70,{lo:1,hi:1}).filter(e=>e.i>L-62).map(e=>[T[e.i],'가상전자',e.name+' 켜짐',e.val]),[new Date(2026,11,17),'예시반도체','RSI 70 이상 켜짐','RSI 71.2'],[new Date(2026,11,9),'가상에너지','MACD 매수 켜짐','MACD 212']].sort((a,b)=>b[0]-a[0]).map(l=>[md(l[0]),...l.slice(1)]);
+  return site('watch',`
+<h2>관심</h2>
+<div class="cond lit" style="margin:16px 0 28px;padding:18px 20px"><span class="dot"></span><div class="n"><b>오늘 1개 종목에서 조건이 켜졌습니다</b><small>가상전자 · 후지모토 · RSI 30 이하 (RSI ${r.toFixed(1)})</small></div><em>${ASOF}</em></div>
+<div class="grid side">
+<div><h3>담은 종목 ${tg('srv')}</h3>
+  <table><thead><tr><th>종목</th><th>오늘 상태</th><th class="r hide-s">지금 값</th><th class="r">종가</th><th class="r">등락률</th></tr></thead><tbody>
+  ${rows.map(([s,k,t,v])=>`${stockRow(s).replace('class="go"',`class="go ${k=='today'?'lit':''}"`)}<td><span class="state ${k=='today'?'today':k=='on'?'':'none'}">${k=='today'?'<span class="dot"></span>':k=='on'?'<span class="dot ring"></span>':''}${t}</span><span class="cap">후지모토</span></td><td class="r sub hide-s">${v}</td><td class="r"><b>${won(s.p)}</b></td><td class="r ${cls(s.c)}" style="font-weight:600">${sgn(s.c)}</td></tr>`).join('')}</tbody></table>
+  ${disclaim}
+  <section style="margin-top:40px"><h3>받은 알림 ${tg('srv','new')}</h3>
+    <table><thead><tr><th>날짜</th><th>종목</th><th>조건</th><th class="r">그날의 값</th></tr></thead><tbody>${log.map(l=>`<tr class="go" data-go="stock"><td>${l[0]}</td><td><b style="font-weight:600">${l[1]}</b></td><td>${l[2]}</td><td class="r">${l[3]}</td></tr>`).join('')}</tbody></table>
+    <p class="note">최근 90일 동안 보낸 알림입니다. 줄을 누르면 그 종목의 차트로 갑니다.</p></section>
+</div>
+<aside>
+  <div class="card"><h3>12월에 켜진 날 ${tg('srv','new')}</h3><div class="cal">${cal}</div><p class="cap" style="margin-top:10px">점은 담은 종목 중 하나라도 조건이 처음 켜진 날입니다.</p></div>
+  <div class="card"><h3>알림 받는 곳 ${tg('srv')}</h3><div class="set" style="padding:8px 0"><div class="h"><b>휴대폰 푸시</b><div class="sw on"></div></div><p class="cap">앱에 로그인한 기기 1대</p></div><div class="set" style="padding:8px 0;border:0"><div class="h"><b>모든 알림</b><div class="sw on"></div></div><p class="cap">끄면 알림만 멈춥니다. 확인은 계속하고 이 화면에는 보입니다.</p></div></div>
+</aside></div>
+${memo('앱의 관심 탭을 표로 넓혔다. 오늘 상태 다섯 가지(오늘 켜짐·켜져 있음·없음·계산 못 함·준비 중)는 ui-concept 7-1 그대로다.','<b>받은 알림</b>: <code>alerts</code> 테이블에 이미 쌓인다. 회원별로 읽는 API만 있으면 된다.','<b>달력</b>: 같은 <code>alerts</code>를 날짜로 묶는다. 며칠 빼먹어도 놓친 날을 한 번에 본다는, 이 서비스를 만든 이유와 맞닿은 칸이다.','로그인 전에는 이 화면 대신 앱의 빈 화면과 같은 안내 하나와 [로그인하고 시작하기]만 보인다.','이 화면에는 주 버튼이 없다.')}`,1)};
+
+const SOON=[['돌파','래리 윌리엄스 · 변동성 돌파','리처드 데니스 · 터틀','리처드 돈치안 · 4주 규칙'],['차트 지표','존 볼린저 · 볼린저 밴드','웰스 와일더 · RSI, ADX','조지프 그랜빌 · OBV','제럴드 아펠 · MACD'],['가격 구조','제시 리버모어 · 피벗','찰스 다우 · 다우 이론'],['파동','톰 드마크 · TD 시퀀셜'],['추세','빅터 스페란데오 · 2B, 추세선']];
+V.methods=()=>site('methods',`
+<h2>매매법</h2><p class="sub" style="margin-top:6px;max-width:60ch">알려진 매매법의 조건을 그대로 옮겼습니다. 수치는 바꿀 수 있고, 알림 받을 조건도 고를 수 있습니다.</p>
+<div class="grid side" style="margin-top:28px">
+<div>
+  <div class="card" style="padding:24px"><div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start"><div><h3 style="font-size:22px;margin-bottom:4px">후지모토 시게루 ${tg('now')}</h3><p class="sub">RSI, MACD, 일목균형표 세 지표를 차례로 확인하는 방법</p><span class="pill">매수 조건 3</span><span class="pill">매도 조건 2</span><span class="pill">일봉</span><span class="pill">일봉 78개부터 계산</span></div><button class="btn" data-go="settings">내 수치 정하기</button></div></div>
+  <section style="margin-top:32px"><h3>조건과 기본 수치 ${tg('now')}</h3>
+    <table><thead><tr><th>지표</th><th>매수 쪽 조건</th><th>매도 쪽 조건</th><th class="hide-s">기본 기간</th></tr></thead><tbody>
+    <tr><td><b>RSI</b></td><td>30 이하</td><td>70 이상</td><td class="sub hide-s">14일</td></tr>
+    <tr><td><b>MACD</b></td><td>선이 시그널 위이고, 어제 선보다 높음</td><td>선이 어제보다 낮고, 시그널이 선 위</td><td class="sub hide-s">12 · 26 · 9일</td></tr>
+    <tr><td><b>일목</b></td><td>삼역호전</td><td class="sub">없음</td><td class="sub hide-s">9 · 26 · 52일</td></tr></tbody></table>
+    <p class="note">삼역호전은 같은 봉에서 세 가지가 함께 맞는 경우입니다. 전환선이 기준선보다 위, 종가가 구름 상단보다 위, 오늘 종가가 26일 전 고가보다 위. <button class="txt" data-go="terms" style="padding:0;font-size:13px">지표 사전에서 보기 ›</button></p></section>
+  <section style="margin-top:40px"><h3>예시 종목으로 보기 ${tg('srv','new')}</h3>
+    ${chart({n:120,panels:['price','rsi'],ph:170,ev:events(30,70,{lo:1,hi:1}),label:'가상전자 6개월 일봉과 RSI'})}
+    <p class="note">가상전자의 최근 6개월입니다. 점은 기본 수치로 RSI 조건이 처음 켜진 날입니다. ${disclaim.replace(/<\/?p[^>]*>/g,'')}</p></section>
+</div>
+<aside>
+  <div class="card"><h3>내 기준 ${tg('now')}</h3><ul class="plain"><li style="justify-content:space-between"><span><b>계좌 크기</b><br><span class="cap">살 수량을 계산할 때만 씁니다</span></span><span class="sub">입력 안 함 ›</span></li><li style="justify-content:space-between"><span><b>거래 한 번의 위험</b><br><span class="cap">계좌에서 잃어도 되는 비율</span></span><b>1% ›</b></li></ul></div>
+  <div class="card"><h3>준비 중인 매매법 ${tg('plan','new')}</h3><p class="cap" style="margin-bottom:8px">공개된 책과 글에서 조건을 확인한 것들입니다. 계산을 넣는 대로 위 목록으로 옮깁니다.</p>
+    ${SOON.map(([g,...xs])=>`<div style="padding:10px 0;border-top:1px solid #e3e7e5"><b style="font-size:13px;color:var(--ink2)">${g}</b>${xs.map(x=>`<div style="font-size:14px">${x}</div>`).join('')}</div>`).join('')}</div>
+  <div class="card"><h3>직접 만들기 ${tg('plan')}</h3><p class="sub" style="font-size:14px">지표를 고르고 "그리고 · 또는 · 아니면"으로 엮어 내 조건을 씁니다. 설계만 있습니다 (ADR-0029).</p></div>
+</aside></div>
+${memo('매매법이 하나뿐이라 목록 대신 그 하나를 펼쳐 보인다. 조건 표는 server/README의 표 그대로다.','<b>준비 중인 매매법</b>: plan 5번은 "계산이 있는 사람만 보인다"로 정해 두었다. 이름만 먼저 보이는 것은 그 결정을 바꾸는 일이라 정해야 한다. 조사 문서에서 바로 계산할 수 있다고 본(A 등급) 것만 골랐다.','<b>예시 종목으로 보기</b>: 조건을 글로만 읽지 않고 차트 위에서 본다. 예시 종목을 무엇으로 할지(가상 데이터 / 지수)는 정해야 한다. 실제 종목을 고르면 권유로 읽힐 수 있다.','주 버튼은 [내 수치 정하기] 하나.')}`,0);
+
+V.settings=()=>{const kinds={lo:S.on.lo,hi:S.on.hi},ev=events(S.lo,S.hi,kinds).filter(e=>e.i>L-250),cnt=k=>ev.filter(e=>e.k==k).length,lastEv=ev[ev.length-1];
+  const row=(k,t,body)=>`<div class="set"><div class="h"><b>${t}</b><button class="sw ${S.on[k]?'on':''}" data-tog="on.${k}" role="switch" aria-checked="${!!S.on[k]}" aria-label="${t} 알림"></button></div><div class="sent">${body}</div></div>`;
+  const stp=k=>`<span class="step"><button data-step="${k}:-1" aria-label="1 내리기">−</button><span>${S[k]}</span><button data-step="${k}:1" aria-label="1 올리기">+</button></span>`;
+  return site('methods',`
+<button class="txt" data-go="methods" style="padding:0 0 12px">‹ 매매법</button>
+<div class="grid g2" style="gap:56px;align-items:start">
+<div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><h2>어떤 때 알려 드릴까요?</h2><div class="sub">후지모토 시게루</div></div><button class="txt" data-reset>기본값으로</button></div>
+  ${row('lo','RSI가 낮을 때',`RSI가 ${stp('lo')} 이하로 내려오면`)}
+  ${row('hi','RSI가 높을 때',`RSI가 ${stp('hi')} 이상으로 오르면`)}
+  ${row('mb','MACD 매수','선이 시그널보다 위에서 오르면')}
+  ${row('ms','MACD 매도','선이 시그널보다 아래에서 내리면')}
+  ${row('ic','일목 삼역호전','전환선, 구름, 26일 전 고가 세 가지가 함께 맞으면')}
+  <div class="set" style="border:0"><div class="h"><b>계산 기준</b><span class="sub">RSI 14일 외 6개 ›</span></div></div>
+  <button class="btn wide" style="margin-top:8px">저장하기</button>
+  <p class="note">수치는 매매법마다 하나이고, 담은 모든 종목에 똑같이 씁니다. 저장하면 다음 확인부터 적용합니다.</p>
+</div>
+<div class="card" style="position:sticky;top:60px"><h3>이 수치로 지난 1년을 보면 ${tg('srv','new')}</h3>
+  <p class="sub" style="font-size:14px;margin-bottom:12px">가상전자 · 250거래일</p>
+  ${chart({n:250,w:560,panels:['price','rsi'],ph:190,lo:S.lo,hi:S.hi,ev,label:'가상전자 1년 일봉과 RSI, 내 수치로 켜진 날'})}
+  <div class="kv" style="margin-top:8px"><div><span>RSI ${S.lo} 이하</span><b>${S.on.lo?cnt('lo')+'번 켜짐':'알림 꺼짐'}</b></div><div><span>RSI ${S.hi} 이상</span><b>${S.on.hi?cnt('hi')+'번 켜짐':'알림 꺼짐'}</b></div></div>
+  <p class="cap" style="margin-top:8px">${lastEv?`가장 최근에 켜진 날은 ${md(T[lastEv.i])}입니다. `:''}알림이 이만큼 왔을 것이라는 뜻이며, 앞으로도 그렇다는 뜻은 아닙니다.</p></div>
+</div>
+${memo('왼쪽은 앱의 내 수치 화면과 같다 (문장 속 숫자, 조건마다 켜고 끄기). 이 시안에서 −, +와 스위치를 누르면 오른쪽이 바로 바뀐다.','<b>오른쪽 미리 보기</b>가 웹에서 더한 콘텐츠다. 수치를 바꾸면 알림이 얼마나 자주 올지를 저장하기 전에 본다. "몇 번 켜졌나"만 세고 수익률은 계산하지 않는다 (채점이 아니다).','미리 보기 종목은 담은 종목 중 하나를 고르게 한다. 담은 종목이 없으면 이 칸을 그리지 않는다.','계산을 서버에서 할지(저장 전 수치를 받아 판정) 브라우저에서 할지 정해야 한다. 판정 코드가 두 벌이 되지 않으려면 서버 쪽이 맞다.','주 버튼은 [저장하기] 하나.')}`,1)};
+
+V.terms=()=>site('terms',`
+<h2>지표 사전 ${tg('new','plan')}</h2><p class="sub" style="margin-top:6px;max-width:60ch">signal이 계산하는 값이 무엇인지 적었습니다. 언제 사고팔지는 적지 않습니다.</p>
+<div class="grid" style="grid-template-columns:160px minmax(0,1fr);margin-top:20px;align-items:start">
+<div class="toc"><button>RSI</button><button>MACD</button><button>일목균형표</button><button>signal의 말</button></div>
+<div>
+  <div class="term"><h3 style="font-size:22px">RSI</h3><p>최근 14일 동안 오른 폭의 평균과 내린 폭의 평균을 비교해 0에서 100 사이로 나타낸 값입니다. 오른 날이 많고 폭이 클수록 100에, 내린 날이 많고 폭이 클수록 0에 가까워집니다.</p>
+    <dl><dt>기본 기간</dt><dd>14일</dd><dt>후지모토 조건</dt><dd>30 이하 (매수 쪽), 70 이상 (매도 쪽)</dd><dt>만든 사람</dt><dd>웰스 와일더, 1978년</dd></dl>
+    <div style="margin-top:16px;max-width:640px">${chart({n:120,panels:['rsi'],label:'가상전자 6개월 RSI'})}</div><p class="cap">가상전자의 최근 6개월 RSI. 점선은 30과 70입니다.</p></div>
+  <div class="term"><h3 style="font-size:22px">MACD</h3><p>종가의 12일 지수이동평균에서 26일 지수이동평균을 뺀 값입니다. 이 값을 다시 9일 지수이동평균한 선을 시그널이라고 합니다. 짧은 평균이 긴 평균보다 위에 있으면 0보다 큽니다.</p>
+    <dl><dt>기본 기간</dt><dd>12 · 26 · 9일</dd><dt>후지모토 조건</dt><dd>선이 시그널 위이고 어제보다 높음 (매수 쪽), 선이 어제보다 낮고 시그널이 선 위 (매도 쪽)</dd><dt>만든 사람</dt><dd>제럴드 아펠, 1970년대</dd></dl>
+    <div style="margin-top:16px;max-width:640px">${chart({n:120,panels:['macd'],label:'가상전자 6개월 MACD'})}</div><p class="cap">실선이 MACD, 점선이 시그널, 막대는 둘의 차이입니다.</p></div>
+  <div class="term"><h3 style="font-size:22px">일목균형표</h3><p>기간마다 최고가와 최저가의 중간값을 구해 그린 다섯 개의 선입니다.</p>
+    <dl><dt>전환선</dt><dd>최근 9일의 (최고가 + 최저가) ÷ 2</dd><dt>기준선</dt><dd>최근 26일의 (최고가 + 최저가) ÷ 2</dd><dt>선행스팬 1</dt><dd>(전환선 + 기준선) ÷ 2를 26일 앞에 그린 선</dd><dt>선행스팬 2</dt><dd>최근 52일의 (최고가 + 최저가) ÷ 2를 26일 앞에 그린 선</dd><dt>구름</dt><dd>두 선행스팬 사이. 오늘 자리의 구름은 26일 전에 계산한 값입니다</dd><dt>후지모토 조건</dt><dd>삼역호전 — 전환선이 기준선보다 위, 종가가 구름 상단보다 위, 종가가 26일 전 고가보다 위가 같은 날 함께 맞음</dd><dt>만든 사람</dt><dd>호소다 고이치, 1969년 책으로 펴냄</dd></dl></div>
+  <div class="term"><h3 style="font-size:22px">signal의 말</h3>
+    <dl><dt>켜짐</dt><dd>조건이 맞는 상태. 좋다거나 나쁘다는 뜻이 아닙니다</dd><dt>오늘 켜짐</dt><dd>어제는 꺼져 있었고 기준일에 처음 켜짐. 알림은 이날 한 번 갑니다</dd><dt>켜져 있음</dt><dd>어제도 켜져 있었고 지금도 켜져 있음. 알림은 다시 가지 않습니다</dd><dt>기준일</dt><dd>확인에 쓴 마지막 거래일. 가격과 상태 옆에 늘 적습니다</dd><dt>일봉</dt><dd>하루의 시가, 고가, 저가, 종가, 거래량을 묶은 것</dd><dt>수정주가</dt><dd>액면분할이나 배당이 있을 때 과거 가격을 지금 기준으로 다시 맞춘 값. signal은 수정주가로 계산합니다</dd></dl></div>
+</div></div>
+${memo('plan 7번은 "매매법 설명 화면"을 미뤘다 ("가르친다"를 뺐다). 이 화면은 <b>무엇을 계산하는지만</b> 적고 왜 그 자리가 매수인지는 적지 않는다. 그래도 그 결정에 닿아 있어 정해야 한다.','웹에 글 콘텐츠가 생긴다. 검색으로 들어올 수 있고, 나중에 웹 광고 심사를 볼 때도 필요하다 (monetization-ads.md: "지금 웹은 콘텐츠가 거의 없다").','일목은 선이 다섯 개라 그림이 따로 필요하다. 이 시안에는 넣지 않았다.','"만든 사람" 연도는 싣기 전에 원전으로 다시 확인한다.')}`,0);
+
+/* ── 그리기와 누르기 ── */
+const SCR=[['intro','소개'],['home','홈'],['stock','종목 상세'],['watch','관심'],['methods','매매법'],['settings','내 수치'],['terms','지표 사전']];
+function draw(keep){if(!V[S.scr])S.scr='intro';const y=scrollY;
+  document.getElementById('tabs').innerHTML=SCR.map(([k,t])=>`<button data-go="${k}" class="${k==S.scr?'on':''}">${t}</button>`).join('');
+  document.getElementById('app').innerHTML=V[S.scr]();scrollTo(0,keep?y:0)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go],[data-set],[data-tog],[data-step],[data-reset]');if(!t)return;const d=t.dataset;
+  if(d.go){S.scr=d.go;history.replaceState(null,'','#'+d.go);return draw()}
+  if(d.set){const[k,v]=d.set.split(':');S[k]=isNaN(v)?v:+v}
+  if(d.tog){const[a,b]=d.tog.split('.');S[a][b]=S[a][b]?0:1}
+  if(d.step){const[k,v]=d.step.split(':');S[k]=Math.max(k=='lo'?10:55,Math.min(k=='lo'?45:90,S[k]+ +v))}
+  if('reset'in d){S.lo=30;S.hi=70;S.on={lo:1,hi:1,mb:1,ms:0,ic:1}}
+  draw(1)});
+document.getElementById('nt').onchange=e=>document.body.classList.toggle('nonote',!e.target.checked);
+if(typeof module=='undefined')draw();
+}</script></body></html>

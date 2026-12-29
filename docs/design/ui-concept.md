@@ -3,7 +3,7 @@
 - 상태: 2026-12-28 새로 씀 (첫 초안 2026-11-10)
 - 고른 이유: [ADR-0031](../adr/0031-light-ui-and-four-tabs.md) (지금 방향), [ADR-0014](../adr/0014-ui-concept.md) (램프와 아이콘)
 - 관련: [plan.md](../../plan.md) 2번 하는 일·하지 않는 일, 10번 고지 / [docs/screens/home.md](../screens/home.md) 6-1 / [docs/screens/stock.md](../screens/stock.md)
-- 보는 곳: [concept-v2.html](concept-v2.html) (지금 시안, 브라우저로 연다), [concept-board.html](concept-board.html) (첫 시안), 아이콘 파일은 [icon/](icon/)
+- 보는 곳: [concept-v2.html](concept-v2.html) (지금 시안, 브라우저로 연다), [concept-board.html](concept-board.html) (첫 시안), [concept-web.html](concept-web.html) (웹 시안 초안, 채택 전), 아이콘 파일은 [icon/](icon/)
 
 ## 1. 한 줄
 
