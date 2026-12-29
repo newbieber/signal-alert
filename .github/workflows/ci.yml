@@ -1,0 +1,97 @@
+# 올릴 때마다 docs/conventions.md 11번 "커밋 전 확인"과 같은 검사를 돌린다.
+# 여기서는 파일을 고치지 않고 확인만 한다. 포맷이 어긋나면 실패하므로 로컬에서 고쳐 다시 올린다.
+# 취약점 검사는 새 경고가 코드 변경 없이도 생기므로 매주 한 번 따로 돌린다.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 22 * * 0" # 매주 월요일 07:00 (한국 시각)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    # 같은 테스트를 SQLite와 실제 MySQL·Redis 양쪽에 돌린다 (ADR-0017, server/README "MySQL로도 테스트").
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: rootpass
+          MYSQL_DATABASE: signal_test
+          MYSQL_USER: signal
+          MYSQL_PASSWORD: signalpass
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -prootpass"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:8.8.3
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      SIGNAL_TEST_MYSQL_URL: mysql+aiomysql://signal:signalpass@127.0.0.1:3307/signal_test?charset=utf8mb4
+      SIGNAL_TEST_REDIS_URL: redis://127.0.0.1:6380/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff format --check src tests
+      - run: uv run ruff check src tests
+      - run: uv run pytest -q
+      - name: 의존성 취약점 검사
+        run: uv run --with pip-audit pip-audit
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build # 타입 검사(tsc)를 포함한다
+      - name: 의존성 취약점 검사
+        run: npm audit --audit-level=high
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.0 # 로컬과 같은 버전. 버전이 다르면 dart format 결과가 달라진다
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      # 지금 남아 있는 것은 Flutter가 예고한 deprecated 안내(info)뿐이다. 경고와 오류만 실패로 본다.
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
