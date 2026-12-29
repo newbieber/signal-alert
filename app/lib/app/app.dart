@@ -1,20 +1,26 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:signal_app/adapters/http/account_api.dart';
 import 'package:signal_app/adapters/http/chart_api.dart';
 import 'package:signal_app/adapters/http/search_api.dart';
 import 'package:signal_app/adapters/http/settings_api.dart';
+import 'package:signal_app/adapters/http/update_api.dart';
+import 'package:signal_app/adapters/platform/store_launcher.dart';
 import 'package:signal_app/adapters/storage/device_id.dart';
 import 'package:signal_app/adapters/storage/recent_stocks.dart';
 import 'package:signal_app/app/router.dart';
+import 'package:signal_app/app/version.dart';
 import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/services/settings_service.dart';
+import 'package:signal_app/services/update_service.dart';
 import 'package:signal_app/ui/common/theme.dart';
 import 'package:signal_app/ui/splash/splash_gate.dart';
 import 'package:signal_app/ui/stock/chart_view.dart';
+import 'package:signal_app/ui/update/update_gate.dart';
 
 /// 앱 전체. **구현체(어댑터)를 고르는 곳은 여기 하나**다 (ADR-0027, 서버의 create_app·cli와 같은 자리).
 ///
@@ -28,9 +34,11 @@ class SignalApp extends StatefulWidget {
     this.charts,
     this.searches,
     this.settings,
+    this.updates,
     this.chartView,
     this.devShell = false,
     this.splash = false,
+    this.checkUpdate = false,
     this.locale,
     this.iphone,
   });
@@ -40,11 +48,15 @@ class SignalApp extends StatefulWidget {
   final ChartService? charts;
   final SearchService? searches;
   final SettingsService? settings;
+  final UpdateService? updates;
   final ChartViewBuilder? chartView;
   final bool devShell;
 
   /// 켤 때 스플래시를 덮을지. 앱(main)만 켜고, 화면 테스트는 바로 화면을 본다.
   final bool splash;
+
+  /// 켤 때 업데이트가 필요한지 서버에 물을지 (ADR-0036). 앱(main)만 켜고, 화면 테스트는 묻지 않는다.
+  final bool checkUpdate;
   final String? locale;
   final bool? iphone;
 
@@ -71,6 +83,20 @@ class _SignalAppState extends State<SignalApp> {
 
   late final SettingsService settings = widget.settings ?? SettingsService(SettingsApi(), widget.session);
 
+  // 안드로이드·iOS가 아니면(데스크톱, 웹) 빈 문자열이고, 그러면 묻지 않는다.
+  late final UpdateService updates =
+      widget.updates ??
+      UpdateService(
+        UpdateApi(),
+        const StoreLauncher(),
+        platform: switch (defaultTargetPlatform) {
+          TargetPlatform.android => 'android',
+          TargetPlatform.iOS => 'ios',
+          _ => '',
+        },
+        current: appVersion,
+      );
+
   // 라우터는 한 번만 만든다. build마다 새로 만들면 화면 스택이 처음 상태로 돌아간다.
   late final GoRouter router = buildRouter(
     session: widget.session,
@@ -96,7 +122,12 @@ class _SignalAppState extends State<SignalApp> {
       title: 'signal',
       theme: signalTheme(),
       routerConfig: router,
-      builder: widget.splash ? (context, child) => SplashGate(child: child!) : null,
+      builder: (context, child) {
+        Widget screen = child!;
+        if (widget.checkUpdate) screen = UpdateGate(updates: updates, child: screen);
+        if (widget.splash) screen = SplashGate(child: screen);
+        return screen;
+      },
     );
   }
 }

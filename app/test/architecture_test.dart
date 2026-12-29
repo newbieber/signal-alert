@@ -22,6 +22,7 @@ const allowed = <String, List<String>>{
     'dart:',
     'package:http/',
     'package:shared_preferences/',
+    'package:url_launcher/',
     'package:signal_app/domain/',
     'package:signal_app/ports/',
     'package:signal_app/adapters/',
