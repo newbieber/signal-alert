@@ -241,3 +241,19 @@ class StockViewDayRow(Base):
     )
     view_date: Mapped[date] = mapped_column(Date, primary_key=True)  # 센 날 (UTC). 거래일이 아니다
     view_count: Mapped[int] = mapped_column(BigInteger)
+
+
+class NoticeRow(Base):
+    """공지 (ADR-0038). 운영자가 CLI로 넣고 뺀다. 회원과 묶이지 않는다.
+
+    보이는 기간은 starts_at부터 ends_at 전까지다. ends_at이 비어 있으면 지울 때까지 보인다.
+    """
+
+    __tablename__ = "notices"
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(60))
+    body: Mapped[str] = mapped_column(Text)
+    starts_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)

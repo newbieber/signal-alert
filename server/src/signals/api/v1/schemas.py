@@ -50,6 +50,30 @@ class AppVersionResponse(BaseModel):
     store_url: str  # 비어 있으면 앱은 [업데이트] 버튼 없이 안내만 보인다
 
 
+class NoticeItem(BaseModel):
+    id: int
+    title: str
+    body: str
+    starts_at: UtcInstant
+    ends_at: UtcInstant | None  # 비어 있으면 끝나는 날이 정해지지 않은 공지다
+
+
+class NoticeResponse(BaseModel):
+    notices: list[NoticeItem]
+
+
+class FaqItem(BaseModel):
+    question: str
+    answer: str
+
+
+class SupportResponse(BaseModel):
+    """자주 묻는 질문과 문의할 곳 (ADR-0038)."""
+
+    contact: str  # 문의 메일 주소. 비어 있으면 앱은 [문의하기]를 보이지 않는다
+    faqs: list[FaqItem]
+
+
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

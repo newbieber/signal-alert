@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
     google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
     privacy_contact: str = Field(default="", validation_alias="SIGNAL_PRIVACY_CONTACT")
+    # 문의를 받는 메일 주소 (ADR-0038). 비우면 SIGNAL_PRIVACY_CONTACT를 쓴다.
+    support_contact: str = Field(default="", validation_alias="SIGNAL_SUPPORT_CONTACT")
     # 브라우저에서 이 서버를 불러도 되는 웹 주소(쉼표로 나눔). 기본값은 로컬 Vite 개발 서버다.
     # 환경마다 주소가 달라서 코드가 아니라 설정에 둔다. `*`는 받지 않는다 (cors_origin_list).
     cors_origins: str = Field(

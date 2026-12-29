@@ -10,7 +10,7 @@ import asyncio
 import signal
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import uvicorn
 from dotenv import load_dotenv
@@ -23,6 +23,7 @@ from signals.adapters.cache.redis_views import RedisViewCounter
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests, alert_request_repositories
 from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_repositories
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
+from signals.adapters.db.notice_repo import notice_repositories
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.db.usage_repo import SqlAlchemyUsageReader
@@ -33,7 +34,9 @@ from signals.adapters.queue.kafka import KafkaAlertPublisher, KafkaAlertQueue, e
 from signals.api.app import create_app
 from signals.core.config import load_settings, project_root
 from signals.core.database import make_engine, make_session_factory
+from signals.domain.checking.market import SEOUL
 from signals.domain.checking.measure import DEFAULT_HORIZONS
+from signals.domain.support.notice import NoticeRejected
 from signals.services.alert_request_service import AlertRequestRejected, add_alert, remove_alert
 from signals.services.candle_service import backfill_daily, collect_daily, refresh_daily
 from signals.services.check_service import by_symbol, execute_check, execute_daily_check
@@ -43,6 +46,7 @@ from signals.services.ports import QueueError
 from signals.services.relay_service import relay_alerts
 from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
+from signals.services.support_service import add_notice, all_notices, remove_notice
 from signals.services.usage_service import DEFAULT_DAYS, usage_report
 from signals.services.view_service import flush_views
 
@@ -117,6 +121,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="일봉 매일 수집: 최신 쪽부터 받아 저장된 가장 최신 거래일과 겹칠 때까지 채운다 (ADR-0023). "
         "종목을 안 주면 알림 요청이 있는 종목 전부.",
     )
+    parser.add_argument("--notices", action="store_true", help="공지 목록을 번호와 함께 본다 (ADR-0038).")
+    parser.add_argument(
+        "--add-notice",
+        metavar="TITLE",
+        help='공지를 넣는다. 앱에 바로 보인다. --body로 본문을, --until로 끝나는 날을 준다. 예: --add-notice "점검 안내" --body "..."',
+    )
+    parser.add_argument("--body", default="", help="--add-notice의 본문.")
+    parser.add_argument(
+        "--until",
+        metavar="YYYY-MM-DD",
+        help="--add-notice가 보이는 마지막 날 (한국 날짜, 그날 끝까지). 안 주면 --remove-notice로 뺄 때까지 보인다.",
+    )
+    parser.add_argument("--remove-notice", type=int, metavar="ID", help="그 번호의 공지를 뺀다.")
     parser.add_argument(
         "--usage",
         action="store_true",
@@ -216,6 +233,39 @@ async def run_flush_views(settings) -> None:
         return
     async with open_database(settings) as session_factory:
         await _flush_views(settings, session_factory)
+
+
+def parse_until(text: str | None) -> datetime | None:
+    """`--until`의 한국 날짜를 그 다음 날 0시(한국 시각)의 순간으로 바꾼다. 그날 끝까지 보인다는 뜻이다."""
+    if text is None:
+        return None
+    try:
+        day = datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=SEOUL)
+    except ValueError as error:
+        raise NoticeRejected(f"--until은 2026-12-31 모양이어야 합니다: {text}") from error
+    return (day + timedelta(days=1)).astimezone(UTC)
+
+
+async def run_notices(settings, add: str | None, body: str, until: str | None, remove: int | None) -> None:
+    async with open_database(settings) as session_factory:
+        repositories = notice_repositories(session_factory)
+        now = datetime.now(UTC)
+        try:
+            if add is not None:
+                notice_id = await add_notice(repositories, add, body, now, parse_until(until))
+                log(f"공지 {notice_id}번을 넣었습니다. 앱에 바로 보입니다.")
+            if remove is not None:
+                removed = await remove_notice(repositories, remove)
+                log(f"공지 {remove}번을 뺐습니다." if removed else f"공지 {remove}번이 없습니다.")
+        except NoticeRejected as error:
+            log(str(error))
+            raise SystemExit(2) from error
+        for notice in await all_notices(repositories):
+            state = "보이는 중" if notice.is_active(now) else "끝남"
+            until_text = (
+                "빼기 전까지" if notice.ends_at is None else f"{notice.ends_at.astimezone(SEOUL):%Y-%m-%d %H:%M} 전까지"
+            )
+            print(f"{notice.id:>4}  {state}  {until_text}  {notice.title}")
 
 
 async def run_usage(settings, days: int) -> None:
@@ -407,6 +457,9 @@ def run_command(args: argparse.Namespace, settings) -> None:
         return
     if args.sync_stocks:
         asyncio.run(run_sync_stocks(settings))
+        return
+    if args.notices or args.add_notice is not None or args.remove_notice is not None:
+        asyncio.run(run_notices(settings, args.add_notice, args.body, args.until, args.remove_notice))
         return
     if args.usage:
         asyncio.run(run_usage(settings, args.days))

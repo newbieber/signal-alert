@@ -20,6 +20,7 @@ from signals.domain.checking.settings import StoredSetting
 from signals.domain.checking.system import Value
 from signals.domain.stocks.chart import DailyBar
 from signals.domain.stocks.listing import FoundStock, ListedStock, StoredStock
+from signals.domain.support.notice import Notice
 
 
 class RepositoryConflict(Exception):
@@ -344,3 +345,22 @@ class UsageReader(Protocol):
     """사용 지표용 건수를 센다 (ADR-0037). 회원을 알아볼 수 있는 값은 돌려주지 않는다."""
 
     async def count(self, since: datetime, until: datetime) -> UsageCounts: ...
+
+
+class NoticeRepository(Protocol):
+    """공지 저장소 (ADR-0038). 쓰기는 commit을 불러야 반영된다."""
+
+    async def add(self, title: str, body: str, starts_at: datetime, ends_at: datetime | None) -> int:
+        """넣은 공지의 번호를 돌려준다."""
+        ...
+
+    async def remove(self, notice_id: int) -> bool: ...
+
+    async def list_all(self) -> list[Notice]:
+        """새 것부터. 끝난 공지도 포함한다."""
+        ...
+
+    async def commit(self) -> None: ...
+
+
+NoticeRepositoryFactory = Callable[[], AbstractAsyncContextManager[NoticeRepository]]

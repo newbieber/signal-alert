@@ -16,6 +16,7 @@ from signals.adapters.cache.redis_views import RedisViewCounter
 from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests
 from signals.adapters.db.candle_repo import candle_repositories
+from signals.adapters.db.notice_repo import notice_repositories
 from signals.adapters.db.schema import ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.identity.google import GoogleIdentity
@@ -26,6 +27,7 @@ from signals.api.v1.releases import release_router
 from signals.api.v1.schemas import HealthResponse, LocalSchedule
 from signals.api.v1.settings import settings_router
 from signals.api.v1.stocks import stock_router
+from signals.api.v1.support import support_router
 from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.accounts.membership import AccountError
@@ -106,6 +108,10 @@ def create_app(
                 ),
             }
         )
+    )
+    # 공지와 도움말 (ADR-0038). 문의 주소를 따로 정하지 않았으면 처리방침의 연락 주소를 쓴다.
+    app.include_router(
+        support_router(notice_repositories(session_factory), settings.support_contact or settings.privacy_contact)
     )
     app.include_router(account_router(get_session, source, settings.privacy_contact))
     # 내 수치 (4단계, ADR-0028). 선언은 로그인 없이, 내 설정은 로그인 필요 (ADR-0026).
