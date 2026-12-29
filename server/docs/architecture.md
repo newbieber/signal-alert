@@ -9,25 +9,29 @@
 ```mermaid
 flowchart TD
     subgraph entry["진입점 · 조립 지점"]
-        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert / --add-notice / --usage"]
+        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert / --backfill / --collect / --flush-views / --add-notice / --usage"]
         APP["api/app.py<br/>create_app()"]
     end
 
     subgraph api["api/v1 — HTTP"]
         MW["security_headers.py · rate_limit.py<br/>모든 요청이 지나는 미들웨어 (3번 첫 흐름)"]
-        ROUTER["accounts.py · releases.py · support.py<br/>경로, 상태 코드"]
+        ROUTER["accounts.py · stocks.py · settings.py · releases.py · support.py<br/>경로, 상태 코드"]
         SCHEMA["schemas.py<br/>요청·응답 Pydantic"]
     end
 
     subgraph services["services — 유스케이스"]
         CHECK["check_service.py<br/>시장마다 check_runs 잡기 → 알림 요청 읽기 → 판정 → 처음 켜진 것만 알림"]
         MEASURE["measure_service.py<br/>알림 요청 읽기 → 과거 판정 → 표"]
-        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기 (티커 변경은 isin_code로)"]
+        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기 (티커 변경은 isin_code로), 종목 검색"]
         ALERTREQ["alert_request_service.py<br/>알림 요청 넣기·빼기"]
         ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
         SCHED["schedule.py<br/>매일 07:10 (로컬 스케줄러 --schedule)"]
         RELAY["relay_service.py<br/>큐에 안 넣은 alerts → AlertPublisher"]
         CONSUMER["consumer_service.py<br/>AlertQueue → sent_at 확인 → Notifier → ack"]
+        CHART["chart_service.py<br/>저장한 일봉을 쪽 단위로. 처음 여는 종목만 시세를 한 번 부른다"]
+        CANDLE["candle_service.py<br/>일봉 백필(5년치)과 매일 수집 → daily_candles"]
+        SETTINGS["settings_service.py<br/>내 수치 읽기·확인·저장 (바꾼 값만), 열람"]
+        VIEW["view_service.py<br/>종목 상세 조회 수 세기, 하루 한 번 DB로 옮기기"]
         SUPPORT["support_service.py<br/>공지 넣기·빼기, 지금 보일 것 고르기"]
         USAGE["usage_service.py<br/>사용 지표: 이미 있는 데이터의 건수"]
     end
@@ -42,6 +46,9 @@ flowchart TD
         P3["IdentitySource"]
         P4["MarketDataSource · StockListSource"]
         P5["Notifier"]
+        P13["CandleRepository · DailyCandleReader"]
+        P14["SettingsRepository"]
+        P15["ViewCounter"]
         P10["NoticeRepository"]
         P11["UsageReader"]
         P12["RateCounter"]
@@ -57,14 +64,17 @@ flowchart TD
         R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
         R5["notify/slack.py · console.py (다음 fcm.py)<br/>httpx"]
         R9["queue/kafka.py (AWS에서는 SQS도 후보)<br/>confluent-kafka"]
+        R12["db/candle_repo.py<br/>daily_candles · candle_backfills"]
+        R13["db/settings_repo.py<br/>member_settings"]
+        R14["cache/redis_views.py<br/>Redis"]
         R10["db/notice_repo.py · db/usage_repo.py<br/>SQLAlchemy"]
         R11["cache/redis_rate.py · cache/memory_rate.py<br/>Redis가 없으면 메모리"]
     end
 
     subgraph domain["domain — 순수 파이썬"]
-        CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure, check_run"]
+        CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure, check_run, settings(수치 선언과 확인)"]
         ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침, 이용약관, 세션 만료"]
-        STOCKS["stocks/<br/>ListedStock·StoredStock, 거래소 → 시장"]
+        STOCKS["stocks/<br/>ListedStock·StoredStock, 거래소 → 시장, DailyBar"]
         OTHERS["releases/ · support/ · limits/<br/>앱 버전 판정, 공지·자주 묻는 질문, 요청 횟수 규칙"]
     end
 
@@ -79,6 +89,21 @@ flowchart TD
     APP --> MW --> ROUTER
     APP --> R1 & R3 & R7 & R10 & R11
     MW --> P12
+    APP --> R12 & R14
+    ROUTER --> R13
+    ROUTER --> CHART & SETTINGS & VIEW & STOCK
+    CHART --> P13 & P4 & P6
+    CANDLE --> P13 & P4
+    CHECK --> P13
+    SETTINGS --> P14
+    VIEW --> P15 & P6
+    CLI --> CANDLE & VIEW
+    CLI --> R12 & R14
+    R12 -. 구현 .-> P13
+    R13 -. 구현 .-> P14
+    R14 -. 구현 .-> P15
+    CHART --> STOCKS
+    SETTINGS --> CHECKING
     ROUTER --> SUPPORT
     SUPPORT --> P10
     USAGE --> P11
@@ -119,7 +144,7 @@ flowchart TD
     services --> CORE
 ```
 
-그림에서 볼 것은 네 가지다. 그림에는 계층마다 대표적인 파일만 그렸다. 차트, 내 수치, 조회 수의 서비스와 포트는 빠져 있고 README의 폴더 표와 `services/ports.py`가 전체 목록이다.
+그림에서 볼 것은 네 가지다. 포트의 전체 목록은 `services/ports.py`가 원본이다.
 
 - **domain은 어디에도 의존하지 않는다.** FastAPI, SQLAlchemy, httpx를 import하지 않으므로 지표 계산과 가입 규칙을 순수 파이썬만으로 테스트한다.
 - **services는 포트에만 의존한다.** `check_service`는 토스나 슬랙 구현체가 아니라 `MarketDataSource`와 `Notifier` 포트를 받는다. 테스트 `test_services_import_only_allowed_modules`가 services의 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. 2026-11-10 전에는 금지 목록 방식이어서 `symbol_repo`를 직접 import한 두 곳을 잡지 못했다 (ADR-0020).
@@ -137,11 +162,15 @@ flowchart TD
 | `AlertDeliveries` | 번호로 알림을 잠그고 `sent_at`이 빌 때만 보낸 뒤 기록 (`deliver`) | `SqlAlchemyAlertOutbox` (`alerts`) | — | 보내기 예외를 그대로 올림 |
 | `AlertPublisher` | 알림 메시지를 큐에 넣고 받았다는 답까지 기다림 | `KafkaAlertPublisher` | SQS (AWS로 올릴 때 정함) | `QueueError` |
 | `AlertQueue` | 큐에서 메시지 하나 읽기·ack(오프셋 커밋) | `KafkaAlertQueue` | SQS (AWS로 올릴 때 정함) | `QueueError` |
-| `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
+| `StockRepository` | 종목 목록(`stocks`) 맞추기, 검색, 날짜별 조회 수 더하기, commit | `SqlAlchemyStockRepository` | — | — |
 | `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `AccountRepository` | 회원·세션·접속기록, commit. 세션은 마지막으로 쓴 시각을 고쳐 적고 만료된 것을 지운다 ([ADR-0039](../../docs/adr/0039-session-expiry.md)) | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
 | `IdentitySource` | 인증 코드 → 검증된 신원 정보 | `GoogleIdentity` | 애플 | 도메인 `AccountError` |
-| `MarketDataSource` | 일봉 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
+| `MarketDataSource` | 일봉. 최근 것 한 번에, 또는 과거로 쪽 단위로 | `TossMarketData` | `KisMarketData` | `MarketDataError`, 한도에 걸리면 `RateLimited` |
+| `CandleRepository` | 저장한 일봉(`daily_candles`)과 백필 완료 기록(`candle_backfills`). 쪽 하나를 한 트랜잭션으로 넣는다 ([ADR-0023](../../docs/adr/0023-daily-candles-and-backfill.md)) | `SqlAlchemyCandleRepository` | — | — |
+| `DailyCandleReader` | 매일 검사가 판정에 쓸 일봉 읽기. 매일 검사는 저장한 일봉을, 미리 보기는 토스를 바로 쓴다 | `SqlAlchemyStoredDaily`, 미리 보기는 `TossMarketData` | — | `MarketDataError` |
+| `SettingsRepository` | 회원이 바꾼 수치와 알림 조건(`member_settings`), commit ([ADR-0028](../../docs/adr/0028-member-settings-one-table.md)) | `SqlAlchemySettingsRepository` | — | — |
+| `ViewCounter` | 종목 상세 조회 수. 같은 사람은 하루 한 번만 세고, 쌓인 숫자를 꺼내 준다 ([ADR-0025](../../docs/adr/0025-view-count-redis.md)) | `RedisViewCounter`. `SIGNAL_REDIS_URL`이 비면 세지 않는다 | — | `ViewCounterError` (부르는 쪽은 로그만 남기고 계속한다) |
 | `Notifier` | 알림 글 한 건 | `SlackNotifier` | `FcmNotifier` | `NotifyError` |
 | `NoticeRepository` | 공지 넣기·빼기·읽기, commit ([ADR-0038](../../docs/adr/0038-notices-faq-contact.md)) | `SqlAlchemyNoticeRepository` (`notices`) | — | — |
 | `UsageReader` | 사용 지표용 건수 세기. 회원을 알아볼 값은 돌려주지 않는다 ([ADR-0037](../../docs/adr/0037-usage-metrics.md)) | `SqlAlchemyUsageReader` | — | — |
@@ -212,6 +241,15 @@ sequenceDiagram
         MW-->>App: 보안 헤더와 Cache-Control: no-store를 붙여 응답
     end
 ```
+
+로그인이 필요 없는 요청과 다른 엔드포인트도 같은 세 겹을 지난다. 엔드포인트 안에서 하는 일만 다르다.
+
+| 요청 | 엔드포인트 안에서 | 눈여겨볼 것 |
+| --- | --- | --- |
+| `GET /v1/symbols?q=` | `stock_service.search_stocks`가 저장해 둔 `stocks`에서 찾는다 | 시세 API를 부르지 않는다. 순서에 최근 30일 조회 수를 쓴다 |
+| `GET /v1/symbols/{symbol}/chart` | `chart_service.daily_chart`가 저장한 일봉을 쪽 단위로 준다 | 처음 여는 종목만 그 요청 안에서 시세를 한 번 부른다. 읽기, 시세 호출, 쓰기를 각각 짧은 DB 세션으로 해서 시세를 기다리는 동안 세션을 붙잡지 않는다 (ADR-0020, ADR-0023) |
+| 위 요청의 첫 쪽 | 응답을 보낸 **뒤에** `view_service.record_view`가 조회 수를 센다 | 세는 일이 느리거나 실패해도 차트 응답은 기다리지 않는다. 누구인지는 회원 ID나 기기 ID의 해시로만 넘긴다 (ADR-0025) |
+| `GET·PUT /v1/me/settings/{scope}` | `settings_service`가 수치를 확인하고 기본값과 다른 값만 저장한다 | 틀리면 422와 칸마다 문장. 수치의 선언은 도메인(`checking/settings.py`)에 있고 화면은 그 선언으로 입력 칸을 그린다 (ADR-0028) |
 
 ### 매일 검사: 스케줄러 → `--once` → `check_runs` → `alerts` → 릴레이 → Kafka → 소비자
 

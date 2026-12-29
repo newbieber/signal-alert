@@ -39,7 +39,7 @@
 | 운영 절차, 장애 때의 조치 | [docs/runbook.md](docs/runbook.md), [docs/release-checklist.md](docs/release-checklist.md) |
 | 테스트 수, ADR 수 | [README.md](README.md), [docs/dev-checklist/progress.md](docs/dev-checklist/progress.md) |
 
-지금 어긋나 있는 곳: [server/docs/architecture.md](server/docs/architecture.md) 1번의 계층 그림과 2번의 포트 표에 차트, 내 수치, 조회 수의 서비스와 포트(`CandleRepository`, `SettingsRepository`, `ViewCounter`)가 빠져 있다. 2026-12-29 전부터 그랬고 그림 아래에 빠져 있다고 적어 두었다. 그 기능을 다음에 손댈 때 채우고 이 문단을 지운다.
+지금 어긋나 있는 곳: 없음 (2026-12-29 확인). 어긋난 곳을 발견했는데 그 자리에서 고치지 못하면 여기에 적는다.
 
 ## 개발 점검 목록
 
