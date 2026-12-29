@@ -284,6 +284,21 @@ void main() {
     expect(find.text('수집 항목과 목적'), findsOneWidget);
   });
 
+  testWidgets('내 정보 탭에서 로그인 없이 공지와 도움말을 열고, 뒤로 가면 내 정보다', (tester) async {
+    await _open(tester);
+    await tester.tap(find.text('내 정보'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('공지와 도움말'));
+    await tester.pumpAndSettle();
+    // 화면 테스트에서는 서버가 없어서 불러오지 못한 상태가 보인다. 화면이 열렸는지만 확인한다.
+    expect(find.text('다시 시도'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('개인정보 처리방침'), findsOneWidget);
+  });
+
   testWidgets('미리보기에서는 계정 관리가 로그인을 요구하고, 나가면 로그인하지 않은 둘러보기로 돌아온다', (tester) async {
     final session = await _open(tester);
     session.enterPreview();

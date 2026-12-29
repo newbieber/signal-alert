@@ -5,7 +5,9 @@ import 'package:signal_app/adapters/http/account_api.dart';
 import 'package:signal_app/adapters/http/chart_api.dart';
 import 'package:signal_app/adapters/http/search_api.dart';
 import 'package:signal_app/adapters/http/settings_api.dart';
+import 'package:signal_app/adapters/http/support_api.dart';
 import 'package:signal_app/adapters/http/update_api.dart';
+import 'package:signal_app/adapters/platform/mail_launcher.dart';
 import 'package:signal_app/adapters/platform/store_launcher.dart';
 import 'package:signal_app/adapters/storage/device_id.dart';
 import 'package:signal_app/adapters/storage/recent_stocks.dart';
@@ -16,6 +18,7 @@ import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/services/settings_service.dart';
+import 'package:signal_app/services/support_service.dart';
 import 'package:signal_app/services/update_service.dart';
 import 'package:signal_app/ui/common/theme.dart';
 import 'package:signal_app/ui/splash/splash_gate.dart';
@@ -35,6 +38,7 @@ class SignalApp extends StatefulWidget {
     this.searches,
     this.settings,
     this.updates,
+    this.supports,
     this.chartView,
     this.devShell = false,
     this.splash = false,
@@ -49,6 +53,7 @@ class SignalApp extends StatefulWidget {
   final SearchService? searches;
   final SettingsService? settings;
   final UpdateService? updates;
+  final SupportService? supports;
   final ChartViewBuilder? chartView;
   final bool devShell;
 
@@ -83,19 +88,20 @@ class _SignalAppState extends State<SignalApp> {
 
   late final SettingsService settings = widget.settings ?? SettingsService(SettingsApi(), widget.session);
 
-  // 안드로이드·iOS가 아니면(데스크톱, 웹) 빈 문자열이고, 그러면 묻지 않는다.
+  // 안드로이드·iOS가 아니면(데스크톱, 웹) 빈 문자열이다.
+  static final String _platform = switch (defaultTargetPlatform) {
+    TargetPlatform.android => 'android',
+    TargetPlatform.iOS => 'ios',
+    _ => '',
+  };
+
+  // 플랫폼이 빈 문자열이면 업데이트를 묻지 않는다.
   late final UpdateService updates =
-      widget.updates ??
-      UpdateService(
-        UpdateApi(),
-        const StoreLauncher(),
-        platform: switch (defaultTargetPlatform) {
-          TargetPlatform.android => 'android',
-          TargetPlatform.iOS => 'ios',
-          _ => '',
-        },
-        current: appVersion,
-      );
+      widget.updates ?? UpdateService(UpdateApi(), const StoreLauncher(), platform: _platform, current: appVersion);
+
+  late final SupportService supports =
+      widget.supports ??
+      SupportService(SupportApi(), const MailLauncher(), appVersion: appVersion, platform: _platform);
 
   // 라우터는 한 번만 만든다. build마다 새로 만들면 화면 스택이 처음 상태로 돌아간다.
   late final GoRouter router = buildRouter(
@@ -104,6 +110,7 @@ class _SignalAppState extends State<SignalApp> {
     charts: charts,
     searches: searches,
     settings: settings,
+    supports: supports,
     chartView: widget.chartView,
     devShell: widget.devShell,
     locale: widget.locale,

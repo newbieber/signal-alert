@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/ui/common/parts.dart';
 
-/// 내 정보 탭 (docs/screens/home.md 3번). 로그인, 계정 관리(열람·정정·처리정지·탈퇴), 처리방침, 오픈소스 라이선스(ADR-0024).
+/// 내 정보 탭 (docs/screens/home.md 3번). 로그인, 계정 관리(열람·정정·처리정지·탈퇴), 공지와 도움말(ADR-0038), 처리방침,
+/// 오픈소스 라이선스(ADR-0024).
 /// 알림을 켜고 끄는 줄은 푸시를 붙일 때 넣는다.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.session});
@@ -40,6 +41,7 @@ class SettingsScreen extends StatelessWidget {
             '저장한 정보 보기, 처리정지, 로그아웃, 탈퇴',
             () => context.go('/settings/privacy'),
           ),
+          _row(Icons.help_outline_rounded, '공지와 도움말', '공지, 자주 묻는 질문, 문의', () => context.go('/settings/support')),
           _row(Icons.shield_outlined, '개인정보 처리방침', null, () => context.go('/settings/policy')),
           _row(
             Icons.description_outlined,

@@ -4,6 +4,7 @@ import 'package:signal_app/services/account_service.dart';
 import 'package:signal_app/services/chart_service.dart';
 import 'package:signal_app/services/search_service.dart';
 import 'package:signal_app/services/settings_service.dart';
+import 'package:signal_app/services/support_service.dart';
 import 'package:signal_app/services/session.dart';
 import 'package:signal_app/ui/auth/auth_screen.dart';
 import 'package:signal_app/ui/auth/intro_screen.dart';
@@ -19,6 +20,7 @@ import 'package:signal_app/ui/stock/chart_view.dart';
 import 'package:signal_app/ui/stock/search_screen.dart';
 import 'package:signal_app/ui/stock/stock_screen.dart';
 import 'package:signal_app/ui/stock/web_chart.dart';
+import 'package:signal_app/ui/support/support_screen.dart';
 import 'package:signal_app/ui/watch/watch_screen.dart';
 
 /// 화면 경로 목록. 이렇게 정한 이유는 docs/adr/0003-app-navigation.md에 있다.
@@ -35,6 +37,7 @@ import 'package:signal_app/ui/watch/watch_screen.dart';
 /// /settings              내 정보 탭
 ///   /settings/privacy    계정 관리
 ///   /settings/policy     개인정보 처리방침
+///   /settings/support    공지와 도움말 (공지, 자주 묻는 질문, 문의)
 /// ```
 ///
 /// 접근 가능 여부는 [entryFor] 한 곳에서만 판단하고, 화면마다 로그인 여부를 다시 확인하지 않는다.
@@ -46,6 +49,7 @@ GoRouter buildRouter({
   required ChartService charts,
   required SearchService searches,
   required SettingsService settings,
+  required SupportService supports,
   ChartViewBuilder? chartView,
   bool devShell = false,
   String? locale,
@@ -142,6 +146,10 @@ GoRouter buildRouter({
                     ),
                   ),
                   GoRoute(path: 'policy', builder: (context, state) => const PrivacyPolicy()),
+                  GoRoute(
+                    path: 'support',
+                    builder: (context, state) => SupportScreen(supports: supports),
+                  ),
                 ],
               ),
             ],
