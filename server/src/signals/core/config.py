@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # 적어 주는 헤더 이름을 넣는다 (보통 X-Forwarded-For). 프록시가 없는데 넣으면 보낸 쪽이 주소를 속일 수 있다.
     client_ip_header: str = Field(default="", validation_alias="SIGNAL_CLIENT_IP_HEADER")
 
+    # HTTPS로만 오라는 헤더(HSTS)를 붙일지 (ADR-0042). HTTPS로 서비스할 때만 켠다.
+    # HTTP로 띄운 채 켜도 브라우저가 무시하지만, 켠 채 HTTPS 인증서가 깨지면 1년 동안 접속할 수 없게 된다.
+    hsts: bool = Field(default=False, validation_alias="SIGNAL_HSTS")
+
     @property
     def cors_origin_list(self) -> list[str]:
         """허용할 출처 목록. 빈 칸과 `*`는 뺀다. 모든 출처를 여는 설정은 실수로도 켜지지 않게 한다."""

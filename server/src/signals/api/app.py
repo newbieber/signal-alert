@@ -25,6 +25,7 @@ from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
 from signals.api.deps import member_dependency, session_dependency
 from signals.api.rate_limit import RateLimitMiddleware
+from signals.api.security_headers import SecurityHeadersMiddleware
 from signals.api.v1.accounts import account_router
 from signals.api.v1.releases import release_router
 from signals.api.v1.schemas import HealthResponse, LocalSchedule
@@ -108,6 +109,8 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
     )
+    # 가장 바깥에 둔다. 429나 CORS 확인 응답처럼 안쪽에서 바로 끝나는 응답에도 보안 헤더가 붙는다 (ADR-0042).
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.hsts)
     # 앱 버전 정책 (ADR-0036). 설정의 버전이 틀린 모양이면 여기서 멈춰 서버가 뜨지 않는다 (fail fast).
     app.include_router(
         release_router(
