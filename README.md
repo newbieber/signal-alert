@@ -65,7 +65,7 @@ flowchart LR
 
 **수치는 바꾼 값만 저장.** 기본값은 코드에 선언하고 회원이 바꾼 값만 DB에 둔다. 앱은 서버가 준 선언으로 입력 칸을 그린다. ([ADR-0028](docs/adr/0028-member-settings-one-table.md))
 
-나머지 결정은 [docs/adr](docs/adr/)에 30건으로 남겨 두었다.
+나머지 결정은 [docs/adr](docs/adr/)에 34건으로 남겨 두었다.
 
 ## 확인한 것
 
@@ -78,7 +78,7 @@ flowchart LR
 | Kafka를 끈 채 릴레이 실행 | 알림이 DB에 남았고, 다시 켠 뒤 전송됨 |
 | 소비자를 껐다 켠 뒤 첫 메시지까지 | 45초 → 1초 (종료할 때 소비자 그룹에서 나가게 고침) |
 
-자동 테스트는 서버 228개(MySQL·Redis가 있어야 도는 18개 포함), 앱 60개다.
+자동 테스트는 서버 228개(MySQL·Redis가 있어야 도는 18개 포함), 앱 60개, 웹 8개다.
 
 ## 실행
 
@@ -116,7 +116,7 @@ flutter run
 | 문서 | 내용 |
 | --- | --- |
 | [plan.md](plan.md) | 기획, 요구사항, 위험, 만드는 순서 |
-| [docs/adr](docs/adr/) | 결정 기록 30건 |
+| [docs/adr](docs/adr/) | 결정 기록 34건 |
 | [server/docs/architecture.md](server/docs/architecture.md) | 서버 구조와 흐름 |
 | [server/docs/project.md](server/docs/project.md) | 서버 패키지와 매매법 묶음 |
 | [docs/screens](docs/screens/home.md) | 화면 기획: 홈, 검색·종목 상세 |
@@ -124,4 +124,5 @@ flutter run
 | [docs/conventions.md](docs/conventions.md) | 이름, API 계약, 용어, 커밋 전 확인 |
 | [accounts-privacy.md](accounts-privacy.md) | 회원 정보를 다룰 때 지킬 조건 |
 | [docs/release-checklist.md](docs/release-checklist.md) | 출시 전 수동 점검표 |
+| [docs/runbook.md](docs/runbook.md) | 운영 안내: 증상별 조치 (초안) |
 | [docs/dev-checklist](docs/dev-checklist/README.md) | 앱·웹 개발 점검 목록 (보편적인 기준)과 묶음별 상세 |

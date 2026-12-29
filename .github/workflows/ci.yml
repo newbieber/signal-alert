@@ -54,8 +54,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run ruff format --check src tests
-      - run: uv run ruff check src tests
+      - run: uv run ruff format --check src tests scripts
+      - run: uv run ruff check src tests scripts
       - run: uv run pytest -q
       - name: 의존성 취약점 검사
         run: uv run --with pip-audit pip-audit
@@ -74,6 +74,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build # 타입 검사(tsc)를 포함한다
       - name: 의존성 취약점 검사
         run: npm audit --audit-level=high

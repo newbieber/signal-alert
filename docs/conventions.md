@@ -236,8 +236,8 @@ Co-Authored-By: ... (AI 도구가 쓴 커밋만)
 
 ```text
 # server
-uv run ruff format src tests
-uv run ruff check --fix src tests
+uv run ruff format src tests scripts
+uv run ruff check --fix src tests scripts
 uv run pytest -q
 
 # app
@@ -249,6 +249,7 @@ flutter test
 npm run format
 npm run check
 npm run typecheck
+npm test
 ```
 
 `ruff format`, `dart format`, `npm run format`은 파일을 고친다. 고친 뒤 다른 명령이 모두 통과하면 커밋한다.

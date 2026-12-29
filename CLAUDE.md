@@ -11,6 +11,7 @@
 | [docs/conventions.md](docs/conventions.md) | 코드, 이름, API, 커밋, 문서를 쓸 때 |
 | [docs/design/ui-concept.md](docs/design/ui-concept.md) | 화면을 만들거나 고칠 때 |
 | [docs/release-checklist.md](docs/release-checklist.md) | 내보내기 전에 사람이 확인할 때 |
+| [docs/runbook.md](docs/runbook.md) | 무언가 안 돌 때 |
 | [docs/dev-checklist/](docs/dev-checklist/README.md) | 아래 "개발 점검 목록" |
 
 ## 개발 점검 목록
