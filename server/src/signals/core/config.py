@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     ios_latest_version: str = Field(default="0.0.0", validation_alias="SIGNAL_IOS_LATEST_VERSION")
     ios_store_url: str = Field(default="", validation_alias="SIGNAL_IOS_STORE_URL")
 
+    # 요청 횟수 제한 (ADR-0040). 한 주소가 1분에 부를 수 있는 횟수. 0이면 제한하지 않는다.
+    rate_limit: int = Field(default=120, ge=0, validation_alias="SIGNAL_RATE_LIMIT")
+    # 로그인·가입은 따로 훨씬 적게 둔다.
+    auth_rate_limit: int = Field(default=10, ge=0, validation_alias="SIGNAL_AUTH_RATE_LIMIT")
+    # 서버 앞에 프록시(로드 밸런서)를 두면 모든 요청이 프록시 주소에서 온 것처럼 보인다. 그때 프록시가 원래 주소를
+    # 적어 주는 헤더 이름을 넣는다 (보통 X-Forwarded-For). 프록시가 없는데 넣으면 보낸 쪽이 주소를 속일 수 있다.
+    client_ip_header: str = Field(default="", validation_alias="SIGNAL_CLIENT_IP_HEADER")
+
     @property
     def cors_origin_list(self) -> list[str]:
         """허용할 출처 목록. 빈 칸과 `*`는 뺀다. 모든 출처를 여는 설정은 실수로도 켜지지 않게 한다."""

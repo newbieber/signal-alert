@@ -344,6 +344,20 @@ class UsageCounts:
     runs_failed: int
 
 
+class RateCounterError(Exception):
+    """요청 횟수를 세는 곳(Redis)에 닿지 못했다. 부르는 쪽은 막지 않고 통과시킨다 (ADR-0040)."""
+
+
+class RateCounter(Protocol):
+    """요청 횟수를 세는 곳 (ADR-0040). Redis가 있으면 Redis, 없으면 이 프로세스의 메모리다."""
+
+    async def hit(self, key: str, window_seconds: int) -> tuple[int, int]:
+        """key를 한 번 세고 (이번 창의 횟수, 창이 끝나기까지 남은 초)를 돌려준다. 닿지 못하면 RateCounterError."""
+        ...
+
+    async def close(self) -> None: ...
+
+
 class UsageReader(Protocol):
     """사용 지표용 건수를 센다 (ADR-0037). 회원을 알아볼 수 있는 값은 돌려주지 않는다."""
 

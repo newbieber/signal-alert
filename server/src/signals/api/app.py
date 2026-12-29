@@ -12,6 +12,8 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from signals.adapters.cache.memory_rate import MemoryRateCounter
+from signals.adapters.cache.redis_rate import RedisRateCounter
 from signals.adapters.cache.redis_views import RedisViewCounter
 from signals.adapters.db.account_repo import SqlAlchemyAccountRepository
 from signals.adapters.db.alert_request_repo import SqlAlchemyAlertRequests
@@ -22,6 +24,7 @@ from signals.adapters.db.stock_repo import stock_repositories
 from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
 from signals.api.deps import member_dependency, session_dependency
+from signals.api.rate_limit import RateLimitMiddleware
 from signals.api.v1.accounts import account_router
 from signals.api.v1.releases import release_router
 from signals.api.v1.schemas import HealthResponse, LocalSchedule
@@ -32,10 +35,11 @@ from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.accounts.membership import AccountError
 from signals.domain.checking.market import SEOUL
+from signals.domain.limits.rate import RateRule
 from signals.domain.releases.versions import ReleasePolicy, parse_version
 from signals.services.account_service import AccountService
 from signals.services.check_service import by_symbol
-from signals.services.ports import IdentitySource, MarketDataSource, ViewCounter
+from signals.services.ports import IdentitySource, MarketDataSource, RateCounter, ViewCounter
 from signals.services.schedule import CHECK_AT, log, next_run
 from signals.services.view_service import device_viewer_key, viewer_key
 
@@ -48,6 +52,7 @@ def create_app(
     identity_source: IdentitySource | None = None,
     market_data: MarketDataSource | None = None,
     views: ViewCounter | None = None,
+    rate_counter: RateCounter | None = None,
 ) -> FastAPI:
     engine = make_engine(settings.database_url)
     session_factory = make_session_factory(engine)
@@ -57,6 +62,8 @@ def create_app(
     # 조회 수 세기 (ADR-0025). 설정에 Redis가 없으면 세지 않는다.
     redis_views = RedisViewCounter(settings.redis_url) if views is None and settings.redis_url else None
     view_counter = views or redis_views
+    # 요청 횟수 제한 (ADR-0040). Redis가 있으면 서버 여러 대가 한 곳에서 세고, 없으면 이 프로세스에서 센다.
+    rates = rate_counter or (RedisRateCounter(settings.redis_url) if settings.redis_url else MemoryRateCounter())
 
     async def identify(authorization: str | None, device_id: str | None) -> str | None:
         """로그인했으면 회원 ID 해시, 아니면 기기 ID 해시. 둘 다 없으면 None (ADR-0025)."""
@@ -83,9 +90,18 @@ def create_app(
         finally:
             if redis_views is not None:
                 await redis_views.close()
+            await rates.close()
             await engine.dispose()
 
     app = FastAPI(title="signal", lifespan=lifespan)
+    # 나중에 더한 미들웨어가 바깥에 선다. CORS를 바깥에 두어야 429 응답에도 CORS 헤더가 붙어 웹이 이유를 읽는다.
+    app.add_middleware(
+        RateLimitMiddleware,
+        counter=rates,
+        rules={"api": RateRule(settings.rate_limit), "auth": RateRule(settings.auth_rate_limit)},
+        forwarded_header=settings.client_ip_header,
+        write=log,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
