@@ -66,7 +66,18 @@
 3. 저장소에 올라갔다면 지우는 것으로 끝나지 않는다. 이력에 남으므로 1번이 먼저다.
 4. 확인: `curl http://127.0.0.1:8010/`, `uv run signal --once --no-notify`, 웹에서 구글 로그인.
 
-## 7. CI가 실패할 때
+## 7. 옛 앱을 막거나 새 버전을 알릴 때
+
+정책은 [ADR-0036](adr/0036-app-update-policy.md)이 원본이다. 강제 업데이트는 보안 문제, 데이터를 망가뜨리는 버그, 서버 API를 맞출 수 없을 때만 한다.
+
+1. 새 버전이 스토어에서 **실제로 받아지는지** 먼저 확인한다. 이 순서가 바뀌면 아무도 앱을 쓸 수 없다.
+2. 새 버전을 알리기만 하려면 `.env`의 `SIGNAL_ANDROID_LATEST_VERSION`(iOS는 `SIGNAL_IOS_LATEST_VERSION`)을 올린다.
+3. 옛 버전을 막으려면 `SIGNAL_ANDROID_MIN_VERSION`(iOS는 `SIGNAL_IOS_MIN_VERSION`)을 올린다. 플랫폼마다 따로 올린다.
+4. 서버를 다시 띄운다. 값이 `1.2.3` 모양이 아니면 서버가 뜨지 않는다.
+5. 확인: `curl "http://127.0.0.1:8010/v1/app-versions/android?current=막으려는버전"`이 `"update":"required"`를 주고, 새 버전을 넣으면 `"none"`을 준다.
+6. 잘못 막았으면 값을 되돌리고 서버를 다시 띄운다. 앱은 다음에 켤 때 풀린다.
+
+## 8. CI가 실패할 때
 
 | 실패한 단계 | 조치 |
 | --- | --- |
@@ -79,4 +90,5 @@
 
 | 날짜 | 절차 | 결과 |
 | --- | --- | --- |
-| 2026-12-29 | 7번 의존성 취약점 검사 (vite, dnspython, opentelemetry) | 패치 버전으로 올려 0건, 테스트 통과 |
+| 2026-12-29 | 7번 5단계: 임시 서버에 최소·최신 버전을 세 가지로 넣고 `curl`과 앱의 HTTP 클라이언트로 호출 | `required`, `recommended`, `none`이 값대로 나옴 |
+| 2026-12-29 | 8번 의존성 취약점 검사 (vite, dnspython, opentelemetry) | 패치 버전으로 올려 0건, 테스트 통과 |
