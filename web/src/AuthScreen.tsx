@@ -11,6 +11,7 @@ type Props = {
   onMode: (mode: Mode) => void;
   onEnter: (token: string, member: Member) => void;
   onPolicy: () => void;
+  onTerms: () => void;
   /** 처음 보일 안내. 세션이 만료되어 이 화면으로 왔을 때 그 이유를 보인다 (ADR-0039). */
   initialNotice?: string;
   locale?: string;
@@ -24,12 +25,14 @@ export default function AuthScreen({
   onMode,
   onEnter,
   onPolicy,
+  onTerms,
   initialNotice = "",
   locale = deviceLocale(),
   iphone = /iPhone|iPad/.test(navigator.userAgent),
 }: Props) {
   const [notice, setNotice] = useState(initialNotice);
   const [ageAffirmed, setAgeAffirmed] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [chinaAccepted, setChinaAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,6 +56,10 @@ export default function AuthScreen({
       setNotice("만 14세 이상임을 확인해 주세요.");
       return;
     }
+    if (mode === "signup" && !termsAgreed) {
+      setNotice("이용약관을 읽고 동의해 주세요.");
+      return;
+    }
     if (mode === "signup" && region === "CN" && !chinaAccepted) {
       setNotice("처리 고지를 확인하고 별도로 동의해 주세요.");
       return;
@@ -67,6 +74,7 @@ export default function AuthScreen({
               credential,
               redirectUri: webRedirectUri,
               ageAffirmed,
+              termsAgreed,
               marketingOptIn: marketing,
               region,
               chinaNoticeAccepted: chinaAccepted,
@@ -103,6 +111,10 @@ export default function AuthScreen({
             <span>만 14세 이상입니다.</span>
           </label>
           <label className="choice">
+            <input type="checkbox" checked={termsAgreed} onChange={(event) => setTermsAgreed(event.target.checked)} />
+            <span>이용약관을 읽었고 동의합니다. 동의해야 가입할 수 있습니다.</span>
+          </label>
+          <label className="choice">
             <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
             <span>이벤트·홍보 안내를 받겠습니다. 거절해도 가입할 수 있습니다.</span>
           </label>
@@ -120,6 +132,9 @@ export default function AuthScreen({
       ) : null}
       <p className="region">지역 {region || "그 밖"}</p>
       <div className="links">
+        <button type="button" className="text-link" onClick={onTerms}>
+          이용약관
+        </button>
         <button type="button" className="text-link" onClick={onPolicy}>
           개인정보 처리방침
         </button>

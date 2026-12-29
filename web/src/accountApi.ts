@@ -28,6 +28,9 @@ export type Member = {
   china_notice_at: string | null;
   policy_version: string;
   created_at: string;
+  /** 가입할 때 동의한 이용약관 (ADR-0041). 약관이 생기기 전에 가입했으면 null이다. */
+  terms_version: string | null;
+  terms_agreed_at: string | null;
   access: AccessItem[];
   settings: SavedSetting[];
 };
@@ -41,6 +44,7 @@ export type SignupBody = {
   credential: string;
   redirectUri: string;
   ageAffirmed: boolean;
+  termsAgreed: boolean;
   marketingOptIn: boolean;
   region: string;
   chinaNoticeAccepted: boolean;
@@ -122,6 +126,7 @@ export async function signup(body: SignupBody): Promise<Session> {
       credential: body.credential,
       redirect_uri: body.redirectUri,
       age_affirmed: body.ageAffirmed,
+      terms_agreed: body.termsAgreed,
       marketing_opt_in: body.marketingOptIn,
       region: body.region,
       china_notice_accepted: body.chinaNoticeAccepted,
@@ -141,6 +146,38 @@ export async function login(credential: string, redirectUri: string): Promise<Se
     }),
   });
   return sessionFrom(payload);
+}
+
+export type TermsDocument = {
+  version: string;
+  articles: { title: string; paragraphs: string[] }[];
+};
+
+function isTerms(value: unknown): value is TermsDocument {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const body = value as Record<string, unknown>;
+  return (
+    typeof body.version === "string" &&
+    Array.isArray(body.articles) &&
+    body.articles.every(
+      (article) =>
+        typeof article === "object" &&
+        article !== null &&
+        typeof (article as Record<string, unknown>).title === "string" &&
+        Array.isArray((article as Record<string, unknown>).paragraphs),
+    )
+  );
+}
+
+/** 이용약관 본문 (`GET /v1/terms`, ADR-0041). 로그인 없이 부른다. */
+export async function fetchTerms(): Promise<TermsDocument> {
+  const payload = await send("/v1/terms", {});
+  if (!isTerms(payload)) {
+    throw new Error("이용약관 형식이 예상과 다릅니다.");
+  }
+  return payload;
 }
 
 export async function viewMember(token: string): Promise<Member> {

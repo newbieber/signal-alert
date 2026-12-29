@@ -9,9 +9,10 @@ type Props = {
   /** 서버가 로그인이 끝났다고 답했을 때. 서버가 준 이유를 넘긴다 (세션 만료, ADR-0039). */
   onSignedOut: (reason: string) => void;
   onPolicy: () => void;
+  onTerms: () => void;
 };
 
-export default function AccountHome({ token, member, onMember, onLeave, onSignedOut, onPolicy }: Props) {
+export default function AccountHome({ token, member, onMember, onLeave, onSignedOut, onPolicy, onTerms }: Props) {
   const [marketing, setMarketing] = useState(member.marketing_opt_in);
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -44,6 +45,11 @@ export default function AccountHome({ token, member, onMember, onLeave, onSigned
       <p className="fact">만 14세 이상 확인 {member.age_affirmed_at}</p>
       {member.china_notice_at ? <p className="fact">중국 처리 고지 동의 {member.china_notice_at}</p> : null}
       <p className="fact">처리방침 버전 {member.policy_version}</p>
+      <p className="fact">
+        {member.terms_version
+          ? `이용약관 버전 ${member.terms_version} · 동의 ${member.terms_agreed_at}`
+          : "이용약관 동의 기록 없음 (약관이 생기기 전에 가입)"}
+      </p>
       <p className="fact">가입 {member.created_at}</p>
       <label className="choice">
         <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
@@ -151,6 +157,9 @@ export default function AccountHome({ token, member, onMember, onLeave, onSigned
       ))}
       {notice ? <p className="notice">{notice}</p> : null}
       <div className="links">
+        <button type="button" className="text-link" onClick={onTerms}>
+          이용약관
+        </button>
         <button type="button" className="text-link" onClick={onPolicy}>
           개인정보 처리방침
         </button>

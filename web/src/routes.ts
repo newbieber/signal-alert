@@ -1,12 +1,13 @@
 /** 웹의 주소 체계 (ADR-0033). 화면마다 주소가 하나씩 있다. React를 모르는 순수 함수만 둔다. */
 
-export type Route = "login" | "signup" | "account" | "privacy" | "notFound";
+export type Route = "login" | "signup" | "account" | "privacy" | "terms" | "notFound";
 
 const paths: Record<Exclude<Route, "notFound">, string> = {
   login: "/",
   signup: "/signup",
   account: "/account",
   privacy: "/privacy",
+  terms: "/terms",
 };
 
 const titles: Record<Route, string> = {
@@ -14,6 +15,7 @@ const titles: Record<Route, string> = {
   signup: "회원가입",
   account: "내 정보",
   privacy: "개인정보 처리방침",
+  terms: "이용약관",
   notFound: "찾을 수 없는 주소",
 };
 
@@ -37,7 +39,7 @@ export function pageTitle(route: Route): string {
  * 로그인 상태와 맞지 않는 화면이면 보낼 주소, 맞으면 null.
  *
  * 로그인했는데 로그인·가입 화면이면 내 정보로, 로그인하지 않았는데 내 정보면 로그인으로 보낸다.
- * 처리방침과 없는 주소는 로그인과 상관없이 그대로 보인다.
+ * 처리방침, 이용약관, 없는 주소는 로그인과 상관없이 그대로 보인다.
  */
 export function redirectFor(route: Route, signedIn: boolean): string | null {
   if (signedIn && (route === "login" || route === "signup")) {

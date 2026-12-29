@@ -4,6 +4,7 @@ import AuthScreen from "./AuthScreen";
 import NotFound from "./NotFound";
 import PrivacyPolicy from "./PrivacyPolicy";
 import { hiddenFromSearch, matchRoute, pageTitle, pathFor, redirectFor } from "./routes";
+import Terms from "./Terms";
 import { goBack, usePath } from "./usePath";
 import { useSession } from "./useSession";
 
@@ -41,6 +42,9 @@ export default function App() {
   if (route === "privacy") {
     return <PrivacyPolicy onBack={() => goBack(go, pathFor(signedIn ? "account" : "login"))} />;
   }
+  if (route === "terms") {
+    return <Terms onBack={() => goBack(go, pathFor(signedIn ? "account" : "signup"))} />;
+  }
   if (route === "notFound") {
     return <NotFound onHome={() => go(pathFor("login"))} />;
   }
@@ -64,6 +68,7 @@ export default function App() {
           session.leave();
         }}
         onPolicy={() => go(pathFor("privacy"))}
+        onTerms={() => go(pathFor("terms"))}
       />
     );
   }
@@ -77,6 +82,7 @@ export default function App() {
       }}
       initialNotice={signedOutReason}
       onPolicy={() => go(pathFor("privacy"))}
+      onTerms={() => go(pathFor("terms"))}
     />
   );
 }
