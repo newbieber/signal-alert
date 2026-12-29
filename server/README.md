@@ -167,6 +167,7 @@ SIGNAL_KAFKA_BOOTSTRAP=127.0.0.1:9094
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=
+SIGNAL_CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 ```
 
 `SIGNAL_MARKET_DATA`로 시세 출처를 고른다. 기본값은 `toss`이고 지금은 이 값만 지원한다. 다른 값을 넣으면 서버가 뜨기 전에 설정 오류로 멈춘다. 시세 어댑터를 정하는 조립 지점은 `adapters/market_data/__init__.py`의 `build_market_data` 한 곳뿐이다 ([ADR-0016](../docs/adr/0016-market-data-adapters.md)).

@@ -58,6 +58,17 @@ def test_browser_on_5173_may_read_health(tmp_path, monkeypatch):
     assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5173"
 
 
+def test_only_configured_origins_may_read_and_wildcard_is_ignored(tmp_path, monkeypatch):
+    settings = _settings(tmp_path).model_copy(update={"cors_origins": "https://signal.example/, *"})
+    with TestClient(create_app(settings)) as client:
+        allowed = client.get("/", headers={"Origin": "https://signal.example"})
+        local = client.get("/", headers={"Origin": "http://127.0.0.1:5173"})
+        other = client.get("/", headers={"Origin": "https://other.example"})
+    assert allowed.headers["access-control-allow-origin"] == "https://signal.example"
+    assert "access-control-allow-origin" not in local.headers
+    assert "access-control-allow-origin" not in other.headers
+
+
 def test_server_does_not_start_on_a_database_without_migrations(tmp_path, monkeypatch):
     from signals.adapters.db.schema import SchemaOutOfDate
 

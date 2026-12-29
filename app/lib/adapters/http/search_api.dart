@@ -1,13 +1,14 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:signal_app/adapters/http/server_base.dart';
 import 'package:signal_app/domain/stock.dart';
 import 'package:signal_app/ports/stock_search.dart';
 
 /// 종목 검색 API 클라이언트 (`GET /v1/symbols?q=`, docs/screens/stock.md 3번). 로그인 없이 부른다 (ADR-0026).
 /// 서버의 snake_case는 이 파일에서만 바꾼다 (conventions 7번).
 class SearchApi implements StockSearch {
-  SearchApi({this.base = 'http://127.0.0.1:8010', http.Client? client}) : _client = client ?? http.Client();
+  SearchApi({this.base = serverBase, http.Client? client}) : _client = client ?? http.Client();
 
   final String base;
   final http.Client _client;

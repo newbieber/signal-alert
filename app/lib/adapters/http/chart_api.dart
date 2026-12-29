@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:signal_app/adapters/http/server_base.dart';
 import 'package:signal_app/domain/market.dart';
 import 'package:signal_app/ports/chart_source.dart';
 
@@ -13,8 +14,7 @@ import 'package:signal_app/ports/chart_source.dart';
 typedef ChartHeaders = Future<Map<String, String>> Function();
 
 class ChartApi implements ChartSource {
-  ChartApi({this.base = 'http://127.0.0.1:8010', http.Client? client, this.headers})
-    : _client = client ?? http.Client();
+  ChartApi({this.base = serverBase, http.Client? client, this.headers}) : _client = client ?? http.Client();
 
   final String base;
   final http.Client _client;

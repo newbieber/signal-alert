@@ -11,7 +11,7 @@ npm run dev
 
 주소는 `http://127.0.0.1:5173` 이다.
 
-구글 버튼이 실제로 동작하려면 `.env.example`을 복사해 `web/.env`를 만들고 `VITE_GOOGLE_CLIENT_ID`를 넣는다. 시크릿은 서버 `.env`에만 둔다. 명령은 Windows PowerShell과 Mac이 같다.
+구글 버튼이 실제로 동작하려면 `.env.example`을 복사해 `web/.env`를 만들고 `VITE_GOOGLE_CLIENT_ID`를 넣는다. 시크릿은 서버 `.env`에만 둔다. 서버 주소가 로컬이 아니면 `VITE_SERVER_URL`에 넣고, 서버 `.env`의 `SIGNAL_CORS_ORIGINS`에 이 웹의 주소를 더한다. 명령은 Windows PowerShell과 Mac이 같다.
 
 ## 시각 주고받기
 

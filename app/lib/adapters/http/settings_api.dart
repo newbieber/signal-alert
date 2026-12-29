@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:signal_app/adapters/http/server_base.dart';
 import 'package:signal_app/domain/method_settings.dart';
 import 'package:signal_app/ports/settings_gateway.dart';
 
 /// 내 수치 API 클라이언트 (ADR-0028). 서버의 snake_case는 이 파일에서만 바꾼다 (conventions 7번).
 class SettingsApi implements SettingsGateway {
-  SettingsApi({this.base = 'http://127.0.0.1:8010', http.Client? client}) : _client = client ?? http.Client();
+  SettingsApi({this.base = serverBase, http.Client? client}) : _client = client ?? http.Client();
 
   final String base;
   final http.Client _client;

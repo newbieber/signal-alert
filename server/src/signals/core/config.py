@@ -27,6 +27,18 @@ class Settings(BaseSettings):
     google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
     google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
     privacy_contact: str = Field(default="", validation_alias="SIGNAL_PRIVACY_CONTACT")
+    # 브라우저에서 이 서버를 불러도 되는 웹 주소(쉼표로 나눔). 기본값은 로컬 Vite 개발 서버다.
+    # 환경마다 주소가 달라서 코드가 아니라 설정에 둔다. `*`는 받지 않는다 (cors_origin_list).
+    cors_origins: str = Field(
+        default="http://127.0.0.1:5173,http://localhost:5173",
+        validation_alias="SIGNAL_CORS_ORIGINS",
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """허용할 출처 목록. 빈 칸과 `*`는 뺀다. 모든 출처를 여는 설정은 실수로도 켜지지 않게 한다."""
+        origins = [item.strip().rstrip("/") for item in self.cors_origins.split(",")]
+        return [item for item in origins if item and item != "*"]
 
 
 def project_root() -> Path:

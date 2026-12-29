@@ -1,4 +1,5 @@
-export const serverUrl = "http://127.0.0.1:8010/";
+// 서버 주소는 환경마다 달라서 빌드할 때 VITE_SERVER_URL로 넣는다. 비어 있으면 로컬 서버다.
+export const serverUrl = `${(import.meta.env.VITE_SERVER_URL || "http://127.0.0.1:8010").replace(/\/+$/, "")}/`;
 
 export type HealthResponse = {
   status: string;
