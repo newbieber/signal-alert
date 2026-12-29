@@ -19,7 +19,8 @@ android {
         applicationId = "com.newbieber.signal"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // 지원 범위는 ADR-0035. Flutter 기본값을 따르면 Flutter를 올릴 때 조용히 바뀌므로 숫자로 적는다.
+        minSdk = 26 // Android 8.0
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

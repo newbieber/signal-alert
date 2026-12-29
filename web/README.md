@@ -13,6 +13,10 @@ npm run dev
 
 구글 버튼이 실제로 동작하려면 `.env.example`을 복사해 `web/.env`를 만들고 `VITE_GOOGLE_CLIENT_ID`를 넣는다. 시크릿은 서버 `.env`에만 둔다. 서버 주소가 로컬이 아니면 `VITE_SERVER_URL`에 넣고, 서버 `.env`의 `SIGNAL_CORS_ORIGINS`에 이 웹의 주소를 더한다. 명령은 Windows PowerShell과 Mac이 같다.
 
+## 지원 범위
+
+주요 브라우저 모두에 들어온 지 30개월이 지난 기능만 쓴다 (Baseline Widely Available, [ADR-0035](../docs/adr/0035-support-range.md)). `vite.config.ts`의 `build.target`에 적혀 있다.
+
 ## 주소
 
 화면마다 주소가 있다 ([ADR-0033](../docs/adr/0033-web-routes.md)). 규칙은 `src/routes.ts`에 있다.
