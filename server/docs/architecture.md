@@ -9,12 +9,13 @@
 ```mermaid
 flowchart TD
     subgraph entry["진입점 · 조립 지점"]
-        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert"]
+        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert / --add-notice / --usage"]
         APP["api/app.py<br/>create_app()"]
     end
 
     subgraph api["api/v1 — HTTP"]
-        ROUTER["accounts.py<br/>경로, 상태 코드"]
+        MW["security_headers.py · rate_limit.py<br/>모든 요청이 지나는 미들웨어 (3번 첫 흐름)"]
+        ROUTER["accounts.py · releases.py · support.py<br/>경로, 상태 코드"]
         SCHEMA["schemas.py<br/>요청·응답 Pydantic"]
     end
 
@@ -27,6 +28,8 @@ flowchart TD
         SCHED["schedule.py<br/>매일 07:10 (로컬 스케줄러 --schedule)"]
         RELAY["relay_service.py<br/>큐에 안 넣은 alerts → AlertPublisher"]
         CONSUMER["consumer_service.py<br/>AlertQueue → sent_at 확인 → Notifier → ack"]
+        SUPPORT["support_service.py<br/>공지 넣기·빼기, 지금 보일 것 고르기"]
+        USAGE["usage_service.py<br/>사용 지표: 이미 있는 데이터의 건수"]
     end
 
     subgraph shapes["services/ports.py — 포트(Protocol)"]
@@ -39,6 +42,9 @@ flowchart TD
         P3["IdentitySource"]
         P4["MarketDataSource · StockListSource"]
         P5["Notifier"]
+        P10["NoticeRepository"]
+        P11["UsageReader"]
+        P12["RateCounter"]
     end
 
     subgraph impl["adapters — 구현체"]
@@ -51,12 +57,15 @@ flowchart TD
         R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
         R5["notify/slack.py · console.py (다음 fcm.py)<br/>httpx"]
         R9["queue/kafka.py (AWS에서는 SQS도 후보)<br/>confluent-kafka"]
+        R10["db/notice_repo.py · db/usage_repo.py<br/>SQLAlchemy"]
+        R11["cache/redis_rate.py · cache/memory_rate.py<br/>Redis가 없으면 메모리"]
     end
 
     subgraph domain["domain — 순수 파이썬"]
         CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure, check_run"]
-        ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침"]
+        ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침, 이용약관, 세션 만료"]
         STOCKS["stocks/<br/>ListedStock·StoredStock, 거래소 → 시장"]
+        OTHERS["releases/ · support/ · limits/<br/>앱 버전 판정, 공지·자주 묻는 질문, 요청 횟수 규칙"]
     end
 
     CORE["core — Settings, DB 엔진"]
@@ -67,8 +76,18 @@ flowchart TD
     CLI --> ALERTREQ
     ALERTREQ --> P7
     R1 -. 구현 .-> P7
-    APP --> ROUTER
-    APP --> R1 & R3 & R7
+    APP --> MW --> ROUTER
+    APP --> R1 & R3 & R7 & R10 & R11
+    MW --> P12
+    ROUTER --> SUPPORT
+    SUPPORT --> P10
+    USAGE --> P11
+    CLI --> SUPPORT & USAGE
+    CLI --> R10
+    R10 -. 구현 .-> P10 & P11
+    R11 -. 구현 .-> P12
+    MW --> OTHERS
+    ROUTER --> OTHERS
     APP --> SCHED
     ROUTER --> SCHEMA
     ROUTER --> ACCOUNT
@@ -100,7 +119,7 @@ flowchart TD
     services --> CORE
 ```
 
-그림에서 볼 것은 세 가지다.
+그림에서 볼 것은 네 가지다. 그림에는 계층마다 대표적인 파일만 그렸다. 차트, 내 수치, 조회 수의 서비스와 포트는 빠져 있고 README의 폴더 표와 `services/ports.py`가 전체 목록이다.
 
 - **domain은 어디에도 의존하지 않는다.** FastAPI, SQLAlchemy, httpx를 import하지 않으므로 지표 계산과 가입 규칙을 순수 파이썬만으로 테스트한다.
 - **services는 포트에만 의존한다.** `check_service`는 토스나 슬랙 구현체가 아니라 `MarketDataSource`와 `Notifier` 포트를 받는다. 테스트 `test_services_import_only_allowed_modules`가 services의 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. 2026-11-10 전에는 금지 목록 방식이어서 `symbol_repo`를 직접 import한 두 곳을 잡지 못했다 (ADR-0020).
@@ -120,36 +139,78 @@ flowchart TD
 | `AlertQueue` | 큐에서 메시지 하나 읽기·ack(오프셋 커밋) | `KafkaAlertQueue` | SQS (AWS로 올릴 때 정함) | `QueueError` |
 | `StockRepository` | 종목 목록(`stocks`) 맞추기, commit | `SqlAlchemyStockRepository` | — | — |
 | `StockListSource` | 거래소별 상장 종목 목록 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
-| `AccountRepository` | 회원·세션·접속기록, commit | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
+| `AccountRepository` | 회원·세션·접속기록, commit. 세션은 마지막으로 쓴 시각을 고쳐 적고 만료된 것을 지운다 ([ADR-0039](../../docs/adr/0039-session-expiry.md)) | `SqlAlchemyAccountRepository` | — | `RepositoryConflict` |
 | `IdentitySource` | 인증 코드 → 검증된 신원 정보 | `GoogleIdentity` | 애플 | 도메인 `AccountError` |
 | `MarketDataSource` | 일봉 | `TossMarketData` | `KisMarketData` | `MarketDataError` |
 | `Notifier` | 알림 글 한 건 | `SlackNotifier` | `FcmNotifier` | `NotifyError` |
+| `NoticeRepository` | 공지 넣기·빼기·읽기, commit ([ADR-0038](../../docs/adr/0038-notices-faq-contact.md)) | `SqlAlchemyNoticeRepository` (`notices`) | — | — |
+| `UsageReader` | 사용 지표용 건수 세기. 회원을 알아볼 값은 돌려주지 않는다 ([ADR-0037](../../docs/adr/0037-usage-metrics.md)) | `SqlAlchemyUsageReader` | — | — |
+| `RateCounter` | 키를 한 번 세고 이번 창의 횟수와 남은 초를 돌려준다 ([ADR-0040](../../docs/adr/0040-rate-limit.md)) | `RedisRateCounter`, Redis가 없으면 `MemoryRateCounter` | — | `RateCounterError` (부르는 쪽은 막지 않고 통과시킨다) |
 
 예외도 포트와 함께 정의한다. 서비스는 "토스가 403을 돌려줬다"는 사실 대신 "시세를 못 받았다"는 것만 알고 다음 종목으로 넘어간다.
+
+`RateCounter`는 구현체를 설정으로 고른다. `SIGNAL_REDIS_URL`이 있으면 Redis, 없으면 메모리를 `create_app`이 넣는다. 시세 어댑터와 같은 방식이다.
 
 ## 3. 흐름 세 가지
 
 ### 요청 하나: `GET /v1/accounts/me`
 
+모든 요청은 엔드포인트에 닿기 전에 미들웨어 세 겹을 지난다 (`api/app.py`).
+
+```mermaid
+flowchart LR
+    C["앱 · 웹"] --> S["보안 헤더<br/>security_headers.py"]
+    S --> O["CORS<br/>허용 출처는 설정"]
+    O --> R["요청 횟수 제한<br/>rate_limit.py"]
+    R --> E["엔드포인트"]
+    R <--> RC[("RateCounter<br/>Redis · 메모리")]
+    R -. "한도 초과" .-> X["429 + Retry-After"]
+```
+
+| 겹 | 하는 일 | 왜 이 자리인가 |
+| --- | --- | --- |
+| 보안 헤더 (가장 바깥) | 모든 응답에 `Content-Security-Policy`, `X-Content-Type-Options` 등을 붙인다. 로그인한 요청의 응답에는 `Cache-Control: no-store` ([ADR-0042](../../docs/adr/0042-security-headers.md)) | 안쪽에서 바로 끝나는 응답(429, CORS 확인 응답)에도 헤더가 붙어야 한다 |
+| CORS | `SIGNAL_CORS_ORIGINS`에 있는 출처만 허용한다 | 429 응답에도 CORS 헤더가 붙어야 웹이 이유를 읽는다. 그래서 횟수 제한보다 바깥이다 |
+| 요청 횟수 제한 | 한 주소가 1분에 일반 120번, 로그인·가입 10번. 넘으면 429 ([ADR-0040](../../docs/adr/0040-rate-limit.md)) | 엔드포인트와 DB에 닿기 전에 막는다 |
+
+Starlette는 나중에 더한 미들웨어를 바깥에 세운다. 그래서 코드에는 횟수 제한, CORS, 보안 헤더 순서로 적혀 있다. 순서를 바꾸면 429 응답에서 CORS 헤더나 보안 헤더가 빠진다. 테스트가 둘 다 확인한다.
+
+부가 기능이 죽어도 요청은 처리한다. 횟수를 세는 Redis에 닿지 못하면 제한 없이 통과시키고 로그를 1분에 한 번 남긴다. 조회 수를 세는 Redis가 죽어도 차트는 그대로 준다. 반대로 설정이 틀리면(앱 버전 정책의 버전 모양) 서버가 뜨지 않는다.
+
+세 겹을 지난 뒤, 로그인이 필요한 엔드포인트는 토큰으로 회원을 찾으면서 세션이 만료됐는지 본다 ([ADR-0039](../../docs/adr/0039-session-expiry.md)).
+
 ```mermaid
 sequenceDiagram
     participant App as 앱·웹
+    participant MW as 미들웨어 세 겹
     participant API as api/v1/accounts.py
     participant Svc as AccountService
     participant Repo as SqlAlchemyAccountRepository
     participant DB as MySQL
 
-    App->>API: Authorization: Bearer 토큰
+    App->>MW: Authorization: Bearer 토큰
+    MW->>MW: 횟수 세기 (한도를 넘으면 여기서 429)
+    MW->>API: 통과
     API->>API: 세션 열기 (Depends)
     API->>Svc: authenticate(토큰)
     Svc->>Svc: sha256(토큰)
-    Svc->>Repo: member_by_token_hash(해시)
-    Repo->>DB: SELECT sessions ⋈ members
+    Svc->>Repo: session_by_token_hash(해시)
+    Repo->>DB: SELECT sessions, members
     DB-->>Repo: 행
-    Repo-->>Svc: Member
-    Svc->>Repo: add_log("view") → commit()
-    Svc-->>API: Member, 접속기록
-    API-->>App: MemberResponse (JSON)
+    Repo-->>Svc: StoredSession (회원, 로그인한 시각, 마지막으로 쓴 시각)
+    alt 30일 쓰지 않았거나 로그인한 지 90일
+        Svc->>Repo: delete_session(해시) → commit()
+        Svc-->>API: AuthRequired (이유)
+        API-->>App: 401
+    else 유효
+        opt 마지막으로 쓴 지 한 시간이 넘음
+            Svc->>Repo: touch_session(해시, 지금) → commit()
+        end
+        Svc->>Repo: add_log("view") → commit()
+        Svc-->>API: Member, 접속기록
+        API-->>MW: MemberResponse (JSON)
+        MW-->>App: 보안 헤더와 Cache-Control: no-store를 붙여 응답
+    end
 ```
 
 ### 매일 검사: 스케줄러 → `--once` → `check_runs` → `alerts` → 릴레이 → Kafka → 소비자
@@ -211,6 +272,7 @@ sequenceDiagram
 - 소비자는 오프셋을 맨 뒤에 커밋한다. 같은 메시지를 다시 읽는 일은 생기지만 `sent_at`이 막아서, 슬랙에 한 번 더 가는 건 "보낸 뒤 `sent_at` 기록 전"에 죽었을 때뿐이다. 메시지에는 번호만 담고 글은 보내기 직전에 DB에서 읽는다 (ADR-0019 "만든 것 (2026-11-19)").
 - 끝낼 때는 `started_at`이 내가 적은 값일 때만 고친다. 오래 걸려 다른 실행이 넘겨받았으면 그쪽 기록을 덮지 않는다.
 - `--once --no-notify`는 미리 보기라서 DB에 쓰지 않고 알림 본문을 터미널에 바로 낸다(`execute_check`).
+- `--once`는 검사 뒤에 검사 결과와 상관없는 정리 두 가지를 한다. Redis에 쌓인 조회 수를 DB로 옮기고(ADR-0025), 만료된 로그인 세션을 지운다(ADR-0039). 둘 다 실패해도 검사 결과는 그대로다.
 
 API 서버는 검사를 돌리지 않는다(2026-11-18, ADR-0019). 예전에는 API 서버 lifespan의 일정 루프가 07:10에 Taskiq `InMemoryBroker`(같은 프로세스 함수 호출)로 검사를 돌렸고, 서버가 2대면 검사도 두 번 돌았다. `POST /checks`도 같이 없앴다. 배치 입구를 `--once` 하나로 두려는 것이다. 2026-11-19에 릴레이가 보내는 곳을 Kafka로 바꾸고 소비자(`--consume`)가 슬랙에 보내게 했다. 로컬에서 띄우는 프로세스는 API 서버, 스케줄러, 소비자 셋이다.
 
