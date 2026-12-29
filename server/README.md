@@ -124,6 +124,8 @@ uv run signal --relay              # alerts에 남은, 큐에 안 넣은 알림�
 uv run signal --once --no-notify   # 미리 보기: 슬랙에 보내지 않고 터미널에만, 실행 기록도 안 남김
 uv run signal --measure            # 개발용 측정: 조건이 처음 켜진 뒤 5·10·20일 수익률·적중률 표
 uv run signal --measure --horizons 3,7
+uv run signal --usage              # 사용 지표: 최근 30일의 가입·로그인·내 수치 저장·종목 조회·알림·검사 건수 (ADR-0037)
+uv run signal --usage --days 7
 uv run python scripts/measure_api.py  # 개발용: API 응답 시간 p50·p95 (임시 SQLite, 시세를 부르지 않음. ADR-0034)
 uv run signal --sync-stocks        # 거래소별 상장 종목 목록을 받아 stocks 테이블을 새로 맞춤
 uv run signal --add-alert SOXL     # 이 종목을 매일 검사에 넣음 (stocks에 있어야 함)

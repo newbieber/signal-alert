@@ -320,3 +320,27 @@ class SettingsRepository(Protocol):
         """그 회원이 저장한 범위 전부 (scope, 저장한 것). 열람에 쓴다."""
 
     async def commit(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class UsageCounts:
+    """기간 [since, until) 안의 건수. `_total`로 끝나는 값만 기간과 상관없는 지금의 수다."""
+
+    members_total: int
+    signups: int
+    logins: int
+    settings_members_total: int  # 내 수치를 하나라도 저장한 회원 수
+    settings_saved: int  # 기간 안에 내 수치를 저장하거나 고친 건수
+    alert_stocks_total: int  # 매일 검사하는 종목 수
+    stock_views: int
+    stocks_viewed: int  # 한 번이라도 조회된 종목 수
+    alerts_fired: int
+    alerts_sent: int
+    runs_succeeded: int
+    runs_failed: int
+
+
+class UsageReader(Protocol):
+    """사용 지표용 건수를 센다 (ADR-0037). 회원을 알아볼 수 있는 값은 돌려주지 않는다."""
+
+    async def count(self, since: datetime, until: datetime) -> UsageCounts: ...

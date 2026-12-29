@@ -25,6 +25,7 @@ from signals.adapters.db.candle_repo import SqlAlchemyStoredDaily, candle_reposi
 from signals.adapters.db.check_run_repo import SqlAlchemyAlertOutbox, SqlAlchemyCheckRuns
 from signals.adapters.db.schema import SchemaOutOfDate, ensure_schema_current
 from signals.adapters.db.stock_repo import stock_repositories
+from signals.adapters.db.usage_repo import SqlAlchemyUsageReader
 from signals.adapters.market_data import build_market_data, build_stock_list
 from signals.adapters.notify.console import ConsoleNotifier
 from signals.adapters.notify.slack import SlackNotifier
@@ -42,6 +43,7 @@ from signals.services.ports import QueueError
 from signals.services.relay_service import relay_alerts
 from signals.services.schedule import CHECK_AT, log, schedule_loop
 from signals.services.stock_service import sync_stocks
+from signals.services.usage_service import DEFAULT_DAYS, usage_report
 from signals.services.view_service import flush_views
 
 
@@ -115,6 +117,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="일봉 매일 수집: 최신 쪽부터 받아 저장된 가장 최신 거래일과 겹칠 때까지 채운다 (ADR-0023). "
         "종목을 안 주면 알림 요청이 있는 종목 전부.",
     )
+    parser.add_argument(
+        "--usage",
+        action="store_true",
+        help="사용 지표: 최근 기간의 가입, 로그인, 내 수치 저장, 종목 조회, 알림, 검사 건수를 센다 (ADR-0037). "
+        "이미 있는 데이터를 세기만 하고 회원을 알아볼 수 있는 값은 출력하지 않는다.",
+    )
+    parser.add_argument("--days", type=int, default=DEFAULT_DAYS, help="--usage가 볼 기간(일). 기본 30, 최대 365.")
     return parser
 
 
@@ -207,6 +216,17 @@ async def run_flush_views(settings) -> None:
         return
     async with open_database(settings) as session_factory:
         await _flush_views(settings, session_factory)
+
+
+async def run_usage(settings, days: int) -> None:
+    async with open_database(settings) as session_factory:
+        try:
+            lines = await usage_report(SqlAlchemyUsageReader(session_factory), days, datetime.now(UTC))
+        except ValueError as error:
+            log(str(error))
+            raise SystemExit(2) from error
+    for line in lines:
+        print(line)
 
 
 async def run_relay(settings) -> bool:
@@ -387,6 +407,9 @@ def run_command(args: argparse.Namespace, settings) -> None:
         return
     if args.sync_stocks:
         asyncio.run(run_sync_stocks(settings))
+        return
+    if args.usage:
+        asyncio.run(run_usage(settings, args.days))
         return
     if args.flush_views:
         asyncio.run(run_flush_views(settings))
