@@ -32,6 +32,14 @@ npm run dev
 
 배포할 서버는 모든 경로에 `index.html`을 주어야 새로 고침이 된다.
 
+## 보안 헤더
+
+빌드하면 페이지의 `<head>`에 CSP가 들어간다 ([ADR-0042](../docs/adr/0042-security-headers.md)). 규칙은 `src/csp.ts`에 있다. 스크립트는 같은 출처와 구글 로그인만, API 호출은 `VITE_SERVER_URL`의 서버 한 곳만 허용한다. 인라인 스크립트는 돌지 않는다.
+
+- 외부 자원(글꼴, 그림, 스크립트)을 새로 쓰면 `src/csp.ts`에 그 출처를 더해야 한다. 안 더하면 브라우저가 막고 콘솔에 이유가 나온다.
+- 개발 서버(`npm run dev`)에는 CSP가 없다. 빌드한 결과는 `npm run preview`로 확인한다.
+- **웹을 내보내는 서버는 `securityHeaders()`가 돌려주는 헤더를 응답에 붙여야 한다.** 다른 사이트의 틀에 넣는 것을 막는 헤더는 `<meta>`로는 안 된다. `npm run preview`는 이미 붙인다.
+
 ## 시각 주고받기
 
 서버로 시각을 보내거나 받는 기능을 만들 때는 [컨벤션 7-1](../docs/conventions.md#7-1-시각-주고받기-앱웹--서버)을 따른다. 순간은 `toISOString()`(UTC)으로 보내고, 화면에 보일 때만 `Intl.DateTimeFormat`으로 바꾼다.
@@ -47,4 +55,4 @@ npm run typecheck
 npm test
 ```
 
-테스트는 Node에 들어 있는 `node:test`로 돌린다. 지금은 주소 규칙(`src/routes.test.ts`) 8개다.
+테스트는 Node에 들어 있는 `node:test`로 돌린다. 지금은 주소 규칙(`src/routes.test.ts`) 8개와 CSP 규칙(`src/csp.test.ts`) 6개다.
