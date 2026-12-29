@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 POLICY_VERSION = "2026-12-29"
+TERMS_REQUIRED = "이용약관에 동의해야 가입할 수 있습니다."
 CONNECTED_PROVIDER = "google"
 WEB_REDIRECT = "postmessage"
 
@@ -71,6 +72,9 @@ class Member:
     china_notice_at: datetime | None
     policy_version: str
     created_at: datetime
+    # 가입할 때 동의한 이용약관의 버전과 그 순간 (ADR-0041). 약관이 생기기 전에 가입한 회원은 비어 있다.
+    terms_version: str | None = None
+    terms_agreed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,7 @@ def assert_can_signup(
     *,
     provider: str,
     age_affirmed: bool,
+    terms_agreed: bool,
     region: str,
     china_notice_accepted: bool,
 ) -> None:
@@ -100,6 +105,8 @@ def assert_can_signup(
         raise ProviderNotConnected(PROVIDER_LATER)
     if not age_affirmed:
         raise SignupRejected(UNDER_14)
+    if not terms_agreed:
+        raise SignupRejected(TERMS_REQUIRED)
     if region == "CN" and not china_notice_accepted:
         raise SignupRejected(CHINA_NOTICE)
 

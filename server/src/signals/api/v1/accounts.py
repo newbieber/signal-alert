@@ -33,6 +33,7 @@ from signals.domain.accounts.membership import (
     assert_redirect,
 )
 from signals.domain.accounts.policy import privacy_document
+from signals.domain.accounts.terms import terms_document
 from signals.services.account_service import AccountService
 from signals.services.ports import IdentitySource
 from signals.services.settings_service import SavedSetting, list_saved
@@ -62,6 +63,8 @@ async def _member_body(member: Member, access: tuple[AccessRecord, ...], session
         china_notice_at=member.china_notice_at,
         policy_version=member.policy_version,
         created_at=member.created_at,
+        terms_version=member.terms_version,
+        terms_agreed_at=member.terms_agreed_at,
         access=[AccessItem(action=item.action, at=item.at) for item in access],
         settings=[_setting_item(item) for item in settings],
     )
@@ -92,7 +95,7 @@ def _bearer(authorization: str | None) -> str:
     return token
 
 
-def account_router(get_session, source: IdentitySource, privacy_contact: str) -> APIRouter:
+def account_router(get_session, source: IdentitySource, privacy_contact: str, support_contact: str = "") -> APIRouter:
     router = APIRouter()
 
     def service(session: AsyncSession) -> AccountService:
@@ -114,12 +117,18 @@ def account_router(get_session, source: IdentitySource, privacy_contact: str) ->
     def privacy() -> dict:
         return privacy_document(privacy_contact)
 
+    @router.get("/v1/terms")
+    def terms() -> dict:
+        """이용약관 (ADR-0041). 가입 전에 읽으므로 로그인 없이 준다. 앱과 웹은 이 응답을 그대로 보인다."""
+        return terms_document(support_contact)
+
     @router.post("/v1/accounts/signup", response_model=SessionResponse)
     async def signup(body: SignupRequest, session: AsyncSession = Depends(get_session)) -> SessionResponse:
         try:
             assert_can_signup(
                 provider=body.provider,
                 age_affirmed=body.age_affirmed,
+                terms_agreed=body.terms_agreed,
                 region=body.region,
                 china_notice_accepted=body.china_notice_accepted,
             )
@@ -128,6 +137,7 @@ def account_router(get_session, source: IdentitySource, privacy_contact: str) ->
             member, token, access = await service(session).signup(
                 identity,
                 age_affirmed=body.age_affirmed,
+                terms_agreed=body.terms_agreed,
                 marketing_opt_in=body.marketing_opt_in,
                 region=body.region,
                 china_notice_accepted=body.china_notice_accepted,

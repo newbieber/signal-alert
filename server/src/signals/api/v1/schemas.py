@@ -81,6 +81,7 @@ class SignupRequest(BaseModel):
     credential: str = Field(min_length=1, max_length=1024)
     redirect_uri: str = Field(min_length=1, max_length=200)
     age_affirmed: bool
+    terms_agreed: bool  # 이용약관 동의 (ADR-0041). false면 가입을 받지 않는다
     marketing_opt_in: bool = False
     region: str = ""
     china_notice_accepted: bool = False
@@ -146,6 +147,8 @@ class MemberResponse(BaseModel):
     china_notice_at: datetime | None
     policy_version: str
     created_at: datetime
+    terms_version: str | None  # 약관이 생기기 전에 가입했으면 비어 있다
+    terms_agreed_at: datetime | None
     access: list[AccessItem]
     settings: list[SavedSettingItem]  # 내 수치 (ADR-0028). 바꾼 값만
 

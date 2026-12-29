@@ -158,6 +158,8 @@ curl "http://127.0.0.1:8010/v1/symbols/005930/chart?before=2026-03-02&limit=200"
 
 `GET /v1/app-versions/{platform}?current=1.2.3`은 앱이 켜질 때 부르는 업데이트 판정이다. `SIGNAL_ANDROID_MIN_VERSION`보다 낮으면 `required`, `SIGNAL_ANDROID_LATEST_VERSION`보다 낮으면 `recommended`, 아니면 `none`을 준다(iOS도 같다). 기본값 `0.0.0`은 막지도 알리지도 않는다. 언제 올리는지는 [ADR-0036](../docs/adr/0036-app-update-policy.md)에 있다.
 
+`GET /v1/terms`는 이용약관 본문을 로그인 없이 준다. 본문은 `domain/accounts/terms.py` 한 곳에만 있고 초안이다. 가입 요청은 `terms_agreed: true`가 있어야 하고, 동의한 버전과 시각을 회원에 남긴다 ([ADR-0041](../docs/adr/0041-terms-of-service.md)).
+
 `GET /v1/notices`는 지금 보이는 공지를, `GET /v1/support`는 자주 묻는 질문과 문의 메일 주소를 준다. 둘 다 로그인 없이 부른다. 문의 주소는 `SIGNAL_SUPPORT_CONTACT`이고 비우면 `SIGNAL_PRIVACY_CONTACT`를 쓴다 ([ADR-0038](../docs/adr/0038-notices-faq-contact.md)).
 
 한 주소가 1분에 부를 수 있는 횟수는 일반 API 120번, 로그인·가입 10번이다. 넘으면 429와 `Retry-After`를 준다. Redis가 있으면 Redis에서, 없으면 그 서버의 메모리에서 센다. 서버 앞에 프록시를 두면 `SIGNAL_CLIENT_IP_HEADER`를 넣어야 주소를 제대로 가른다 ([ADR-0040](../docs/adr/0040-rate-limit.md)).

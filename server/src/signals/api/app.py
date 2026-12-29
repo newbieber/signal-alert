@@ -129,7 +129,14 @@ def create_app(
     app.include_router(
         support_router(notice_repositories(session_factory), settings.support_contact or settings.privacy_contact)
     )
-    app.include_router(account_router(get_session, source, settings.privacy_contact))
+    app.include_router(
+        account_router(
+            get_session,
+            source,
+            settings.privacy_contact,
+            settings.support_contact or settings.privacy_contact,
+        )
+    )
     # 내 수치 (4단계, ADR-0028). 선언은 로그인 없이, 내 설정은 로그인 필요 (ADR-0026).
     app.include_router(settings_router(get_session, member_dependency(get_session)))
     # 차트는 저장한 일봉을 읽는다. 처음 여는 종목만 토스를 한 번 부른다 (ADR-0023).

@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -20,6 +21,7 @@ from signals.domain.accounts.membership import (
     assert_can_signup,
 )
 from signals.domain.accounts.session import ABSOLUTE, IDLE, SESSION_EXPIRED, is_expired, needs_touch
+from signals.domain.accounts.terms import TERMS_VERSION
 from signals.services.ports import AccountRepository, RepositoryConflict
 
 
@@ -42,6 +44,7 @@ class AccountService:
         identity: VerifiedIdentity,
         *,
         age_affirmed: bool,
+        terms_agreed: bool,
         marketing_opt_in: bool,
         region: str,
         china_notice_accepted: bool,
@@ -49,6 +52,7 @@ class AccountService:
         assert_can_signup(
             provider=identity.provider,
             age_affirmed=age_affirmed,
+            terms_agreed=terms_agreed,
             region=region,
             china_notice_accepted=china_notice_accepted,
         )
@@ -67,6 +71,8 @@ class AccountService:
             china_notice_at=china,
             policy_version=POLICY_VERSION,
             created_at=now,
+            terms_version=TERMS_VERSION,
+            terms_agreed_at=now,
         )
         await self._repo.insert(member)
         await self._repo.add_log(member.id, "signup", now)
@@ -83,18 +89,7 @@ class AccountService:
         now = utcnow()
         if identity.email and identity.email != member.email:
             await self._repo.update_email(member.id, identity.email)
-            member = Member(
-                id=member.id,
-                provider=member.provider,
-                subject=member.subject,
-                email=identity.email,
-                marketing_opt_in=member.marketing_opt_in,
-                processing_suspended=member.processing_suspended,
-                age_affirmed_at=member.age_affirmed_at,
-                china_notice_at=member.china_notice_at,
-                policy_version=member.policy_version,
-                created_at=member.created_at,
-            )
+            member = replace(member, email=identity.email)
             await self._repo.add_log(member.id, "correct", now)
         await self._repo.add_log(member.id, "login", now)
         token = secrets.token_urlsafe(32)
@@ -135,18 +130,7 @@ class AccountService:
         await self._repo.update_marketing(member.id, opt_in)
         await self._repo.add_log(member.id, "correct", now)
         await self._repo.commit()
-        updated = Member(
-            id=member.id,
-            provider=member.provider,
-            subject=member.subject,
-            email=member.email,
-            marketing_opt_in=opt_in,
-            processing_suspended=member.processing_suspended,
-            age_affirmed_at=member.age_affirmed_at,
-            china_notice_at=member.china_notice_at,
-            policy_version=member.policy_version,
-            created_at=member.created_at,
-        )
+        updated = replace(member, marketing_opt_in=opt_in)
         return updated, await self._repo.list_access(member.id)
 
     async def set_suspended(self, member: Member, suspended: bool) -> tuple[Member, tuple[AccessRecord, ...]]:
@@ -154,18 +138,7 @@ class AccountService:
         await self._repo.set_suspended(member.id, suspended)
         await self._repo.add_log(member.id, "suspend" if suspended else "resume", now)
         await self._repo.commit()
-        updated = Member(
-            id=member.id,
-            provider=member.provider,
-            subject=member.subject,
-            email=member.email,
-            marketing_opt_in=member.marketing_opt_in,
-            processing_suspended=suspended,
-            age_affirmed_at=member.age_affirmed_at,
-            china_notice_at=member.china_notice_at,
-            policy_version=member.policy_version,
-            created_at=member.created_at,
-        )
+        updated = replace(member, processing_suspended=suspended)
         return updated, await self._repo.list_access(member.id)
 
     async def logout(self, token: str) -> None:

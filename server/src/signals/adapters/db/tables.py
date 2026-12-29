@@ -90,6 +90,9 @@ class MemberRow(Base):
     china_notice_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     policy_version: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[str] = mapped_column(String(40))
+    # 가입할 때 동의한 이용약관 (ADR-0041). 약관이 생기기 전에 가입한 회원은 비어 있다.
+    terms_version: Mapped[str | None] = mapped_column(String(20))
+    terms_agreed_at: Mapped[str | None] = mapped_column(String(40))
 
 
 class MemberSettingRow(Base):

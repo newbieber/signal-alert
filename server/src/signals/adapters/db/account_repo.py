@@ -34,6 +34,8 @@ def _member(row: MemberRow) -> Member:
         china_notice_at=china,
         policy_version=row.policy_version,
         created_at=parse_stamp(row.created_at),
+        terms_version=row.terms_version,
+        terms_agreed_at=parse_stamp(row.terms_agreed_at) if row.terms_agreed_at else None,
     )
 
 
@@ -74,6 +76,8 @@ class SqlAlchemyAccountRepository:
                 china_notice_at=stamp(member.china_notice_at) if member.china_notice_at else None,
                 policy_version=member.policy_version,
                 created_at=stamp(member.created_at),
+                terms_version=member.terms_version,
+                terms_agreed_at=stamp(member.terms_agreed_at) if member.terms_agreed_at else None,
             )
         )
 

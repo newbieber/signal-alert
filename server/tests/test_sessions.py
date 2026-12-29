@@ -52,6 +52,7 @@ async def _signed_up(factory, subject: str = "sub-1"):
         return await AccountService(SqlAlchemyAccountRepository(session)).signup(
             VerifiedIdentity("google", subject, f"{subject}@example.com"),
             age_affirmed=True,
+            terms_agreed=True,
             marketing_opt_in=False,
             region="KR",
             china_notice_accepted=False,

@@ -52,6 +52,7 @@ def _signup(**overrides) -> dict:
         "credential": "person-a",
         "redirect_uri": "postmessage",
         "age_affirmed": True,
+        "terms_agreed": True,
         "marketing_opt_in": False,
         "region": "KR",
         "china_notice_accepted": False,
@@ -240,6 +241,7 @@ async def _hash_and_delete() -> None:
         member, token, _access = await service.signup(
             VerifiedIdentity("google", "sub-1", "a@example.com"),
             age_affirmed=True,
+            terms_agreed=True,
             marketing_opt_in=False,
             region="KR",
             china_notice_accepted=False,
