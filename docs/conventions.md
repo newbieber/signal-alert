@@ -253,6 +253,8 @@ npm run typecheck
 
 `ruff format`, `dart format`, `npm run format`은 파일을 고친다. 고친 뒤 다른 명령이 모두 통과하면 커밋한다.
 
+올린 뒤에는 CI(`.github/workflows/ci.yml`)가 같은 검사를 파일을 고치지 않고 다시 돌리고, 의존성 취약점 검사(`pip-audit`, `npm audit`)를 더한다. 내보내기 전에 사람이 확인하는 것은 [release-checklist.md](release-checklist.md)에 있다.
+
 ## 12. DB
 
 DB에 남는 이름과 구조는 파이썬 관례가 아니라 SQL 관례를 따르고, 이 규칙은 SQLAlchemy 설정으로 코드에서 적용한다. 이유는 [ADR-0011](adr/0011-db-conventions.md).

@@ -78,7 +78,7 @@ flowchart LR
 | Kafka를 끈 채 릴레이 실행 | 알림이 DB에 남았고, 다시 켠 뒤 전송됨 |
 | 소비자를 껐다 켠 뒤 첫 메시지까지 | 45초 → 1초 (종료할 때 소비자 그룹에서 나가게 고침) |
 
-자동 테스트는 서버 227개(MySQL·Redis가 있어야 도는 18개 포함), 앱 60개다.
+자동 테스트는 서버 228개(MySQL·Redis가 있어야 도는 18개 포함), 앱 60개다.
 
 ## 실행
 
@@ -123,3 +123,5 @@ flutter run
 | [docs/design](docs/design/ui-concept.md) | UI 컨셉, 색, 아이콘 |
 | [docs/conventions.md](docs/conventions.md) | 이름, API 계약, 용어, 커밋 전 확인 |
 | [accounts-privacy.md](accounts-privacy.md) | 회원 정보를 다룰 때 지킬 조건 |
+| [docs/release-checklist.md](docs/release-checklist.md) | 출시 전 수동 점검표 |
+| [docs/dev-checklist](docs/dev-checklist/README.md) | 앱·웹 개발 점검 목록 (보편적인 기준)과 묶음별 상세 |
