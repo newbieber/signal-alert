@@ -151,6 +151,8 @@ curl "http://127.0.0.1:8010/v1/symbols/005930/chart?before=2026-03-02&limit=200"
 
 `GET /v1/symbols/{symbol}/chart`는 저장한 일봉을 오래된 순으로 최근 `limit`개(기본 200, 최대 1000) 준다. 과거는 응답의 `next_before`를 `before`로 넘겨 더 받는다. `before` 날은 빼고 주므로 쪽끼리 겹치지 않고, 더 없으면 `next_before`가 `null`이다. 처음 여는 종목(저장한 일봉이 없음)만 그 요청 안에서 토스를 한 번 불러 최신 쪽을 저장한다. 그 아래 과거는 다음 `--backfill`이 채운다(`backfilled: false`). 처음 여는 종목에서 토스가 실패하면 기다리지 않고 503이다. 지표와 켜진 날(`method`)은 4단계에서 붙인다 ([ADR-0023](../docs/adr/0023-daily-candles-and-backfill.md)).
 
+`GET /v1/app-versions/{platform}?current=1.2.3`은 앱이 켜질 때 부르는 업데이트 판정이다. `SIGNAL_ANDROID_MIN_VERSION`보다 낮으면 `required`, `SIGNAL_ANDROID_LATEST_VERSION`보다 낮으면 `recommended`, 아니면 `none`을 준다(iOS도 같다). 기본값 `0.0.0`은 막지도 알리지도 않는다. 언제 올리는지는 [ADR-0036](../docs/adr/0036-app-update-policy.md)에 있다.
+
 `GET /`는 알림 요청이 있는 종목 목록과 다음 검사 시각을 돌려준다. 검사를 HTTP로 돌리던 `POST /checks`는 배치 입구를 `--once` 하나로 두려고 없앴다(2026-11-18).
 
 `--once`는 시장(KR·US)마다 그 시장의 마지막으로 끝난 거래일 실행을 `check_runs`에 먼저 잡고, 잡은 시장만 검사한다. 같은 날 이미 성공했거나 다른 실행이 돌고 있으면 "이미 시작됐거나 끝났습니다. 건너뜁니다."를 남기고 정상 종료한다. 처음 켜진 조건은 바로 보내지 않고 `alerts`에 넣는다. 실행 상태와 같은 트랜잭션이라 "검사는 끝났는데 알림이 없음"이 생기지 않는다. 검사가 끝나면 릴레이가 큐에 안 넣은 알림의 번호를 Kafka에 넣고 `published_at`을 적는다. Kafka가 꺼져 있으면 알림은 남고 다음 `--once`나 `--relay`가 넣는다. 슬랙에 보내는 일은 따로 떠 있는 `--consume`이 하고 `sent_at`을 적는다. 소비자가 꺼져 있던 동안 쌓인 알림은 켜면 차례대로 보낸다. 같은 메시지를 다시 읽어도 `sent_at`이 차 있으면 보내지 않는다. 실패(예외, 또는 종목 하나라도 시세를 못 받음)는 `failed`로 남고 exit 1로 끝나며, 다시 `--once`를 돌리면 이어서 검사한다. 이미 넣은 알림은 중복 막기 키 `(stock_id, method, condition, 거래일)`가 막아 두 번 생기지 않는다. 30분 넘게 `running`인 행은 죽은 실행으로 보고 넘겨받는다. `--once --no-notify`는 슬랙에 보내지 않고 알림 본문을 터미널에만 출력하는 미리 보기라서 DB에 아무것도 쓰지 않는다 (조건을 고치면서 여러 번 돌려 볼 때). `--measure`는 과거 일봉으로 날마다 판정을 다시 돌려서 조건마다 "켜진 날, 처음 켜진 날, N일 뒤 적중/표본 평균 수익률"을 표로 출력한다. 산 값은 켜진 다음 날 시가, 판 값은 N일 뒤 종가로 계산한다. 사용자용 채점(plan.md 부록 A, 추후 개발)이 아니라 조건을 고칠 때 전후를 비교하려고 만든 개발용 기능이다. 포트는 `SIGNAL_PORT`로 정한다(기본 8010).
@@ -169,6 +171,12 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SIGNAL_PRIVACY_CONTACT=
 SIGNAL_CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
+SIGNAL_ANDROID_MIN_VERSION=0.0.0
+SIGNAL_ANDROID_LATEST_VERSION=0.0.0
+SIGNAL_ANDROID_STORE_URL=
+SIGNAL_IOS_MIN_VERSION=0.0.0
+SIGNAL_IOS_LATEST_VERSION=0.0.0
+SIGNAL_IOS_STORE_URL=
 ```
 
 `SIGNAL_MARKET_DATA`로 시세 출처를 고른다. 기본값은 `toss`이고 지금은 이 값만 지원한다. 다른 값을 넣으면 서버가 뜨기 전에 설정 오류로 멈춘다. 시세 어댑터를 정하는 조립 지점은 `adapters/market_data/__init__.py`의 `build_market_data` 한 곳뿐이다 ([ADR-0016](../docs/adr/0016-market-data-adapters.md)).

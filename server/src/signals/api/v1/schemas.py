@@ -40,6 +40,16 @@ class HealthResponse(BaseModel):
     next_run: UtcInstant
 
 
+class AppVersionResponse(BaseModel):
+    """앱이 켜질 때 받는 업데이트 판정 (ADR-0036). 앱은 update 값만 따르고 버전을 직접 비교하지 않는다."""
+
+    platform: Literal["android", "ios"]
+    update: Literal["required", "recommended", "none"]
+    minimum_version: str
+    latest_version: str
+    store_url: str  # 비어 있으면 앱은 [업데이트] 버튼 없이 안내만 보인다
+
+
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

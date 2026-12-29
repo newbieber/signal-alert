@@ -34,6 +34,15 @@ class Settings(BaseSettings):
         validation_alias="SIGNAL_CORS_ORIGINS",
     )
 
+    # 앱 버전 정책 (ADR-0036). 최소 지원 버전보다 낮은 앱은 업데이트 안내만 보인다.
+    # 기본값 0.0.0은 "막지 않는다", "알리지 않는다"는 뜻이다. 값만 바꾸고 서버를 다시 띄우면 적용된다.
+    android_min_version: str = Field(default="0.0.0", validation_alias="SIGNAL_ANDROID_MIN_VERSION")
+    android_latest_version: str = Field(default="0.0.0", validation_alias="SIGNAL_ANDROID_LATEST_VERSION")
+    android_store_url: str = Field(default="", validation_alias="SIGNAL_ANDROID_STORE_URL")
+    ios_min_version: str = Field(default="0.0.0", validation_alias="SIGNAL_IOS_MIN_VERSION")
+    ios_latest_version: str = Field(default="0.0.0", validation_alias="SIGNAL_IOS_LATEST_VERSION")
+    ios_store_url: str = Field(default="", validation_alias="SIGNAL_IOS_STORE_URL")
+
     @property
     def cors_origin_list(self) -> list[str]:
         """허용할 출처 목록. 빈 칸과 `*`는 뺀다. 모든 출처를 여는 설정은 실수로도 켜지지 않게 한다."""

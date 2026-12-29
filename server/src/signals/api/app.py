@@ -22,6 +22,7 @@ from signals.adapters.identity.google import GoogleIdentity
 from signals.adapters.market_data import build_market_data
 from signals.api.deps import member_dependency, session_dependency
 from signals.api.v1.accounts import account_router
+from signals.api.v1.releases import release_router
 from signals.api.v1.schemas import HealthResponse, LocalSchedule
 from signals.api.v1.settings import settings_router
 from signals.api.v1.stocks import stock_router
@@ -29,6 +30,7 @@ from signals.core.config import Settings
 from signals.core.database import make_engine, make_session_factory
 from signals.domain.accounts.membership import AccountError
 from signals.domain.checking.market import SEOUL
+from signals.domain.releases.versions import ReleasePolicy, parse_version
 from signals.services.account_service import AccountService
 from signals.services.check_service import by_symbol
 from signals.services.ports import IdentitySource, MarketDataSource, ViewCounter
@@ -87,6 +89,23 @@ def create_app(
         allow_origins=settings.cors_origin_list,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
+    )
+    # 앱 버전 정책 (ADR-0036). 설정의 버전이 틀린 모양이면 여기서 멈춰 서버가 뜨지 않는다 (fail fast).
+    app.include_router(
+        release_router(
+            {
+                "android": ReleasePolicy(
+                    parse_version(settings.android_min_version),
+                    parse_version(settings.android_latest_version),
+                    settings.android_store_url,
+                ),
+                "ios": ReleasePolicy(
+                    parse_version(settings.ios_min_version),
+                    parse_version(settings.ios_latest_version),
+                    settings.ios_store_url,
+                ),
+            }
+        )
     )
     app.include_router(account_router(get_session, source, settings.privacy_contact))
     # 내 수치 (4단계, ADR-0028). 선언은 로그인 없이, 내 설정은 로그인 필요 (ADR-0026).
