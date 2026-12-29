@@ -10,9 +10,19 @@ type Props = {
   onSignedOut: (reason: string) => void;
   onPolicy: () => void;
   onTerms: () => void;
+  onLicenses: () => void;
 };
 
-export default function AccountHome({ token, member, onMember, onLeave, onSignedOut, onPolicy, onTerms }: Props) {
+export default function AccountHome({
+  token,
+  member,
+  onMember,
+  onLeave,
+  onSignedOut,
+  onPolicy,
+  onTerms,
+  onLicenses,
+}: Props) {
   const [marketing, setMarketing] = useState(member.marketing_opt_in);
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -162,6 +172,9 @@ export default function AccountHome({ token, member, onMember, onLeave, onSigned
         </button>
         <button type="button" className="text-link" onClick={onPolicy}>
           개인정보 처리방침
+        </button>
+        <button type="button" className="text-link" onClick={onLicenses}>
+          오픈소스 라이선스
         </button>
       </div>
     </main>

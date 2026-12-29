@@ -80,7 +80,8 @@ h2 {
 
 .links {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
   margin-top: 0.4rem;
 }
 
@@ -90,4 +91,23 @@ h2 {
   padding: 0;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.license {
+  margin: 0.5rem 0;
+}
+
+.license summary {
+  cursor: pointer;
+}
+
+.license-id {
+  opacity: 0.7;
+}
+
+.license pre {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

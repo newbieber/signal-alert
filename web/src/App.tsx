@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import AccountHome from "./AccountHome";
 import AuthScreen from "./AuthScreen";
+import Licenses from "./Licenses";
 import NotFound from "./NotFound";
 import PrivacyPolicy from "./PrivacyPolicy";
 import { hiddenFromSearch, matchRoute, pageTitle, pathFor, redirectFor } from "./routes";
@@ -45,6 +46,9 @@ export default function App() {
   if (route === "terms") {
     return <Terms onBack={() => goBack(go, pathFor(signedIn ? "account" : "signup"))} />;
   }
+  if (route === "licenses") {
+    return <Licenses onBack={() => goBack(go, pathFor(signedIn ? "account" : "login"))} />;
+  }
   if (route === "notFound") {
     return <NotFound onHome={() => go(pathFor("login"))} />;
   }
@@ -69,6 +73,7 @@ export default function App() {
         }}
         onPolicy={() => go(pathFor("privacy"))}
         onTerms={() => go(pathFor("terms"))}
+        onLicenses={() => go(pathFor("licenses"))}
       />
     );
   }
@@ -83,6 +88,7 @@ export default function App() {
       initialNotice={signedOutReason}
       onPolicy={() => go(pathFor("privacy"))}
       onTerms={() => go(pathFor("terms"))}
+      onLicenses={() => go(pathFor("licenses"))}
     />
   );
 }

@@ -12,6 +12,7 @@ type Props = {
   onEnter: (token: string, member: Member) => void;
   onPolicy: () => void;
   onTerms: () => void;
+  onLicenses: () => void;
   /** 처음 보일 안내. 세션이 만료되어 이 화면으로 왔을 때 그 이유를 보인다 (ADR-0039). */
   initialNotice?: string;
   locale?: string;
@@ -26,6 +27,7 @@ export default function AuthScreen({
   onEnter,
   onPolicy,
   onTerms,
+  onLicenses,
   initialNotice = "",
   locale = deviceLocale(),
   iphone = /iPhone|iPad/.test(navigator.userAgent),
@@ -137,6 +139,9 @@ export default function AuthScreen({
         </button>
         <button type="button" className="text-link" onClick={onPolicy}>
           개인정보 처리방침
+        </button>
+        <button type="button" className="text-link" onClick={onLicenses}>
+          오픈소스 라이선스
         </button>
       </div>
       <div className="auth-actions">
