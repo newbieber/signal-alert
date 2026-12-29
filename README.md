@@ -23,6 +23,7 @@ signal은 그 확인을 대신한다. 조건과 수치는 사용자가 고르고
 | 매매법의 기본 수치 보기, 내 수치와 알림 조건 저장 | 됨 (서버 API, 앱). 매일 검사에는 아직 쓰지 않는다 |
 | 구글 가입·로그인 | 됨 (서버, 웹). 앱은 아직 |
 | 개인정보 열람·정정·처리정지·탈퇴 | 됨 |
+| 이용약관과 가입할 때의 동의 기록 | 됨 (본문은 초안. 법률 검토 전, [ADR-0041](docs/adr/0041-terms-of-service.md)) |
 | 차트 위에 지표와 조건이 켜진 날 표시 | 아직 |
 | 종목 담기, 매매법 적용, 회원별 검사 | 아직 |
 | 휴대폰 푸시 알림 | 아직 (지금은 슬랙) |
@@ -65,7 +66,7 @@ flowchart LR
 
 **수치는 바꾼 값만 저장.** 기본값은 코드에 선언하고 회원이 바꾼 값만 DB에 둔다. 앱은 서버가 준 선언으로 입력 칸을 그린다. ([ADR-0028](docs/adr/0028-member-settings-one-table.md))
 
-나머지 결정은 [docs/adr](docs/adr/)에 40건으로 남겨 두었다.
+나머지 결정은 [docs/adr](docs/adr/)에 41건으로 남겨 두었다.
 
 ## 확인한 것
 
@@ -78,7 +79,7 @@ flowchart LR
 | Kafka를 끈 채 릴레이 실행 | 알림이 DB에 남았고, 다시 켠 뒤 전송됨 |
 | 소비자를 껐다 켠 뒤 첫 메시지까지 | 45초 → 1초 (종료할 때 소비자 그룹에서 나가게 고침) |
 
-자동 테스트는 서버 302개(MySQL·Redis가 있어야 도는 25개 포함), 앱 88개, 웹 8개다.
+자동 테스트는 서버 312개(MySQL·Redis가 있어야 도는 25개 포함), 앱 97개, 웹 8개다.
 
 ## 실행
 
@@ -116,7 +117,7 @@ flutter run
 | 문서 | 내용 |
 | --- | --- |
 | [plan.md](plan.md) | 기획, 요구사항, 위험, 만드는 순서 |
-| [docs/adr](docs/adr/) | 결정 기록 40건 |
+| [docs/adr](docs/adr/) | 결정 기록 41건 |
 | [server/docs/architecture.md](server/docs/architecture.md) | 서버 구조와 흐름 |
 | [server/docs/project.md](server/docs/project.md) | 서버 패키지와 매매법 묶음 |
 | [docs/screens](docs/screens/home.md) | 화면 기획: 홈, 검색·종목 상세 |
