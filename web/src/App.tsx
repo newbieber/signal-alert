@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import AccountHome from "./AccountHome";
 import AuthScreen from "./AuthScreen";
 import NotFound from "./NotFound";
@@ -11,6 +11,8 @@ import { useSession } from "./useSession";
 export default function App() {
   const [path, go] = usePath();
   const session = useSession();
+  // 로그인이 끝나 로그인 화면으로 보낼 때 그 이유. 로그인 화면이 한 번 보여 준다.
+  const [signedOutReason, setSignedOutReason] = useState("");
   const route = matchRoute(path);
   const signedIn = session.member !== null;
   const redirect = session.ready ? redirectFor(route, signedIn) : null;
@@ -57,6 +59,10 @@ export default function App() {
         member={session.member}
         onMember={session.setMember}
         onLeave={session.leave}
+        onSignedOut={(reason) => {
+          setSignedOutReason(reason);
+          session.leave();
+        }}
         onPolicy={() => go(pathFor("privacy"))}
       />
     );
@@ -65,7 +71,11 @@ export default function App() {
     <AuthScreen
       mode={route === "signup" ? "signup" : "login"}
       onMode={(mode) => go(pathFor(mode))}
-      onEnter={session.enter}
+      onEnter={(token, member) => {
+        setSignedOutReason("");
+        session.enter(token, member);
+      }}
+      initialNotice={signedOutReason}
       onPolicy={() => go(pathFor("privacy"))}
     />
   );

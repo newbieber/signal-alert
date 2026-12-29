@@ -11,6 +11,8 @@ type Props = {
   onMode: (mode: Mode) => void;
   onEnter: (token: string, member: Member) => void;
   onPolicy: () => void;
+  /** 처음 보일 안내. 세션이 만료되어 이 화면으로 왔을 때 그 이유를 보인다 (ADR-0039). */
+  initialNotice?: string;
   locale?: string;
   iphone?: boolean;
 };
@@ -22,10 +24,11 @@ export default function AuthScreen({
   onMode,
   onEnter,
   onPolicy,
+  initialNotice = "",
   locale = deviceLocale(),
   iphone = /iPhone|iPad/.test(navigator.userAgent),
 }: Props) {
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
   const [ageAffirmed, setAgeAffirmed] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [chinaAccepted, setChinaAccepted] = useState(false);

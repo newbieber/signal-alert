@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { correctMarketing, logout, type Member, setSuspended, withdraw } from "./accountApi";
+import { correctMarketing, isSignedOut, logout, type Member, setSuspended, withdraw } from "./accountApi";
 
 type Props = {
   token: string;
   member: Member;
   onMember: (member: Member) => void;
   onLeave: () => void;
+  /** 서버가 로그인이 끝났다고 답했을 때. 서버가 준 이유를 넘긴다 (세션 만료, ADR-0039). */
+  onSignedOut: (reason: string) => void;
   onPolicy: () => void;
 };
 
-export default function AccountHome({ token, member, onMember, onLeave, onPolicy }: Props) {
+export default function AccountHome({ token, member, onMember, onLeave, onSignedOut, onPolicy }: Props) {
   const [marketing, setMarketing] = useState(member.marketing_opt_in);
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -21,6 +23,10 @@ export default function AccountHome({ token, member, onMember, onLeave, onPolicy
     try {
       await work();
     } catch (error) {
+      if (isSignedOut(error)) {
+        onSignedOut(error instanceof Error ? error.message : "다시 로그인해 주세요.");
+        return;
+      }
       setNotice(error instanceof Error ? error.message : "요청에 실패했습니다.");
     } finally {
       setBusy(false);

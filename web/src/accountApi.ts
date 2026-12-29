@@ -46,6 +46,21 @@ export type SignupBody = {
   chinaNoticeAccepted: boolean;
 };
 
+/** 서버가 요청을 거절했을 때. `status`가 401이면 로그인이 끝난 것이다 (세션 만료 포함, ADR-0039). */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** 로그인이 끝나서 거절된 것인지. 이때는 저장한 토큰을 지우고 로그인 화면으로 보낸다. */
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
 function detail(body: unknown, status: number): string {
   if (typeof body === "object" && body !== null && "detail" in body) {
     const value = (body as { detail: unknown }).detail;
@@ -81,7 +96,7 @@ async function send(path: string, init: RequestInit): Promise<unknown> {
   const response = await fetch(`${root}${path}`, { ...init, cache: "no-store" });
   const body = await read(response);
   if (!response.ok) {
-    throw new Error(detail(body, response.status));
+    throw new ApiError(detail(body, response.status), response.status);
   }
   return body;
 }
