@@ -1,0 +1,4 @@
+# 로그인, 회원가입, 처리방침은 공개 화면이다. 내 정보(/account)는 화면에서 noindex를 붙인다 (ADR-0033).
+# 도메인이 정해지면 Sitemap 줄을 더한다.
+User-agent: *
+Allow: /

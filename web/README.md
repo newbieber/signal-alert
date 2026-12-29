@@ -13,6 +13,20 @@ npm run dev
 
 구글 버튼이 실제로 동작하려면 `.env.example`을 복사해 `web/.env`를 만들고 `VITE_GOOGLE_CLIENT_ID`를 넣는다. 시크릿은 서버 `.env`에만 둔다. 서버 주소가 로컬이 아니면 `VITE_SERVER_URL`에 넣고, 서버 `.env`의 `SIGNAL_CORS_ORIGINS`에 이 웹의 주소를 더한다. 명령은 Windows PowerShell과 Mac이 같다.
 
+## 주소
+
+화면마다 주소가 있다 ([ADR-0033](../docs/adr/0033-web-routes.md)). 규칙은 `src/routes.ts`에 있다.
+
+| 주소 | 화면 |
+| --- | --- |
+| `/` | 로그인. 로그인했으면 `/account`로 간다 |
+| `/signup` | 회원가입 |
+| `/account` | 내 정보. 로그인하지 않았으면 `/`로 간다 |
+| `/privacy` | 개인정보 처리방침. 로그인 없이 보인다 |
+| 그 밖 | 찾을 수 없는 주소 |
+
+배포할 서버는 모든 경로에 `index.html`을 주어야 새로 고침이 된다.
+
 ## 시각 주고받기
 
 서버로 시각을 보내거나 받는 기능을 만들 때는 [컨벤션 7-1](../docs/conventions.md#7-1-시각-주고받기-앱웹--서버)을 따른다. 순간은 `toISOString()`(UTC)으로 보내고, 화면에 보일 때만 `Intl.DateTimeFormat`으로 바꾼다.
@@ -25,4 +39,7 @@ npm run dev
 npm run format
 npm run check
 npm run typecheck
+npm test
 ```
+
+테스트는 Node에 들어 있는 `node:test`로 돌린다. 지금은 주소 규칙(`src/routes.test.ts`) 8개다.

@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
-import AccountHome from "./AccountHome";
-import { clearToken, login, type Member, savedToken, saveToken, signup, viewMember } from "./accountApi";
+import { useState } from "react";
+import { login, type Member, signup } from "./accountApi";
 import { requestGoogleCode, webRedirectUri } from "./googleAuth";
 import { buttonLabel, deviceLocale, labels, loginProviders, regionFromLocale } from "./loginProviders";
-import PrivacyPolicy from "./PrivacyPolicy";
 
 type Mode = "login" | "signup";
 
 type Props = {
+  /** 로그인과 회원가입은 주소가 다르다 (`/`, `/signup`). 어느 쪽인지는 주소가 정한다 (ADR-0033). */
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  onEnter: (token: string, member: Member) => void;
+  onPolicy: () => void;
   locale?: string;
   iphone?: boolean;
 };
@@ -15,57 +18,21 @@ type Props = {
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
 export default function AuthScreen({
+  mode,
+  onMode,
+  onEnter,
+  onPolicy,
   locale = deviceLocale(),
   iphone = /iPhone|iPad/.test(navigator.userAgent),
 }: Props) {
-  const [mode, setMode] = useState<Mode>("login");
   const [notice, setNotice] = useState("");
-  const [showPolicy, setShowPolicy] = useState(false);
   const [ageAffirmed, setAgeAffirmed] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [chinaAccepted, setChinaAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState("");
-  const [member, setMember] = useState<Member | null>(null);
-  const [ready, setReady] = useState(savedToken() === "");
   const region = regionFromLocale(locale);
   const buttons = loginProviders(locale, iphone);
   const verb = mode === "login" ? "로그인" : "가입";
-
-  useEffect(() => {
-    const stored = savedToken();
-    if (!stored) {
-      return;
-    }
-    let gone = false;
-    viewMember(stored)
-      .then((next) => {
-        if (gone) {
-          return;
-        }
-        setToken(stored);
-        setMember(next);
-      })
-      .catch(() => {
-        clearToken();
-      })
-      .finally(() => {
-        if (!gone) {
-          setReady(true);
-        }
-      });
-    return () => {
-      gone = true;
-    };
-  }, []);
-
-  function leave() {
-    clearToken();
-    setToken("");
-    setMember(null);
-    setNotice("");
-    setMode("login");
-  }
 
   async function choose(provider: string) {
     const name = labels[provider] ?? provider;
@@ -102,39 +69,12 @@ export default function AuthScreen({
               chinaNoticeAccepted: chinaAccepted,
             })
           : await login(credential, webRedirectUri);
-      saveToken(session.token);
-      setToken(session.token);
-      setMember(session.member);
+      onEnter(session.token, session.member);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "로그인에 실패했습니다.");
     } finally {
       setBusy(false);
     }
-  }
-
-  if (!ready) {
-    return (
-      <main>
-        <p className="where">웹</p>
-        <h1>로그인</h1>
-      </main>
-    );
-  }
-
-  if (showPolicy) {
-    return <PrivacyPolicy onBack={() => setShowPolicy(false)} />;
-  }
-
-  if (token && member) {
-    return (
-      <AccountHome
-        token={token}
-        member={member}
-        onMember={setMember}
-        onLeave={leave}
-        onPolicy={() => setShowPolicy(true)}
-      />
-    );
   }
 
   return (
@@ -177,7 +117,7 @@ export default function AuthScreen({
       ) : null}
       <p className="region">지역 {region || "그 밖"}</p>
       <div className="links">
-        <button type="button" className="text-link" onClick={() => setShowPolicy(true)}>
+        <button type="button" className="text-link" onClick={onPolicy}>
           개인정보 처리방침
         </button>
       </div>
@@ -195,7 +135,7 @@ export default function AuthScreen({
             type="button"
             className="text-link"
             onClick={() => {
-              setMode("signup");
+              onMode("signup");
               setNotice("");
             }}
           >
@@ -206,7 +146,7 @@ export default function AuthScreen({
             type="button"
             className="text-link"
             onClick={() => {
-              setMode("login");
+              onMode("login");
               setNotice("");
             }}
           >
