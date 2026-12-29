@@ -4,152 +4,208 @@
 
 ## 1. 계층과 의존 방향
 
-화살표는 "의존한다(import한다)"는 뜻이고, 화살표를 받는 쪽은 보내는 쪽을 모른다.
+화살표는 "의존한다(import한다)"는 뜻이고, 화살표를 받는 쪽은 보내는 쪽을 모른다. 점선은 "구현한다"다.
+
+그림은 **전체 그림 하나**와 **기능 묶음별 그림 다섯**으로 나눴다 (2026-12-29, [conventions 4-2번](../../docs/conventions.md#4-2-그림은-작게-나눈다)). 전체 그림은 계층끼리의 방향만 보여 주고, 어느 파일이 어느 포트를 쓰는지는 묶음별 그림에 있다. 포트의 전체 목록은 2번의 표와 `services/ports.py`가 원본이다.
+
+### 1-1. 전체: 계층끼리의 방향
 
 ```mermaid
 flowchart TD
-    subgraph entry["진입점 · 조립 지점"]
-        CLI["cli.py<br/>uv run signal / --once / --schedule / --relay / --consume / --sync-stocks / --add-alert / --backfill / --collect / --flush-views / --add-notice / --usage"]
-        APP["api/app.py<br/>create_app()"]
-    end
-
-    subgraph api["api/v1 — HTTP"]
-        MW["security_headers.py · rate_limit.py<br/>모든 요청이 지나는 미들웨어 (3번 첫 흐름)"]
-        ROUTER["accounts.py · stocks.py · settings.py · releases.py · support.py<br/>경로, 상태 코드"]
-        SCHEMA["schemas.py<br/>요청·응답 Pydantic"]
-    end
-
-    subgraph services["services — 유스케이스"]
-        CHECK["check_service.py<br/>시장마다 check_runs 잡기 → 알림 요청 읽기 → 판정 → 처음 켜진 것만 알림"]
-        MEASURE["measure_service.py<br/>알림 요청 읽기 → 과거 판정 → 표"]
-        STOCK["stock_service.py<br/>거래소 목록 받기 → stocks 맞추기 (티커 변경은 isin_code로), 종목 검색"]
-        ALERTREQ["alert_request_service.py<br/>알림 요청 넣기·빼기"]
-        ACCOUNT["account_service.py<br/>가입·로그인·탈퇴"]
-        SCHED["schedule.py<br/>매일 07:10 (로컬 스케줄러 --schedule)"]
-        RELAY["relay_service.py<br/>큐에 안 넣은 alerts → AlertPublisher"]
-        CONSUMER["consumer_service.py<br/>AlertQueue → sent_at 확인 → Notifier → ack"]
-        CHART["chart_service.py<br/>저장한 일봉을 쪽 단위로. 처음 여는 종목만 시세를 한 번 부른다"]
-        CANDLE["candle_service.py<br/>일봉 백필(5년치)과 매일 수집 → daily_candles"]
-        SETTINGS["settings_service.py<br/>내 수치 읽기·확인·저장 (바꾼 값만), 열람"]
-        VIEW["view_service.py<br/>종목 상세 조회 수 세기, 하루 한 번 DB로 옮기기"]
-        SUPPORT["support_service.py<br/>공지 넣기·빼기, 지금 보일 것 고르기"]
-        USAGE["usage_service.py<br/>사용 지표: 이미 있는 데이터의 건수"]
-    end
-
-    subgraph shapes["services/ports.py — 포트(Protocol)"]
-        P1["AlertRequestSource"]
-        P6["StockRepository"]
-        P7["AlertRequestRepository"]
-        P8["CheckRunRepository · AlertOutbox · AlertDeliveries"]
-        P9["AlertPublisher · AlertQueue"]
-        P2["AccountRepository"]
-        P3["IdentitySource"]
-        P4["MarketDataSource · StockListSource"]
-        P5["Notifier"]
-        P13["CandleRepository · DailyCandleReader"]
-        P14["SettingsRepository"]
-        P15["ViewCounter"]
-        P10["NoticeRepository"]
-        P11["UsageReader"]
-        P12["RateCounter"]
-    end
-
-    subgraph impl["adapters — 구현체"]
-        R1["db/alert_request_repo.py<br/>SQLAlchemy"]
-        R7["db/schema.py<br/>DB 버전 확인 (Alembic)"]
-        R8["db/check_run_repo.py<br/>check_runs · alerts outbox"]
-        R6["db/stock_repo.py<br/>SQLAlchemy"]
-        R2["db/account_repo.py<br/>SQLAlchemy"]
-        R3["identity/google.py<br/>httpx"]
-        R4["market_data/toss.py (다음 kis.py)<br/>httpx"]
-        R5["notify/slack.py · console.py (다음 fcm.py)<br/>httpx"]
-        R9["queue/kafka.py (AWS에서는 SQS도 후보)<br/>confluent-kafka"]
-        R12["db/candle_repo.py<br/>daily_candles · candle_backfills"]
-        R13["db/settings_repo.py<br/>member_settings"]
-        R14["cache/redis_views.py<br/>Redis"]
-        R10["db/notice_repo.py · db/usage_repo.py<br/>SQLAlchemy"]
-        R11["cache/redis_rate.py · cache/memory_rate.py<br/>Redis가 없으면 메모리"]
-    end
-
-    subgraph domain["domain — 순수 파이썬"]
-        CHECKING["checking/<br/>Candle, 지표, System·Evaluation, report, measure, check_run, settings(수치 선언과 확인)"]
-        ACCOUNTS["accounts/<br/>Member, 가입 규칙, 처리방침, 이용약관, 세션 만료"]
-        STOCKS["stocks/<br/>ListedStock·StoredStock, 거래소 → 시장, DailyBar"]
-        OTHERS["releases/ · support/ · limits/<br/>앱 버전 판정, 공지·자주 묻는 질문, 요청 횟수 규칙"]
-    end
-
+    ENTRY["진입점 · 조립 지점<br/>cli.py, api/app.py의 create_app()"]
+    API["api — HTTP<br/>미들웨어, api/v1의 경로와 스키마"]
+    SVC["services — 유스케이스"]
+    PORT["services/ports.py — 포트(Protocol)"]
+    ADP["adapters — 구현체<br/>db, market_data, notify, queue, cache, identity"]
+    DOM["domain — 순수 파이썬"]
     CORE["core — Settings, DB 엔진"]
 
-    CLI --> APP
-    CLI --> R1 & R4 & R5 & R6 & R7 & R8 & R9
-    CLI --> CHECK & SCHED
-    CLI --> ALERTREQ
-    ALERTREQ --> P7
-    R1 -. 구현 .-> P7
-    APP --> MW --> ROUTER
-    APP --> R1 & R3 & R7 & R10 & R11
-    MW --> P12
-    APP --> R12 & R14
-    ROUTER --> R13
-    ROUTER --> CHART & SETTINGS & VIEW & STOCK
-    CHART --> P13 & P4 & P6
-    CANDLE --> P13 & P4
-    CHECK --> P13
-    SETTINGS --> P14
-    VIEW --> P15 & P6
-    CLI --> CANDLE & VIEW
-    CLI --> R12 & R14
-    R12 -. 구현 .-> P13
-    R13 -. 구현 .-> P14
-    R14 -. 구현 .-> P15
-    CHART --> STOCKS
-    SETTINGS --> CHECKING
-    ROUTER --> SUPPORT
-    SUPPORT --> P10
-    USAGE --> P11
-    CLI --> SUPPORT & USAGE
-    CLI --> R10
-    R10 -. 구현 .-> P10 & P11
-    R11 -. 구현 .-> P12
-    MW --> OTHERS
-    ROUTER --> OTHERS
-    APP --> SCHED
-    ROUTER --> SCHEMA
-    ROUTER --> ACCOUNT
-    ROUTER --> R2
-    CHECK --> P1 & P4 & P8
-    RELAY --> P8 & P9
-    CLI --> RELAY
-    CONSUMER --> P8 & P9 & P5
-    CLI --> CONSUMER
-    R9 -. 구현 .-> P9
-    R8 -. 구현 .-> P8
-    MEASURE --> P1 & P4
-    STOCK --> P4 & P6
-    CLI --> STOCK
-    R6 -. 구현 .-> P6
-    MEASURE --> CHECKING
-    CLI --> MEASURE
-    ACCOUNT --> P2
-    CHECK --> CHECKING
-    ACCOUNT --> ACCOUNTS
-    R1 -. 구현 .-> P1
-    R2 -. 구현 .-> P2
-    R3 -. 구현 .-> P3
-    R4 -. 구현 .-> P4
-    R5 -. 구현 .-> P5
-    shapes --> domain
-    impl --> domain
-    impl --> CORE
-    services --> CORE
+    ENTRY --> API
+    ENTRY --> SVC
+    ENTRY -- "어떤 구현체를 쓸지 고른다" --> ADP
+    API --> SVC
+    SVC --> PORT
+    ADP -. 구현 .-> PORT
+    API --> DOM
+    SVC --> DOM
+    PORT --> DOM
+    ADP --> DOM
+    SVC --> CORE
+    ADP --> CORE
 ```
 
-그림에서 볼 것은 네 가지다. 포트의 전체 목록은 `services/ports.py`가 원본이다.
+그림에서 볼 것은 네 가지다.
 
 - **domain은 어디에도 의존하지 않는다.** FastAPI, SQLAlchemy, httpx를 import하지 않으므로 지표 계산과 가입 규칙을 순수 파이썬만으로 테스트한다.
 - **services는 포트에만 의존한다.** `check_service`는 토스나 슬랙 구현체가 아니라 `MarketDataSource`와 `Notifier` 포트를 받는다. 테스트 `test_services_import_only_allowed_modules`가 services의 import를 허용 목록(표준 라이브러리 + `signals.core`·`domain`·`services`)으로 검사한다. 2026-11-10 전에는 금지 목록 방식이어서 `symbol_repo`를 직접 import한 두 곳을 잡지 못했다 (ADR-0020).
 - **DB 구조는 그림 밖의 `migrations/`(Alembic)가 바꾼다.** 서버와 CLI는 시작할 때 `db/schema.py`로 버전이 맞는지 확인만 한다 (3번의 세 번째 흐름).
 - **어떤 구현체를 쓸지는 조립 지점 두 곳, `create_app`과 `cli`에서만 정한다.** 그래서 시세 출처를 KIS로 바꾸려면 "어댑터 파일 하나 추가 + 조립 지점 한 줄 변경"이면 된다 ([ADR-0001](../../docs/adr/0001-market-data-source.md)).
+
+### 1-2. 회원
+
+가입, 로그인, 열람·정정·처리정지·탈퇴, 처리방침과 이용약관.
+
+```mermaid
+flowchart TD
+    R["api/v1/accounts.py<br/>/v1/accounts/*, /v1/privacy, /v1/terms"]
+    D["api/deps.py<br/>로그인한 회원 넣어 주기"]
+    S["account_service.py<br/>가입·로그인·인증(세션 만료)·탈퇴"]
+    P1["AccountRepository"]
+    P2["IdentitySource"]
+    A1["db/account_repo.py<br/>members · sessions · access_logs"]
+    A2["identity/google.py<br/>httpx"]
+    DM["domain/accounts<br/>Member, 가입 규칙, 세션 만료 규칙,<br/>처리방침, 이용약관"]
+
+    R --> S
+    D --> S
+    S --> P1
+    R --> P2
+    A1 -. 구현 .-> P1
+    A2 -. 구현 .-> P2
+    S --> DM
+    R --> DM
+```
+
+- 구글에 묻는 일(`IdentitySource`)은 엔드포인트가 하고, 확인된 신원 정보를 서비스에 넘긴다. 나이와 약관 동의는 구글에 묻기 전에 확인한다.
+- 매일 검사(`--once`)의 끝에 `purge_expired_sessions`가 만료된 세션을 지운다 (1-4).
+
+### 1-3. 종목, 차트, 조회 수
+
+종목 목록 맞추기, 검색, 일봉 쌓기, 차트, 종목 상세 조회 수.
+
+```mermaid
+flowchart TD
+    R["api/v1/stocks.py<br/>/v1/symbols, /v1/symbols/{symbol}/chart"]
+    C["cli.py<br/>--sync-stocks, --backfill, --collect, --flush-views"]
+    S1["stock_service.py<br/>목록 맞추기, 검색"]
+    S2["chart_service.py<br/>저장한 일봉을 쪽 단위로"]
+    S3["candle_service.py<br/>백필(5년치), 매일 수집"]
+    S4["view_service.py<br/>조회 수 세기, DB로 옮기기"]
+    P1["StockRepository"]
+    P2["CandleRepository"]
+    P3["MarketDataSource · StockListSource"]
+    P4["ViewCounter"]
+    A1["db/stock_repo.py<br/>stocks · stock_view_days"]
+    A2["db/candle_repo.py<br/>daily_candles · candle_backfills"]
+    A3["market_data/toss.py (다음 kis.py)"]
+    A4["cache/redis_views.py"]
+    DM["domain/stocks<br/>ListedStock, StoredStock, DailyBar"]
+
+    R --> S1 & S2 & S4
+    C --> S1 & S3 & S4
+    S1 --> P1 & P3
+    S2 --> P1 & P2 & P3
+    S3 --> P2 & P3
+    S4 --> P4 & P1
+    A1 -. 구현 .-> P1
+    A2 -. 구현 .-> P2
+    A3 -. 구현 .-> P3
+    A4 -. 구현 .-> P4
+    S1 --> DM
+    S2 --> DM
+```
+
+- 검색과 차트는 저장해 둔 것만 읽는다. 차트가 시세를 부르는 것은 처음 여는 종목 한 번뿐이다.
+- 조회 수는 Redis에 세었다가 하루 한 번 `stock_view_days`로 옮긴다. `SIGNAL_REDIS_URL`이 비면 세지 않는다.
+
+### 1-4. 매일 검사와 알림
+
+알림 요청, 매일 검사, 알림을 큐에 넣고 보내기, 개발용 측정.
+
+```mermaid
+flowchart TD
+    C["cli.py<br/>--once, --schedule, --relay, --consume,<br/>--add-alert, --measure"]
+    S1["check_service.py<br/>실행 잡기 → 판정 → 처음 켜진 것만 알림으로"]
+    S2["relay_service.py<br/>큐에 안 넣은 알림 → 큐"]
+    S3["consumer_service.py<br/>큐 → sent_at 확인 → 보내기"]
+    S4["alert_request_service.py · measure_service.py<br/>schedule.py"]
+    P1["AlertRequestSource · AlertRequestRepository"]
+    P2["CheckRunRepository · AlertOutbox · AlertDeliveries"]
+    P3["DailyCandleReader<br/>측정과 미리 보기는 MarketDataSource"]
+    P4["AlertPublisher · AlertQueue"]
+    P5["Notifier"]
+    A1["db/alert_request_repo.py<br/>db/check_run_repo.py (check_runs · alerts)"]
+    A3["db/candle_repo.py (저장한 일봉)<br/>측정과 미리 보기는 market_data/toss.py"]
+    A4["queue/kafka.py (AWS에서는 SQS도 후보)"]
+    A5["notify/slack.py · console.py (다음 fcm.py)"]
+    DM["domain/checking<br/>Candle, 지표, System·Evaluation,<br/>report, measure, check_run"]
+
+    C --> S1 & S2 & S3 & S4
+    S1 --> P1 & P2 & P3
+    S2 --> P2 & P4
+    S3 --> P2 & P4 & P5
+    S4 --> P1 & P3
+    A1 -. 구현 .-> P1 & P2
+    A3 -. 구현 .-> P3
+    A4 -. 구현 .-> P4
+    A5 -. 구현 .-> P5
+    S1 --> DM
+    S4 --> DM
+```
+
+- API 서버는 이 그림에 없다. 검사는 API 서버와 다른 프로세스가 돌린다 (ADR-0019).
+- `--once`는 검사 전에 1-3의 `candle_service`로 일봉을 최신으로 만들고, 검사 뒤에 조회 수 옮기기(1-3)와 만료된 세션 지우기(1-2)를 한다.
+- 흐름은 3번의 "매일 검사"에 있다.
+
+### 1-5. 내 수치
+
+매매법의 수치 선언 보기, 회원이 바꾼 값과 알림 조건 저장.
+
+```mermaid
+flowchart TD
+    R["api/v1/settings.py<br/>/v1/methods, /v1/me/settings/{scope}"]
+    RA["api/v1/accounts.py<br/>열람에 저장한 수치를 같이 보인다"]
+    S["settings_service.py<br/>선언 목록, 읽기, 확인하고 저장, 열람"]
+    P["SettingsRepository"]
+    A["db/settings_repo.py<br/>member_settings"]
+    DM["domain/checking<br/>settings.py(수치 선언과 확인),<br/>catalog.py(매매법 목록)"]
+
+    R --> S
+    RA --> S
+    S --> P
+    A -. 구현 .-> P
+    S --> DM
+```
+
+- 저장소는 조립 지점이 아니라 엔드포인트가 요청의 DB 세션으로 만든다. 회원 저장소와 같은 방식이다.
+- 매일 검사는 아직 이 값을 쓰지 않는다 (plan 12번 6단계).
+
+### 1-6. 운영 기능: 공지·도움말, 앱 버전, 사용 지표, 요청 횟수
+
+서비스를 굴리는 데 필요한 것들이다. 서로 기대지 않는다.
+
+```mermaid
+flowchart TD
+    R1["api/v1/support.py<br/>/v1/notices, /v1/support"]
+    R2["api/v1/releases.py<br/>/v1/app-versions/{platform}"]
+    M["api/rate_limit.py<br/>미들웨어"]
+    C["cli.py<br/>--add-notice, --notices, --usage"]
+    S1["support_service.py<br/>공지 넣기·빼기, 지금 보일 것"]
+    S2["usage_service.py<br/>이미 있는 데이터의 건수"]
+    P1["NoticeRepository"]
+    P2["UsageReader"]
+    P3["RateCounter"]
+    A1["db/notice_repo.py<br/>notices"]
+    A2["db/usage_repo.py<br/>여러 테이블을 세기만"]
+    A3["cache/redis_rate.py<br/>Redis가 없으면 memory_rate.py"]
+    DM["domain/support, releases, limits<br/>공지·자주 묻는 질문, 버전 판정,<br/>요청 횟수 규칙"]
+
+    R1 --> S1
+    C --> S1 & S2
+    S1 --> P1
+    S2 --> P2
+    M --> P3
+    A1 -. 구현 .-> P1
+    A2 -. 구현 .-> P2
+    A3 -. 구현 .-> P3
+    R1 --> DM
+    R2 --> DM
+    M --> DM
+    S1 --> DM
+```
+
+- 앱 버전 판정은 저장소가 없다. 설정값과 도메인 함수만으로 답한다.
+- 보안 헤더 미들웨어(`api/security_headers.py`)는 포트도 도메인도 쓰지 않아 그림에 없다. 요청이 지나는 순서는 3번의 첫 흐름에 있다.
 
 ## 2. 포트와 구현체의 짝
 

@@ -23,11 +23,12 @@
 - **결정이 새로 생겼으면** ADR을 쓴다. 이미 있는 결정을 바꾸는 것이면 옛 ADR을 고치지 않고 새 ADR을 써서 서로 링크한다.
 - **같은 커밋 묶음에 넣는다.** 코드와 그 문서를 따로 올리지 않는다.
 - **같은 내용을 두 곳에 쓰지 않는다.** 원본을 한 곳에 두고 나머지는 링크한다.
+- **구조 그림은 작게 나눈다** ([conventions 4-2번](docs/conventions.md#4-2-그림은-작게-나눈다)). 전체 그림은 계층끼리의 방향만, 자세한 것은 기능 묶음별 그림에. 그림 하나에 노드 15개까지. 기능을 더하면 전체 그림이 아니라 그 묶음의 그림에 더하고, 맞는 묶음이 없으면 새로 만든다.
 - **마친 뒤 보고할 때** 어떤 설계 문서를 고쳤는지, 고치지 못하고 남긴 것이 있는지 말한다.
 
 | 바꾼 것 | 같이 고칠 문서 |
 | --- | --- |
-| 서버의 계층, 포트·어댑터, 요청이 지나는 길, 주요 흐름 | [server/docs/architecture.md](server/docs/architecture.md) |
+| 서버의 계층, 포트·어댑터, 요청이 지나는 길, 주요 흐름 | [server/docs/architecture.md](server/docs/architecture.md). 1번의 해당 묶음 그림과 2번의 포트 표를 같이 고친다 |
 | 서버의 패키지나 폴더 | [server/docs/project.md](server/docs/project.md), 그 패키지의 `__init__.py` 독스트링 |
 | 서버의 엔드포인트, 명령, 환경 변수 | [server/README.md](server/README.md), `server/.env.example` |
 | DB의 테이블이나 열 | `tables.py`의 독스트링, 마이그레이션. 개인정보면 처리방침과 [accounts-privacy.md](accounts-privacy.md) |
