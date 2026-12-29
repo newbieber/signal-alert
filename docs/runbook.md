@@ -36,6 +36,7 @@
 | 응답이 429다 ("요청이 너무 많습니다") | 한 주소에서 1분에 일반 120번, 로그인 10번을 넘었다 ([ADR-0040](adr/0040-rate-limit.md)) | `Retry-After`의 초만큼 기다리면 풀린다. 정상적인 사용인데 자주 막히면 `SIGNAL_RATE_LIMIT`을 올린다 |
 | 모든 사용자가 한꺼번에 429를 받는다 | 서버 앞에 프록시가 있는데 `SIGNAL_CLIENT_IP_HEADER`가 비어 있다. 모든 요청이 프록시 주소 하나로 세어진다 | 프록시가 원래 주소를 적어 주는 헤더 이름을 넣고 서버를 다시 띄운다 |
 | 로그에 "요청 횟수를 세지 못했습니다 … 제한 없이 통과시킵니다" | Redis에 닿지 못한다 | Redis를 켠다. 그동안 제한 없이 돈다 |
+| 웹에서 그림이나 스크립트가 안 뜨고 콘솔에 "Content Security Policy" 오류가 난다 | 허용하지 않은 출처다 ([ADR-0042](adr/0042-security-headers.md)) | 써도 되는 출처면 `web/src/csp.ts`에 더하고 다시 빌드한다 |
 | 구글 로그인이 안 된다 | `web/.env`의 `VITE_GOOGLE_CLIENT_ID`, 서버 `.env`의 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`, 구글 클라우드의 승인된 원본 | 셋이 같은 클라이언트를 가리키게 맞춘다 |
 
 ## 3. 아침 알림이 오지 않았을 때

@@ -66,7 +66,7 @@ flowchart LR
 
 **수치는 바꾼 값만 저장.** 기본값은 코드에 선언하고 회원이 바꾼 값만 DB에 둔다. 앱은 서버가 준 선언으로 입력 칸을 그린다. ([ADR-0028](docs/adr/0028-member-settings-one-table.md))
 
-나머지 결정은 [docs/adr](docs/adr/)에 41건으로 남겨 두었다.
+나머지 결정은 [docs/adr](docs/adr/)에 42건으로 남겨 두었다.
 
 ## 확인한 것
 
@@ -79,7 +79,7 @@ flowchart LR
 | Kafka를 끈 채 릴레이 실행 | 알림이 DB에 남았고, 다시 켠 뒤 전송됨 |
 | 소비자를 껐다 켠 뒤 첫 메시지까지 | 45초 → 1초 (종료할 때 소비자 그룹에서 나가게 고침) |
 
-자동 테스트는 서버 312개(MySQL·Redis가 있어야 도는 25개 포함), 앱 97개, 웹 8개다.
+자동 테스트는 서버 319개(MySQL·Redis가 있어야 도는 25개 포함), 앱 97개, 웹 14개다.
 
 ## 실행
 
@@ -117,7 +117,7 @@ flutter run
 | 문서 | 내용 |
 | --- | --- |
 | [plan.md](plan.md) | 기획, 요구사항, 위험, 만드는 순서 |
-| [docs/adr](docs/adr/) | 결정 기록 41건 |
+| [docs/adr](docs/adr/) | 결정 기록 42건 |
 | [server/docs/architecture.md](server/docs/architecture.md) | 서버 구조와 흐름 |
 | [server/docs/project.md](server/docs/project.md) | 서버 패키지와 매매법 묶음 |
 | [docs/screens](docs/screens/home.md) | 화면 기획: 홈, 검색·종목 상세 |
