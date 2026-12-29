@@ -32,6 +32,7 @@
 | 종목 검색에 새 상장 종목이 없다 | `stocks`가 오래됐다 | `uv run signal --sync-stocks` |
 | 조회 수가 세어지지 않는다 | Redis, `SIGNAL_REDIS_URL` | Redis를 켠다. 꺼져 있어도 검색과 차트는 그대로 돈다 |
 | 웹에서 서버 호출이 CORS로 막힌다 | 웹의 주소와 서버 `.env`의 `SIGNAL_CORS_ORIGINS` | 웹 주소를 목록에 더하고 서버를 다시 띄운다. `*`는 받지 않는다 |
+| 회원이 "갑자기 로그아웃됐다"고 한다 | 30일 동안 쓰지 않았거나 로그인한 지 90일이 된 것이다 ([ADR-0039](adr/0039-session-expiry.md)) | 정상이다. 다시 로그인하면 된다. 한 사람에게 자주 생기면 기기 시각과 서버 로그를 본다 |
 | 구글 로그인이 안 된다 | `web/.env`의 `VITE_GOOGLE_CLIENT_ID`, 서버 `.env`의 `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`, 구글 클라우드의 승인된 원본 | 셋이 같은 클라이언트를 가리키게 맞춘다 |
 
 ## 3. 아침 알림이 오지 않았을 때
